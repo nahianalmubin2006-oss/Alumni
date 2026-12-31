@@ -1,12 +1,9 @@
 {
-  "projectId": "ultra-wall-9smzh",
-  "appId": "1:204591570377:web:c56cc95f85c583f7b71c18",
-  "apiKey": "AIzaSyBicRXd__pPVqmyAtVjgdh0_uT0JaazqyM",
-  "authDomain": "ultra-wall-9smzh.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-alumnisphereuniv-3fd7f592-d289-4468-bba1-388cecf7043b",
-  "storageBucket": "ultra-wall-9smzh.firebasestorage.app",
-  "messagingSenderId": "204591570377",
-  "measurementId": "",
-  "oAuthClientId": "204591570377-s0bel5jshf13if7lmkscelvpbr7sfbra.apps.googleusercontent.com",
-  "recaptchaSiteKey": ""
+  "projectId": "alumnisphere-bd",
+  "appId": "1:183271744348:web:ab591dff7aeea053645799",
+  "apiKey": "AIzaSyDNRsctCxNp4SUurCZYfLQRUFvC1oiOEq4",
+  "authDomain": "alumnisphere-bd.firebaseapp.com",
+  "firestoreDatabaseId": "(default)",
+  "storageBucket": "alumnisphere-bd.firebasestorage.app",
+  "messagingSenderId": "183271744348"
 }
