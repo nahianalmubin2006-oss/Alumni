@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { BatchFinder } from '../components/BatchFinder';
 import { HeadlineRow, useHeadlines } from '../components/Headlines';
+import { CapToss } from '../motion/CapToss';
 import { CountUp } from '../motion/CountUp';
 import { useDrift, useSpotlight } from '../motion/motion';
 import { UniversityLogo } from '../components/UniversityLogo';
@@ -61,6 +62,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
   return (
     <div className="pb-8">
       <section className="home-hero bg-blue-700 text-white">
+        <CapToss />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-9 pb-10 sm:py-16 grid grid-cols-1 lg:grid-cols-2 gap-10 sm:gap-12 lg:gap-16 items-center">
           <div>
             <h1 className="display text-[2.75rem] sm:text-5xl xl:text-6xl font-extrabold tracking-tight leading-[1.02] sm:leading-[1.05] text-balance">

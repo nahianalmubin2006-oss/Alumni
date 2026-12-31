@@ -970,6 +970,35 @@
   }
 }
 
+/* Hidden unless it can fly: standing caps would only be clutter behind the words. */
+.cap-toss {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cap-toss {
+    display: block;
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: -1;
+    height: min(40rem, 100%);
+    opacity: 0.7;
+    pointer-events: none;
+  }
+
+  .cap-toss > span {
+    position: absolute;
+    top: 0;
+    height: 100%;
+  }
+
+  .cap-toss > span > span {
+    display: flex;
+    align-items: flex-end;
+    height: 100%;
+  }
+}
+
 /* ---------- Motion. Only transform and opacity move, so it stays smooth on modest phones ---------- */
 .home-hero,
 .phone-band {
@@ -979,42 +1008,60 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* Two soft lights wander behind the headline. */
-  .home-hero::before,
-  .home-hero::after {
-    content: '';
-    position: absolute;
-    z-index: -1;
-    width: min(46rem, 130vw);
-    aspect-ratio: 1;
-    border-radius: 50%;
-    pointer-events: none;
-    will-change: transform;
+  /* Each cap is three nested boxes: sideways, up and down, and turning. Together they make an arc. */
+  .cap-toss > span {
+    animation: cap-drift 9s linear infinite backwards;
   }
 
-  .home-hero::before {
-    top: -30%;
-    left: -20%;
-    background: radial-gradient(circle, rgba(116, 158, 255, 0.5), transparent 65%);
-    animation: wander-one 15s ease-in-out infinite alternate;
+  .cap-toss > span > span {
+    animation: cap-fly 9s infinite backwards;
   }
 
-  .home-hero::after {
-    right: -25%;
-    bottom: -30%;
-    background: radial-gradient(circle, rgba(255, 194, 61, 0.26), transparent 62%);
-    animation: wander-two 19s ease-in-out infinite alternate;
+  .cap-toss svg {
+    animation: cap-turn 9s linear infinite backwards;
   }
 
-  @keyframes wander-one {
-    to {
-      transform: translate(45%, 35%) scale(1.2);
+  @keyframes cap-drift {
+    0% {
+      transform: none;
+    }
+    32%,
+    100% {
+      transform: translateX(var(--drift));
     }
   }
 
-  @keyframes wander-two {
-    to {
-      transform: translate(-50%, -30%) scale(1.25);
+  @keyframes cap-fly {
+    0% {
+      transform: translateY(12%);
+      opacity: 0;
+      animation-timing-function: cubic-bezier(0.15, 0.7, 0.4, 1);
+    }
+    2% {
+      opacity: 1;
+    }
+    15% {
+      transform: translateY(var(--height));
+      opacity: 1;
+      animation-timing-function: cubic-bezier(0.6, 0, 0.85, 0.3);
+    }
+    30% {
+      opacity: 1;
+    }
+    32%,
+    100% {
+      transform: translateY(12%);
+      opacity: 0;
+    }
+  }
+
+  @keyframes cap-turn {
+    0% {
+      transform: none;
+    }
+    32%,
+    100% {
+      transform: rotate(var(--turn));
     }
   }
 
