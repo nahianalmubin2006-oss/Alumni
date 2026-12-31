@@ -72,6 +72,7 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate, onBack }) =>
   const [directorySort, setDirectorySort] = useState('name-asc');
   const [directoryPage, setDirectoryPage] = useState(1);
   const [directoryPageSize, setDirectoryPageSize] = useState(9);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [debouncedSearch, setDebouncedSearch] = useState('');
 
@@ -516,7 +517,7 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate, onBack }) =>
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-5 py-7 sm:py-10">
-      <div className="flex flex-wrap items-end justify-between gap-5">
+      <div className="phone-band [--page-top:1.75rem] flex flex-wrap items-end justify-between gap-5">
         <div>
           <h1 className="page-title">Graduates</h1>
           <p className="mt-3 text-lg text-slate-600 max-w-xl">Find classmates by name, workplace, department or year.</p>
@@ -534,7 +535,7 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate, onBack }) =>
       </div>
 
       {/* Alumni Directory Table / Profiles */}
-      <div ref={directoryRef} id="alumni-directory-section" className="card p-4 sm:p-7 mt-8 shadow-sm">
+      <div ref={directoryRef} id="alumni-directory-section" className="card max-sm:border-0 max-sm:shadow-none max-sm:bg-transparent p-0 sm:p-7 mt-6 sm:mt-8 sm:shadow-sm">
         {/* Header with Title, Stats, and View Mode Controls */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5 pb-5 border-b border-soft">
           <div>
@@ -645,7 +646,12 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate, onBack }) =>
           </div>
         </div>
 
+        <button type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)} className="btn btn-secondary w-full mb-4 sm:hidden">
+          <SlidersHorizontal className="w-4 h-4" /> {filtersOpen ? 'Hide filters' : 'Filter by university, subject or year'}
+        </button>
+
         {/* Primary Filter Control Cards: University, Department, Graduation Year */}
+        <div className={filtersOpen ? '' : 'max-sm:hidden'}>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 mb-4">
           {/* 1. UNIVERSITY FILTER CARD */}
           <div className="p-3.5 rounded-2xl border border-soft bg-slate-50/70 flex flex-col justify-between">
@@ -1154,6 +1160,7 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate, onBack }) =>
               Business Grads
             </button>
           </div>
+        </div>
         </div>
 
         {/* Active Filter Chips Bar */}

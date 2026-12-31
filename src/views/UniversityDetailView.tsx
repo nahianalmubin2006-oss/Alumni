@@ -130,6 +130,7 @@ export const UniversityDetailView: React.FC<UniversityDetailViewProps> = ({ univ
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+      <div className="phone-band phone-band-center [--page-top:2rem]">
       <button type="button" onClick={() => (onBack ? onBack() : onNavigate('universities'))} className="back-link">
         <ArrowLeft className="w-4 h-4" /> Universities
       </button>
@@ -179,10 +180,11 @@ export const UniversityDetailView: React.FC<UniversityDetailViewProps> = ({ univ
           </div>
         </div>
       </header>
+      </div>
 
       {notice && <p role="status" className="mt-6 rounded-2xl bg-blue-50 text-blue-800 font-semibold px-5 py-4">{notice}</p>}
 
-      <dl className="mt-10 border-y border-slate-200 py-6 grid grid-cols-2 sm:grid-cols-3 lg:flex lg:justify-between gap-x-6 gap-y-5">
+      <dl className="mt-6 sm:mt-10 sm:border-y border-slate-200 sm:py-6 grid grid-cols-3 phone-facts lg:flex lg:justify-between gap-2 sm:gap-x-6 sm:gap-y-5">
         {facts.filter(([, value]) => value).map(([label, value]) => (
           <div key={label}>
             <dt className="text-sm text-slate-500">{label}</dt>

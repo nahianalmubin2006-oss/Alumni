@@ -2,7 +2,17 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useAuth, SUPER_ADMIN_EMAIL } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { Role } from '../types';
-import { Bell, Menu, Search } from 'lucide-react';
+import {
+  Bell,
+  Menu,
+  Search,
+  Home,
+  Landmark,
+  BookOpen,
+  GraduationCap,
+  Users,
+  Newspaper,
+} from 'lucide-react';
 
 interface NavbarProps {
   currentPage: string;
@@ -20,6 +30,15 @@ interface HelpItem {
   icon: string;
   onAction?: () => void;
 }
+
+const PHONE_TABS = [
+  { page: 'home', label: 'Home', icon: Home, also: [] as string[] },
+  { page: 'universities', label: 'Universities', icon: Landmark, also: ['universityDetail'] },
+  { page: 'department', label: 'Departments', icon: BookOpen, also: ['departmentUniversities', 'departmentProfile', 'departmentBatch'] },
+  { page: 'alumni', label: 'Alumni', icon: GraduationCap, also: ['alumniProfile', 'notableAlumni', 'analytics'] },
+  { page: 'network', label: 'Network', icon: Users, also: [] as string[] },
+  { page: 'news', label: 'News', icon: Newspaper, also: ['newsDetail'] },
+];
 
 export const Navbar: React.FC<NavbarProps> = ({
   currentPage,
@@ -133,6 +152,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   return (
+    <>
     <header className="sticky top-0 z-50 glass border-b border-soft">
       <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between">
         {/* Brand & Contextual Back Navigation */}
@@ -685,63 +705,6 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </div>
 
-      <nav className="md:hidden border-t border-soft bg-white/95 backdrop-blur-md px-3 py-2 overflow-x-auto scrollbar-none shadow-xs">
-        <div className="flex items-center gap-1.5 min-w-max">
-          <button
-            onClick={() => onNavigate('home')}
-            className={`navbtn px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-              currentPage === 'home' ? 'active bg-blue-50 text-blue-700' : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Home
-          </button>
-          <button
-            onClick={() => onNavigate('universities')}
-            className={`navbtn px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-              currentPage === 'universities' || currentPage === 'universityDetail' ? 'active bg-blue-50 text-blue-700' : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Universities
-          </button>
-          <button
-            onClick={() => onNavigate('department')}
-            className={`navbtn px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-              currentPage === 'department' || currentPage === 'departmentUniversities' || currentPage === 'departmentProfile' || currentPage === 'departmentBatch' ? 'active bg-blue-50 text-blue-700' : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Departments
-          </button>
-          <button
-            onClick={() => onNavigate('alumni')}
-            className={`navbtn px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-              currentPage === 'alumni' || currentPage === 'alumniProfile' ? 'active bg-blue-50 text-blue-700' : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Alumni
-          </button>
-          <button
-            onClick={() => onNavigate('network')}
-            className={`navbtn px-3 py-1.5 rounded-lg text-xs font-bold transition inline-flex items-center gap-1 ${
-              currentPage === 'network' ? 'active bg-blue-50 text-blue-700' : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <span>Network</span>
-            {pendingIncomingCount > 0 && (
-              <span className="w-3.5 h-3.5 rounded-full bg-blue-600 text-white text-[9px] font-black inline-flex items-center justify-center shadow-xs">
-                {pendingIncomingCount > 9 ? '9+' : pendingIncomingCount}
-              </span>
-            )}
-          </button>
-          <button
-            onClick={() => onNavigate('news')}
-            className={`navbtn px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-              currentPage === 'news' || currentPage === 'newsDetail' ? 'active bg-blue-50 text-blue-700' : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            News
-          </button>
-        </div>
-      </nav>
 
       {/* Mobile 3-Second Long Press Helping Info Modal */}
       {mobileHelpModal && (
@@ -800,5 +763,20 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       )}
     </header>
+    <nav aria-label="Main" className="phone-tabs md:hidden">
+      {PHONE_TABS.map(({ page, label, icon: Icon, also }) => {
+        const active = currentPage === page || also.includes(currentPage);
+        return (
+          <button key={page} type="button" aria-current={active ? 'page' : undefined} onClick={() => onNavigate(page)}>
+            <span className="phone-tab-icon">
+              <Icon className="w-5 h-5" />
+              {page === 'network' && pendingIncomingCount > 0 && <span className="phone-tab-count">{pendingIncomingCount > 9 ? '9+' : pendingIncomingCount}</span>}
+            </span>
+            {label}
+          </button>
+        );
+      })}
+    </nav>
+    </>
   );
 };

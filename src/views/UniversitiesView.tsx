@@ -72,8 +72,10 @@ export const UniversitiesView: React.FC<UniversitiesViewProps> = ({ onNavigate }
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
-      <h1 className="page-title">Universities</h1>
-      <p className="mt-3 text-lg text-slate-600 max-w-xl">Pick yours to see its departments, its graduates, and what is in the news.</p>
+      <div className="phone-band">
+        <h1 className="page-title">Universities</h1>
+        <p className="mt-3 text-lg text-slate-600 max-w-xl">Pick yours to see its departments, its graduates, and what is in the news.</p>
+      </div>
 
       <div className="mt-8 flex flex-col lg:flex-row gap-3">
         <label className="relative flex-1">
@@ -103,20 +105,20 @@ export const UniversitiesView: React.FC<UniversitiesViewProps> = ({ onNavigate }
 
       <p className="mt-6 text-sm text-slate-500" aria-live="polite">{filtered.length} {filtered.length === 1 ? 'university' : 'universities'}</p>
 
-      <ul className="mt-3 grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
+      <ul className="mt-3 grid grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
         {filtered.slice(0, visible).map((u) => {
           const following = isFollowingUniversity(u.name);
           return (
             <li key={u.id} className="card relative group hover:border-blue-400 transition-colors">
-              <button type="button" onClick={() => onNavigate('universityDetail', { name: u.name })} className="w-full h-full p-5 pr-14 flex items-start gap-4 text-left cursor-pointer">
-                <UniversityLogo name={u.name} logoUrl={u.logoUrl} size="md" />
+              <button type="button" onClick={() => onNavigate('universityDetail', { name: u.name })} className="w-full h-full px-3 pt-5 pb-4 sm:p-5 sm:pr-14 flex flex-col sm:flex-row items-center sm:items-start gap-3 sm:gap-4 text-center sm:text-left cursor-pointer">
+                <UniversityLogo name={u.name} logoUrl={u.logoUrl} size="md" className="max-sm:w-20 max-sm:h-20 max-sm:rounded-3xl max-sm:border-0" />
                 <span className="min-w-0">
-                  <span className="block text-base font-bold text-slate-900 leading-snug group-hover:text-blue-700">{u.name}</span>
-                  <span className="block text-sm text-slate-500 mt-1">
+                  <span className="block text-[0.9375rem] sm:text-base font-bold text-slate-900 leading-snug group-hover:text-blue-700">{u.name}</span>
+                  <span className="block text-[0.8125rem] sm:text-sm text-slate-500 mt-1">
                     {[u.type, u.established && `since ${u.established}`].filter(Boolean).join(', ')}
                   </span>
-                  {u.place && <span className="block text-sm text-slate-500">{u.place}</span>}
-                  <span className="block text-sm font-semibold text-slate-700 mt-2.5">
+                  {u.place && <span className="hidden sm:block text-sm text-slate-500">{u.place}</span>}
+                  <span className="block text-[0.8125rem] sm:text-sm font-semibold text-blue-700 sm:text-slate-700 mt-1.5 sm:mt-2.5">
                     {[
                       u.departmentTotal > 0 && `${u.departmentTotal} departments`,
                       u.alumniTotal > 0 && `${u.alumniTotal} ${u.alumniTotal === 1 ? 'graduate' : 'graduates'} here`,
@@ -130,7 +132,7 @@ export const UniversitiesView: React.FC<UniversitiesViewProps> = ({ onNavigate }
                 aria-label={following ? `Unfollow ${u.name}` : `Follow ${u.name}`}
                 title={following ? 'Unfollow' : 'Follow'}
                 onClick={() => (currentUser ? toggleFollowUniversity(u.name) : onNavigate('account', { mode: 'login' }))}
-                className={`absolute top-4 right-4 w-10 h-10 rounded-full flex items-center justify-center transition cursor-pointer ${following ? 'text-rose-600' : 'text-slate-400 hover:text-rose-600 hover:bg-slate-100'}`}
+                className={`absolute top-1 right-1 sm:top-4 sm:right-4 w-10 h-10 rounded-full flex items-center justify-center transition cursor-pointer ${following ? 'text-rose-600' : 'text-slate-400 hover:text-rose-600 hover:bg-slate-100'}`}
               >
                 <Heart className={`w-5 h-5 ${following ? 'fill-current' : ''}`} />
               </button>

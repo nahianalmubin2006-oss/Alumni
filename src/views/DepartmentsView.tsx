@@ -110,8 +110,10 @@ export const DepartmentsView: React.FC<DepartmentsViewProps> = ({ onNavigate, on
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-5 py-7 sm:py-10">
-      <h1 className="page-title">Departments</h1>
-      <p className="mt-3 text-lg text-slate-600 max-w-xl">Choose a subject to see which universities teach it and who studied it.</p>
+      <div className="phone-band [--page-top:1.75rem]">
+        <h1 className="page-title">Departments</h1>
+        <p className="mt-3 text-lg text-slate-600 max-w-xl">Choose a subject to see which universities teach it and who studied it.</p>
+      </div>
 
       {/* Search & Group Filter */}
       <div className="mt-8">

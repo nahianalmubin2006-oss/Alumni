@@ -98,7 +98,7 @@ export const LiveNewsView: React.FC<LiveNewsViewProps> = ({ onNavigate }) => {
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
-      <div className="flex flex-wrap items-end justify-between gap-5">
+      <div className="phone-band flex flex-wrap items-end justify-between gap-5">
         <div>
           <h1 className="page-title">Campus news</h1>
           <p className="mt-3 text-lg text-slate-600 max-w-xl">

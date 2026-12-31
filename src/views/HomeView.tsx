@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Handshake, Search, TrendingUp } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { BatchFinder } from '../components/BatchFinder';
@@ -53,13 +53,13 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
 
   return (
     <div className="pb-8">
-      <section className="bg-blue-700 text-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 sm:py-16 grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
+      <section className="home-hero bg-blue-700 text-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-9 pb-10 sm:py-16 grid grid-cols-1 lg:grid-cols-2 gap-10 sm:gap-12 lg:gap-16 items-center">
           <div>
-            <h1 className="display text-4xl sm:text-5xl xl:text-6xl font-extrabold tracking-tight leading-[1.05] text-balance">
+            <h1 className="display text-[2.75rem] sm:text-5xl xl:text-6xl font-extrabold tracking-tight leading-[1.02] sm:leading-[1.05] text-balance">
               Wherever life took you, your campus is here.
             </h1>
-            <p className="mt-5 text-lg leading-relaxed text-white/85 max-w-xl">
+            <p className="mt-4 sm:mt-5 text-[1.0625rem] sm:text-lg leading-relaxed text-white/85 max-w-xl">
               AlumniSphere brings together graduates of universities across Bangladesh. Find old friends, guide a junior, and see where a degree can lead.
             </p>
             {currentUser ? (
@@ -76,7 +76,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
 
           <div>
             <h2 className="display text-2xl font-bold">Which one is yours?</h2>
-            <ul className="mt-5 grid grid-cols-4 gap-3 sm:gap-4">
+            <ul className="swipe swipe-logos mt-5 sm:grid sm:grid-cols-4 sm:gap-4">
               {FEATURED_UNIVERSITIES.map((name) => (
                 <li key={name}>
                   <button
@@ -84,7 +84,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
                     title={name}
                     aria-label={name}
                     onClick={() => onNavigate('universityDetail', { name })}
-                    className="group w-full rounded-2xl bg-[#fff] p-2.5 sm:p-3.5 cursor-pointer transition-transform hover:-translate-y-1"
+                    className="group w-full rounded-3xl sm:rounded-2xl bg-[#fff] p-4 sm:p-3.5 cursor-pointer transition-transform hover:-translate-y-1"
                   >
                     <img src={getUniversityInfo(name)?.logo} alt="" className="w-full aspect-square object-contain" />
                     <span className="block mt-2 text-center text-sm font-bold text-[#0f1a3a]">{getUniversityInfo(name)?.short}</span>
@@ -99,15 +99,16 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
         </div>
       </section>
 
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-16 sm:pt-20">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-12 sm:pt-20">
         <h2 className="section-title">What you can do here</h2>
-        <div className="mt-8 grid md:grid-cols-3 gap-x-10 gap-y-8">
+        <div className="mt-5 md:mt-8 grid md:grid-cols-3 gap-3 md:gap-x-10 md:gap-y-8">
           {[
-            { title: 'Find your batchmates', text: 'Search by university, department and year, and send a request to connect.', action: 'Search graduates', page: 'alumni' },
-            { title: 'Guide a junior', text: 'Say you are open to mentoring, and students can ask you about careers and study abroad.', action: 'Open mentoring', page: 'network' },
-            { title: 'See where a degree leads', text: 'Look at the jobs, companies and countries graduates of each department reached.', action: 'View careers', page: 'analytics' },
+            { title: 'Find your batchmates', text: 'Search by university, department and year, and send a request to connect.', action: 'Search graduates', page: 'alumni', icon: Search, tone: 'phone-card-blue' },
+            { title: 'Guide a junior', text: 'Say you are open to mentoring, and students can ask you about careers and study abroad.', action: 'Open mentoring', page: 'network', icon: Handshake, tone: 'phone-card-gold' },
+            { title: 'See where a degree leads', text: 'Look at the jobs, companies and countries graduates of each department reached.', action: 'View careers', page: 'analytics', icon: TrendingUp, tone: 'phone-card-navy' },
           ].map((item) => (
-            <div key={item.page} className="border-t-2 border-blue-600 pt-5">
+            <div key={item.page} className={`phone-card ${item.tone} md:border-t-2 md:border-blue-600 md:pt-5`}>
+              <item.icon aria-hidden="true" className="phone-card-icon md:hidden" />
               <h3 className="display text-xl font-bold navy">{item.title}</h3>
               <p className="mt-2 text-base text-slate-600 leading-relaxed">{item.text}</p>
               <button type="button" onClick={() => onNavigate(item.page)} className="link-more mt-4">
@@ -118,7 +119,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
         </div>
       </section>
 
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-20 grid lg:grid-cols-2 gap-5">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-12 sm:pt-20 grid lg:grid-cols-2 gap-3 sm:gap-5">
         {SPOTLIGHT.map(({ dept, title, note }) => {
           const people = approved.filter((a) => a.university === 'University of Dhaka' && isDepartmentMatch(a.department, dept));
           return (
@@ -126,12 +127,12 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
               key={dept}
               type="button"
               onClick={() => onNavigate('departmentProfile', { dept, uni: 'University of Dhaka' })}
-              className="group rounded-3xl bg-blue-50 hover:bg-blue-100 transition-colors p-6 sm:p-8 text-left cursor-pointer flex flex-col justify-between gap-10"
+              className="group rounded-3xl bg-blue-50 hover:bg-blue-100 transition-colors p-5 sm:p-8 text-left cursor-pointer flex flex-col justify-between gap-6 sm:gap-10"
             >
               <span className="flex items-start gap-4">
                 <UniversityLogo name="University of Dhaka" size="md" />
                 <span>
-                  <span className="display block text-2xl sm:text-3xl font-bold navy leading-tight">{title}</span>
+                  <span className="display block text-xl sm:text-3xl font-bold navy leading-tight">{title}</span>
                   <span className="block text-base text-slate-600 mt-1">University of Dhaka. {note}.</span>
                 </span>
               </span>
@@ -144,7 +145,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
         })}
       </section>
 
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-20 grid lg:grid-cols-5 gap-12">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-14 sm:pt-20 grid lg:grid-cols-5 gap-12">
         <div className="lg:col-span-3">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <h2 className="section-title">Campus news</h2>

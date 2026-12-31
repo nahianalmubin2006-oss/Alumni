@@ -55,13 +55,13 @@ export const BatchFinder: React.FC<BatchFinderProps> = ({ onNavigate }) => {
   return (
     <section
       aria-label="Find your batch"
-      className="card mt-8 max-w-xl p-5 sm:p-6"
+      className="card mt-7 sm:mt-8 max-w-xl p-5 sm:p-6 max-sm:rounded-[1.75rem]"
     >
       <h2 className="display font-bold navy text-2xl">Find your batch</h2>
       <p className="text-sm text-slate-500 mt-0.5">See who is already here, then add yourself.</p>
 
-      <div className="grid sm:grid-cols-6 gap-3 mt-4">
-        <label className="sm:col-span-6 block">
+      <div className="grid grid-cols-6 gap-3 mt-4">
+        <label className="col-span-6 block">
           <span className="text-xs font-bold text-slate-600 block mb-1">University</span>
           <select
             className={fieldClass}
@@ -76,7 +76,7 @@ export const BatchFinder: React.FC<BatchFinderProps> = ({ onNavigate }) => {
             ))}
           </select>
         </label>
-        <label className="sm:col-span-4 block">
+        <label className="col-span-4 min-w-0 block">
           <span className="text-xs font-bold text-slate-600 block mb-1">Department</span>
           <select className={fieldClass} value={department} onChange={(e) => setDepartment(e.target.value)}>
             <option value="">Choose your department</option>
@@ -85,8 +85,8 @@ export const BatchFinder: React.FC<BatchFinderProps> = ({ onNavigate }) => {
             ))}
           </select>
         </label>
-        <label className="sm:col-span-2 block">
-          <span className="text-xs font-bold text-slate-600 block mb-1">Graduation year</span>
+        <label className="col-span-2 min-w-0 block">
+          <span className="text-xs font-bold text-slate-600 block mb-1"><span className="hidden sm:inline">Graduation year</span><span className="sm:hidden">Year</span></span>
           <select className={fieldClass} value={year} onChange={(e) => setYear(e.target.value)}>
             <option value="">Year</option>
             {YEARS.map((y) => (

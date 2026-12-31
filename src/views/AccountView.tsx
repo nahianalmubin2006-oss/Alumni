@@ -876,7 +876,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
     <div className="max-w-5xl mx-auto px-4 sm:px-5 py-6 sm:py-10">
       {/* The signed-in profile card carries its own heading. */}
       {(!currentUser || !userProfile) && (
-        <div>
+        <div className="phone-band [--page-top:1.5rem]">
           <h1 className="text-3xl sm:text-4xl font-black navy tracking-tight">Welcome to AlumniSphere</h1>
           <p className="text-slate-500 mt-2 text-base max-w-xl">Log in, or add your profile so your batchmates can find you.</p>
         </div>
@@ -1762,7 +1762,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                     type="button"
                     aria-pressed={profileType === 'Student'}
                     onClick={() => setProfileType('Student')}
-                    className={`py-3.5 rounded-xl border-2 text-base font-bold transition flex items-center justify-center gap-2 cursor-pointer ${
+                    className={`py-3.5 rounded-xl border-2 text-base font-bold transition flex max-sm:flex-col items-center justify-center gap-2 cursor-pointer ${
                       profileType === 'Student'
                         ? 'border-blue-600 bg-blue-50 text-blue-700'
                         : 'border-slate-300 bg-white text-slate-800 hover:border-blue-400'
@@ -1775,7 +1775,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                     type="button"
                     aria-pressed={profileType === 'Alumni'}
                     onClick={() => setProfileType('Alumni')}
-                    className={`py-3.5 rounded-xl border-2 text-base font-bold transition flex items-center justify-center gap-2 cursor-pointer ${
+                    className={`py-3.5 rounded-xl border-2 text-base font-bold transition flex max-sm:flex-col items-center justify-center gap-2 cursor-pointer ${
                       profileType === 'Alumni'
                         ? 'border-blue-600 bg-blue-50 text-blue-700'
                         : 'border-slate-300 bg-white text-slate-800 hover:border-blue-400'

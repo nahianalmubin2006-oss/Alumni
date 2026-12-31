@@ -965,7 +965,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
 
           <div className="metric p-3.5 bg-slate-50/70 border border-slate-200/80 rounded-xl">
             <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Location</div>
-            <b className="text-lg navy mt-1 block truncate">{place || 'Not added'}</b>
+            <b className="text-lg max-sm:text-base navy mt-1 block sm:truncate">{place || 'Not added'}</b>
           </div>
 
           <div className="metric p-3.5 bg-slate-50/70 border border-slate-200/80 rounded-xl">

@@ -92,11 +92,11 @@ export const NotableStrip: React.FC<{ people: NotablePerson[]; onSeeAll: () => v
         <h2 className="section-title">They studied here</h2>
         <button type="button" onClick={onSeeAll} className="link-more">See all {people.length.toLocaleString()}</button>
       </div>
-      <ul className="mt-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-5 gap-y-7">
+      <ul className="swipe swipe-people mt-5 sm:grid sm:grid-cols-3 lg:grid-cols-6 sm:gap-x-5 sm:gap-y-7">
         {featured.map((p) => (
           <li key={p.id}>
             <a href={p.wikipedia} target="_blank" rel="noopener noreferrer" className="group block text-center">
-              <Photo person={p} className="w-24 h-24 mx-auto text-2xl" />
+              <Photo person={p} className="w-28 h-28 sm:w-24 sm:h-24 mx-auto text-2xl" />
               <span className="block mt-3 text-base font-bold navy leading-snug group-hover:text-blue-700">{p.name}</span>
               <span className="mt-1 text-sm text-slate-600 leading-snug line-clamp-2">{p.about}</span>
             </a>
@@ -171,24 +171,24 @@ export const NotableList: React.FC<NotableListProps> = ({ people, loading, unive
         </div>
       )}
 
-      <ul className="mt-6 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <ul className="mt-6 grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
         {page.map((p) => {
           const studied = university
             ? p.studied?.[university]
             : p.universities.map((u) => getUniversityInfo(u)?.short || u).join(', ');
           return (
-            <li key={p.id} className="card p-5 flex gap-4">
-              <Photo person={p} className="w-16 h-16 text-lg" />
-              <div className="min-w-0">
+            <li key={p.id} className="card px-3 py-5 sm:p-5 flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-3 sm:gap-4">
+              <Photo person={p} className="w-24 h-24 sm:w-16 sm:h-16 text-2xl sm:text-lg" />
+              <div className="min-w-0 w-full">
                 <p className="text-base font-bold text-slate-900 leading-snug">{p.name}</p>
-                {p.about && <p className="text-sm text-slate-600 mt-1">{p.about}</p>}
+                {p.about && <p className="text-sm text-slate-600 mt-1 max-sm:line-clamp-3">{p.about}</p>}
                 {studied &&
                   (!university && p.universities.length === 1 ? (
-                    <button type="button" onClick={() => onNavigate('universityDetail', { name: p.universities[0] })} className="block text-sm text-slate-500 mt-1 hover:text-blue-700 cursor-pointer">{studied}</button>
+                    <button type="button" onClick={() => onNavigate('universityDetail', { name: p.universities[0] })} className="block max-sm:mx-auto text-sm text-slate-500 mt-1 hover:text-blue-700 cursor-pointer">{studied}</button>
                   ) : (
                     <p className="text-sm text-slate-500 mt-1">{university ? `Studied ${studied}` : studied}</p>
                   ))}
-                <p className="mt-2 flex flex-wrap gap-x-4 text-sm font-semibold text-blue-700">
+                <p className="mt-2 flex flex-wrap max-sm:justify-center gap-x-4 text-sm font-semibold text-blue-700">
                   {p.linkedin && <a href={p.linkedin} target="_blank" rel="noopener noreferrer" className="hover:underline">LinkedIn</a>}
                   <a href={p.wikipedia} target="_blank" rel="noopener noreferrer" className="hover:underline">Wikipedia</a>
                   {p.website && <a href={p.website} target="_blank" rel="noopener noreferrer" className="hover:underline">Website</a>}
