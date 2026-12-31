@@ -1,0 +1,1304 @@
+{
+ "University of Dhaka": {
+  "short": "DU",
+  "established": "1921",
+  "location": "Shabagh, Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/University_of_Dhaka",
+  "logo": "/logos/university-of-dhaka.webp"
+ },
+ "University of Rajshahi": {
+  "short": "RU",
+  "established": "1953",
+  "location": "Motihar, Rajshahi",
+  "division": "Rajshahi",
+  "wikipedia": "https://en.wikipedia.org/wiki/University_of_Rajshahi"
+ },
+ "Bangladesh Agricultural University": {
+  "short": "BAU",
+  "established": "1961",
+  "location": "Kotwali, Mymensingh",
+  "division": "Mymensingh",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bangladesh_Agricultural_University"
+ },
+ "Bangladesh University of Engineering & Technology": {
+  "short": "BUET",
+  "established": "1962",
+  "location": "Palashi, Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bangladesh_University_of_Engineering_%26_Technology"
+ },
+ "University of Chittagong": {
+  "short": "CU",
+  "established": "1966",
+  "location": "Hathazari, Chattogram",
+  "division": "Chattogram",
+  "wikipedia": "https://en.wikipedia.org/wiki/University_of_Chittagong"
+ },
+ "Jahangirnagar University": {
+  "short": "JU",
+  "established": "1970",
+  "location": "Savar, Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Jahangirnagar_University"
+ },
+ "Islamic University, Bangladesh": {
+  "short": "IU",
+  "established": "1979",
+  "location": "Kushtia Sadar, Kushtia",
+  "division": "Khulna",
+  "wikipedia": "https://en.wikipedia.org/wiki/Islamic_University,_Bangladesh"
+ },
+ "Shahjalal University of Science & Technology": {
+  "short": "SUST",
+  "established": "1986",
+  "location": "Kumargaon, Sylhet",
+  "division": "Sylhet",
+  "wikipedia": "https://en.wikipedia.org/wiki/Shahjalal_University_of_Science_and_Technology"
+ },
+ "Khulna University": {
+  "short": "KU",
+  "established": "1991",
+  "location": "Harintana, Khulna",
+  "division": "Khulna",
+  "wikipedia": "https://en.wikipedia.org/wiki/Khulna_University"
+ },
+ "National University": {
+  "short": "NU",
+  "established": "1992",
+  "location": "Joydebpur, Gazipur",
+  "division": "",
+  "wikipedia": "https://en.wikipedia.org/wiki/National_University,_Bangladesh"
+ },
+ "Bangladesh Open University": {
+  "short": "BOU",
+  "established": "1992",
+  "location": "Joydebpur, Gazipur",
+  "division": "",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bangladesh_Open_University"
+ },
+ "Bangladesh Medical University": {
+  "short": "BMU",
+  "established": "1998",
+  "location": "Shabagh, Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bangladesh_Medical_University"
+ },
+ "Gazipur Agricultural University": {
+  "short": "GAU",
+  "established": "1998",
+  "location": "Salna, Gazipur",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Gazipur_Agricultural_University"
+ },
+ "Hajee Mohammad Danesh Science & Technology University": {
+  "short": "HSTU",
+  "established": "1999",
+  "location": "Kotwali, Dinajpur",
+  "division": "Rangpur",
+  "wikipedia": "https://en.wikipedia.org/wiki/Hajee_Mohammad_Danesh_Science_%26_Technology_University"
+ },
+ "Mawlana Bhashani Science & Technology University": {
+  "short": "MBSTU",
+  "established": "1999",
+  "location": "Tangail Sadar, Tangail",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mawlana_Bhashani_Science_and_Technology_University"
+ },
+ "Patuakhali Science And Technology University": {
+  "short": "PSTU",
+  "established": "2000",
+  "location": "Dumki, Patuakhali",
+  "division": "Barisal",
+  "wikipedia": "https://en.wikipedia.org/wiki/Patuakhali_Science_and_Technology_University"
+ },
+ "Sher-e-Bangla Agricultural University": {
+  "short": "SBAU",
+  "established": "2001",
+  "location": "Sher e Bangla Nagar, Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Sher-e-Bangla_Agricultural_University"
+ },
+ "Chittagong University of Engineering & Technology": {
+  "short": "CUET",
+  "established": "2003",
+  "location": "Raozan, Chittagong",
+  "division": "Chittagong",
+  "wikipedia": "https://en.wikipedia.org/wiki/Chittagong_University_of_Engineering_%26_Technology"
+ },
+ "Rajshahi University of Engineering & Technology": {
+  "short": "RUET",
+  "established": "2003",
+  "location": "Motihar, Rajshahi",
+  "division": "Rajshahi",
+  "wikipedia": "https://en.wikipedia.org/wiki/Rajshahi_University_of_Engineering_%26_Technology"
+ },
+ "Khulna University of Engineering & Technology": {
+  "short": "KUET",
+  "established": "2003",
+  "location": "Daulatpur, Khulna",
+  "division": "Khulna",
+  "wikipedia": "https://en.wikipedia.org/wiki/Khulna_University_of_Engineering_%26_Technology"
+ },
+ "Dhaka University of Engineering & Technology": {
+  "short": "DUET",
+  "established": "2003",
+  "location": "Joydebpur, Gazipur",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Dhaka_University_of_Engineering_%26_Technology"
+ },
+ "Noakhali Science & Technology University": {
+  "short": "NSTU",
+  "established": "2006",
+  "location": "Sudharam, Noakhali",
+  "division": "Chittagong",
+  "wikipedia": "https://en.wikipedia.org/wiki/Noakhali_Science_and_Technology_University"
+ },
+ "Jagannath University": {
+  "short": "JnU",
+  "established": "2005",
+  "location": "Sadar Ghat, Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Jagannath_University"
+ },
+ "Comilla University": {
+  "short": "CoU",
+  "established": "2006",
+  "location": "Sadar Dakkhin, Comilla",
+  "division": "Chittagong",
+  "wikipedia": "https://en.wikipedia.org/wiki/Comilla_University"
+ },
+ "Jatiya Kabi Kazi Nazrul Islam University": {
+  "short": "JKKNIU",
+  "established": "2006",
+  "location": "Trishal, Mymensingh",
+  "division": "Mymensingh",
+  "wikipedia": "https://en.wikipedia.org/wiki/Jatiya_Kabi_Kazi_Nazrul_Islam_University"
+ },
+ "Chittagong Veterinary and Animal Sciences University": {
+  "short": "CVASU",
+  "established": "2006",
+  "location": "Jhautala, Chittagong",
+  "division": "Chittagong",
+  "wikipedia": "https://en.wikipedia.org/wiki/Chittagong_Veterinary_and_Animal_Sciences_University"
+ },
+ "Sylhet Agricultural University": {
+  "short": "SAU",
+  "established": "2006",
+  "location": "Uttar Baluchar, Sylhet",
+  "division": "Sylhet",
+  "wikipedia": "https://en.wikipedia.org/wiki/Sylhet_Agricultural_University"
+ },
+ "Jashore University of Science & Technology": {
+  "short": "JUST",
+  "established": "2007",
+  "location": "Kotwali, Jessore",
+  "division": "Khulna",
+  "wikipedia": "https://en.wikipedia.org/wiki/Jessore_University_of_Science_%26_Technology"
+ },
+ "Pabna University of Science and Technology": {
+  "short": "PUST",
+  "established": "2008",
+  "location": "Kotwali, Pabna",
+  "division": "Rajshahi",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pabna_University_of_Science_and_Technology"
+ },
+ "Begum Rokeya University, Rangpur": {
+  "short": "",
+  "established": "",
+  "location": "",
+  "division": "",
+  "wikipedia": "https://en.wikipedia.org/wiki/Begum_Rokeya_University,_Rangpur"
+ },
+ "Bangladesh University of Professionals": {
+  "short": "BUP",
+  "established": "2008",
+  "location": "Mirpur, Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bangladesh_University_of_Professionals",
+  "logo": "/logos/bangladesh-university-of-professionals.svg"
+ },
+ "Gopalganj Science & Technology University": {
+  "short": "GSTU",
+  "established": "2011",
+  "location": "Gopalganj Sadar, Gopalganj",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Gopalganj_Science_and_Technology_University"
+ },
+ "Bangladesh University of Textiles": {
+  "short": "BUTEX",
+  "established": "2010",
+  "location": "Tejgaon Industrial area, Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bangladesh_University_of_Textiles"
+ },
+ "University of Barishal": {
+  "short": "BU",
+  "established": "2011",
+  "location": "Bandar, Barisal",
+  "division": "Barisal",
+  "wikipedia": "https://en.wikipedia.org/wiki/University_of_Barisal"
+ },
+ "Rangamati Science and Technology University": {
+  "short": "RmSTU",
+  "established": "2014",
+  "location": "Kotwali, Rangamati",
+  "division": "Chittagong",
+  "wikipedia": "https://en.wikipedia.org/wiki/Rangamati_Science_and_Technology_University"
+ },
+ "Bangladesh Maritime University": {
+  "short": "BMU",
+  "established": "2013",
+  "location": "Sitakunda, Chittagong",
+  "division": "Chittagong",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bangladesh_Maritime_University"
+ },
+ "Islamic Arabic University": {
+  "short": "IAU",
+  "established": "2013",
+  "location": "Mohammadpur, Dhaka",
+  "division": "",
+  "wikipedia": "https://en.wikipedia.org/wiki/Islamic_Arabic_University"
+ },
+ "Chittagong Medical University": {
+  "short": "CMU",
+  "established": "2016",
+  "location": "Salimpur, Chittagong",
+  "division": "Chittagong",
+  "wikipedia": "https://en.wikipedia.org/wiki/Chittagong_Medical_University"
+ },
+ "Rajshahi Medical University": {
+  "short": "RMU",
+  "established": "2017",
+  "location": "Rajpara, Rajshahi",
+  "division": "Rajshahi",
+  "wikipedia": "https://en.wikipedia.org/wiki/Rajshahi_Medical_University"
+ },
+ "Rabindra University, Bangladesh": {
+  "short": "RUB",
+  "established": "2017",
+  "location": "Shahjadpur, Sirajganj",
+  "division": "Rajshahi",
+  "wikipedia": "https://en.wikipedia.org/wiki/Rabindra_University,_Bangladesh"
+ },
+ "University of Frontier Technology, Bangladesh": {
+  "short": "BDU",
+  "established": "2018",
+  "location": "Kaliakoir, Gazipur",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bangladesh_Digital_University"
+ },
+ "Netrokona University": {
+  "short": "NkU",
+  "established": "2018",
+  "location": "Netrokona Sadar, Netrokona",
+  "division": "Mymensingh",
+  "wikipedia": "https://en.wikipedia.org/wiki/Netrokona_University"
+ },
+ "Khulna Agricultural University": {
+  "short": "KAU",
+  "established": "2019",
+  "location": "Daulatpur, Khulna",
+  "division": "Khulna",
+  "wikipedia": "https://en.wikipedia.org/wiki/Khulna_Agricultural_University"
+ },
+ "Jamalpur Science and Technology University": {
+  "short": "JSTU",
+  "established": "2017",
+  "location": "Melandaha, Jamalpur",
+  "division": "Mymensingh",
+  "wikipedia": "https://en.wikipedia.org/wiki/Jamalpur_Science_and_Technology_University"
+ },
+ "Sylhet Medical University": {
+  "short": "SMU",
+  "established": "2018",
+  "location": "Ambarkhana, Sylhet",
+  "division": "Sylhet",
+  "wikipedia": "https://en.wikipedia.org/wiki/Sylhet_Medical_University"
+ },
+ "Aviation And Aerospace University, Bangladesh": {
+  "short": "AAUB",
+  "established": "2019",
+  "location": "Lalmonirhat Sadar, Lalmonirhat",
+  "division": "Rangpur",
+  "wikipedia": "https://en.wikipedia.org/wiki/Aviation_and_Aerospace_University_Bangladesh"
+ },
+ "Chandpur Science and Technology University": {
+  "short": "CSTU",
+  "established": "2020",
+  "location": "Chandpur Sadar, Chandpur",
+  "division": "Chittagong",
+  "wikipedia": "https://en.wikipedia.org/wiki/Chandpur_Science_and_Technology_University"
+ },
+ "Kishoreganj University": {
+  "short": "KgU",
+  "established": "2020",
+  "location": "Kishoreganj Sadar, Kishoreganj",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Kishoreganj_University"
+ },
+ "Hobiganj Agricultural University": {
+  "short": "HAU",
+  "established": "2020",
+  "location": "Habiganj Sadar, Habiganj",
+  "division": "Sylhet",
+  "wikipedia": "https://en.wikipedia.org/wiki/Habiganj_Agricultural_University"
+ },
+ "Khulna Medical University": {
+  "short": "KMU",
+  "established": "2020",
+  "location": "Labanchara, Khulna",
+  "division": "Khulna",
+  "wikipedia": "https://en.wikipedia.org/wiki/Khulna_Medical_University"
+ },
+ "Kurigram Agricultural University": {
+  "short": "KuriAU",
+  "established": "2022",
+  "location": "Kurigram, Kurigram",
+  "division": "Rangpur",
+  "wikipedia": "https://en.wikipedia.org/wiki/Kurigram_Agricultural_University"
+ },
+ "Sunamganj Science and Technology University": {
+  "short": "SSTU",
+  "established": "2020",
+  "location": "Shantiganj, Sunamganj",
+  "division": "Sylhet",
+  "wikipedia": "https://en.wikipedia.org/wiki/Sunamganj_Science_and_Technology_University"
+ },
+ "Pirojpur Science & Technology University": {
+  "short": "PpSTU",
+  "established": "2022",
+  "location": "Pirojpur Sadar, Pirojpur",
+  "division": "Barishal",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pirojpur_Science_and_Technology_University"
+ },
+ "Naogaon University": {
+  "short": "NgU",
+  "established": "2022",
+  "location": "Noagaon Sadar, Naogaon",
+  "division": "Rajshahi",
+  "wikipedia": "https://en.wikipedia.org/wiki/Naogaon_University"
+ },
+ "Meherpur University": {
+  "short": "MU",
+  "established": "2022",
+  "location": "Mujibnagar, Meherpur",
+  "division": "Khulna",
+  "wikipedia": "https://en.wikipedia.org/wiki/Meherpur_University"
+ },
+ "Bogra Science and Technology University": {
+  "short": "BSTU",
+  "established": "2001",
+  "location": "Bogura Sadar, Bogura",
+  "division": "Rajshahi",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bogura_Science_and_Technology_University"
+ },
+ "Dhaka Central University": {
+  "short": "",
+  "established": "",
+  "location": "",
+  "division": "",
+  "wikipedia": ""
+ },
+ "Thakurgaon University": {
+  "short": "TU",
+  "established": "2022",
+  "location": "Thakurgaon Sadar, Thakurgaon",
+  "division": "Rangpur",
+  "wikipedia": "https://en.wikipedia.org/wiki/Thakurgaon_University"
+ },
+ "Shariatpur Agricultural University": {
+  "short": "ShAU",
+  "established": "2021",
+  "location": "Shariatpur, Sadar\tShariatpur",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Shariatpur_Agriculture_University"
+ },
+ "North South University": {
+  "short": "NSU",
+  "established": "1992",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/North_South_University",
+  "logo": "/logos/north-south-university.webp"
+ },
+ "University of Science & Technology Chittagong": {
+  "short": "USTC",
+  "established": "1992",
+  "location": "Chittagong",
+  "division": "Chittagong",
+  "wikipedia": "https://en.wikipedia.org/wiki/University_of_Science_%26_Technology_Chittagong"
+ },
+ "Independent University, Bangladesh": {
+  "short": "IUB",
+  "established": "1993",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Independent_University,_Bangladesh",
+  "logo": "/logos/independent-university-bangladesh.webp"
+ },
+ "Central Women's University": {
+  "short": "CWU",
+  "established": "1993",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Central_Women%27s_University",
+  "logo": "/logos/central-women-s-university.webp"
+ },
+ "International University of Business Agriculture & Technology": {
+  "short": "IUBAT",
+  "established": "1992",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/International_University_of_Business_Agriculture_and_Technology",
+  "logo": "/logos/international-university-of-business-agriculture-technology.webp"
+ },
+ "International Islamic University Chittagong": {
+  "short": "IIUC",
+  "established": "1995",
+  "location": "Chittagong",
+  "division": "Chittagong",
+  "wikipedia": "https://en.wikipedia.org/wiki/International_Islamic_University,_Chittagong"
+ },
+ "Ahsanullah University of Science and Technology": {
+  "short": "AUST",
+  "established": "1995",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ahsanullah_University_of_Science_and_Technology",
+  "logo": "/logos/ahsanullah-university-of-science-and-technology.webp"
+ },
+ "American International University-Bangladesh": {
+  "short": "AIUB",
+  "established": "1994",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/American_International_University-Bangladesh",
+  "logo": "/logos/american-international-university-bangladesh.webp"
+ },
+ "East West University": {
+  "short": "EWU",
+  "established": "1996",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/East_West_University",
+  "logo": "/logos/east-west-university.webp"
+ },
+ "University of Asia Pacific": {
+  "short": "UAP",
+  "established": "1996",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/University_of_Asia_Pacific_(Bangladesh)",
+  "logo": "/logos/university-of-asia-pacific.webp"
+ },
+ "Gono Bishwabidyalay": {
+  "short": "GB",
+  "established": "1996",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Gono_Bishwabidyalay",
+  "logo": "/logos/gono-bishwabidyalay.webp"
+ },
+ "The People's University of Bangladesh": {
+  "short": "PUB",
+  "established": "1996",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/People%27s_University_of_Bangladesh",
+  "logo": "/logos/the-people-s-university-of-bangladesh.webp"
+ },
+ "Asian University of Bangladesh": {
+  "short": "AUB",
+  "established": "1996",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Asian_University_of_Bangladesh",
+  "logo": "/logos/asian-university-of-bangladesh.webp"
+ },
+ "Dhaka International University": {
+  "short": "DIU",
+  "established": "1995",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Dhaka_International_University",
+  "logo": "/logos/dhaka-international-university.webp"
+ },
+ "Manarat International University": {
+  "short": "MIU",
+  "established": "2001",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Manarat_International_University",
+  "logo": "/logos/manarat-international-university.webp"
+ },
+ "BRAC University": {
+  "short": "BracU",
+  "established": "2001",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Brac_University",
+  "logo": "/logos/brac-university.webp"
+ },
+ "Bangladesh University": {
+  "short": "BU",
+  "established": "2001",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bangladesh_University",
+  "logo": "/logos/bangladesh-university.webp"
+ },
+ "Leading University": {
+  "short": "LU",
+  "established": "2002",
+  "location": "Sylhet",
+  "division": "Sylhet",
+  "wikipedia": "https://en.wikipedia.org/wiki/Leading_University"
+ },
+ "BGC Trust University Bangladesh": {
+  "short": "BGCTUB",
+  "established": "2001",
+  "location": "Chittagong",
+  "division": "Chittagong",
+  "wikipedia": "https://en.wikipedia.org/wiki/BGC_Trust_University_Bangladesh"
+ },
+ "Sylhet International University": {
+  "short": "SIU",
+  "established": "2001",
+  "location": "Sylhet",
+  "division": "Sylhet",
+  "wikipedia": "https://en.wikipedia.org/wiki/Sylhet_International_University"
+ },
+ "University of Development Alternative": {
+  "short": "UODA",
+  "established": "2002",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/University_of_Development_Alternative",
+  "logo": "/logos/university-of-development-alternative.webp"
+ },
+ "Premier University": {
+  "short": "PU",
+  "established": "2001",
+  "location": "Chittagong",
+  "division": "Chittagong",
+  "wikipedia": "https://en.wikipedia.org/wiki/Premier_University,_Chittagong"
+ },
+ "Southeast University": {
+  "short": "SEU",
+  "established": "2002",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Southeast_University_(Bangladesh)",
+  "logo": "/logos/southeast-university.webp"
+ },
+ "Daffodil International University": {
+  "short": "DIU",
+  "established": "2002",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Daffodil_International_University",
+  "logo": "/logos/daffodil-international-university.webp"
+ },
+ "Stamford University Bangladesh": {
+  "short": "SU",
+  "established": "2002",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Stamford_University_Bangladesh",
+  "logo": "/logos/stamford-university-bangladesh.webp"
+ },
+ "State University of Bangladesh": {
+  "short": "SUB",
+  "established": "2002",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/State_University_of_Bangladesh",
+  "logo": "/logos/state-university-of-bangladesh.webp"
+ },
+ "City University": {
+  "short": "CUB",
+  "established": "2002",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/City_University,_Bangladesh",
+  "logo": "/logos/city-university.webp"
+ },
+ "Prime University": {
+  "short": "PU",
+  "established": "2002",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Prime_University",
+  "logo": "/logos/prime-university.webp"
+ },
+ "Northern University Bangladesh": {
+  "short": "NUB",
+  "established": "2002",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Northern_University,_Bangladesh",
+  "logo": "/logos/northern-university-bangladesh.webp"
+ },
+ "Southern University Bangladesh": {
+  "short": "SUB",
+  "established": "2001",
+  "location": "Chittagong",
+  "division": "Chittagong",
+  "wikipedia": "https://en.wikipedia.org/wiki/Southern_University,_Bangladesh"
+ },
+ "Green University of Bangladesh": {
+  "short": "GUB",
+  "established": "2002",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Green_University_of_Bangladesh",
+  "logo": "/logos/green-university-of-bangladesh.webp"
+ },
+ "Pundra University of Science & Technology": {
+  "short": "PDUST",
+  "established": "2001",
+  "location": "Bogra",
+  "division": "Rajshahi",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pundra_University_of_Science_and_Technology"
+ },
+ "World University of Bangladesh": {
+  "short": "WUB",
+  "established": "2003",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/World_University_of_Bangladesh",
+  "logo": "/logos/world-university-of-bangladesh.webp"
+ },
+ "Shanto-Mariam University of Creative Technology": {
+  "short": "SMUCT",
+  "established": "2003",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Shanto-Mariam_University_of_Creative_Technology",
+  "logo": "/logos/shanto-mariam-university-of-creative-technology.webp"
+ },
+ "The Millennium University": {
+  "short": "MU",
+  "established": "2003",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Millennium_University",
+  "logo": "/logos/the-millennium-university.webp"
+ },
+ "Eastern University": {
+  "short": "EU",
+  "established": "2003",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Eastern_University,_Bangladesh",
+  "logo": "/logos/eastern-university.webp"
+ },
+ "Metropolitan University": {
+  "short": "MU",
+  "established": "2003",
+  "location": "Sylhet",
+  "division": "Sylhet",
+  "wikipedia": "https://en.wikipedia.org/wiki/Metropolitan_University,_Sylhet"
+ },
+ "Uttara University": {
+  "short": "UU",
+  "established": "2003",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Uttara_University",
+  "logo": "/logos/uttara-university.webp"
+ },
+ "United International University": {
+  "short": "UIU",
+  "established": "2003",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/United_International_University",
+  "logo": "/logos/united-international-university.webp"
+ },
+ "University of South Asia": {
+  "short": "USAB",
+  "established": "2003",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/University_of_South_Asia,_Bangladesh",
+  "logo": "/logos/university-of-south-asia.webp"
+ },
+ "Victoria University of Bangladesh": {
+  "short": "VUB",
+  "established": "2003",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Victoria_University_of_Bangladesh",
+  "logo": "/logos/victoria-university-of-bangladesh.webp"
+ },
+ "Bangladesh University of Business & Technology": {
+  "short": "BUBT",
+  "established": "2003",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bangladesh_University_of_Business_and_Technology",
+  "logo": "/logos/bangladesh-university-of-business-technology.webp"
+ },
+ "Presidency University": {
+  "short": "PU",
+  "established": "2003",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Presidency_University,_Bangladesh",
+  "logo": "/logos/presidency-university.webp"
+ },
+ "University of Information Technology & Sciences": {
+  "short": "UITS",
+  "established": "2003",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/University_of_Information_Technology_and_Sciences",
+  "logo": "/logos/university-of-information-technology-sciences.webp"
+ },
+ "Primeasia University": {
+  "short": "PAU",
+  "established": "2003",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Primeasia_University"
+ },
+ "Royal University of Dhaka": {
+  "short": "RUD",
+  "established": "2003",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Royal_University_of_Dhaka",
+  "logo": "/logos/royal-university-of-dhaka.webp"
+ },
+ "University of Liberal Arts Bangladesh": {
+  "short": "ULAB",
+  "established": "2004",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/University_of_Liberal_Arts_Bangladesh",
+  "logo": "/logos/university-of-liberal-arts-bangladesh.webp"
+ },
+ "Atish Dipankar University of Science & Technology": {
+  "short": "ADUST",
+  "established": "2004",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Atish_Dipankar_University_of_Science_and_Technology",
+  "logo": "/logos/atish-dipankar-university-of-science-technology.webp"
+ },
+ "Bangladesh Islami University": {
+  "short": "BIU",
+  "established": "2006",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bangladesh_Islami_University",
+  "logo": "/logos/bangladesh-islami-university.webp"
+ },
+ "ASA University Bangladesh": {
+  "short": "ASAUB",
+  "established": "2006",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Asa_University_Bangladesh",
+  "logo": "/logos/asa-university-bangladesh.webp"
+ },
+ "East Delta University": {
+  "short": "EDU",
+  "established": "2006",
+  "location": "Chittagong",
+  "division": "Chittagong",
+  "wikipedia": "https://en.wikipedia.org/wiki/East_Delta_University"
+ },
+ "European University of Bangladesh": {
+  "short": "EUB",
+  "established": "2012",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/European_University_of_Bangladesh",
+  "logo": "/logos/european-university-of-bangladesh.webp"
+ },
+ "Varendra University": {
+  "short": "VU",
+  "established": "2012",
+  "location": "Rajshahi",
+  "division": "Rajshahi",
+  "wikipedia": "https://en.wikipedia.org/wiki/Varendra_University"
+ },
+ "Hamdard University Bangladesh": {
+  "short": "HUB",
+  "established": "2012",
+  "location": "Munshiganj",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Hamdard_University_Bangladesh"
+ },
+ "BGMEA University of Fashion & Technology": {
+  "short": "BUFT",
+  "established": "2012",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/BGMEA_University_of_Fashion_%26_Technology",
+  "logo": "/logos/bgmea-university-of-fashion-technology.webp"
+ },
+ "North East University Bangladesh": {
+  "short": "NEUB",
+  "established": "2012",
+  "location": "Sylhet",
+  "division": "Sylhet",
+  "wikipedia": "https://en.wikipedia.org/wiki/North_East_University"
+ },
+ "First Capital University of Bangladesh": {
+  "short": "FCUB",
+  "established": "2012",
+  "location": "Chuadanga",
+  "division": "Khulna",
+  "wikipedia": "https://en.wikipedia.org/wiki/First_Capital_University_Of_Bangladesh"
+ },
+ "Ishakha International University, Bangladesh": {
+  "short": "IIUB",
+  "established": "2012",
+  "location": "Kishoreganj",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ishakha_International_University,_Bangladesh"
+ },
+ "Z.H Sikder University of Science & Technology": {
+  "short": "",
+  "established": "",
+  "location": "",
+  "division": "",
+  "wikipedia": ""
+ },
+ "Exim Bank Agricultural University, Bangladesh": {
+  "short": "EBAUB",
+  "established": "2013",
+  "location": "Chapainawabganj",
+  "division": "Rajshahi",
+  "wikipedia": "https://en.wikipedia.org/wiki/Exim_Bank_Agricultural_University_Bangladesh"
+ },
+ "North Western University": {
+  "short": "NWU",
+  "established": "2012",
+  "location": "Khulna",
+  "division": "Khulna",
+  "wikipedia": "https://en.wikipedia.org/wiki/North_Western_University,_Bangladesh"
+ },
+ "Khwaja Yunus Ali University": {
+  "short": "KYAU",
+  "established": "2010",
+  "location": "Sirajgonj",
+  "division": "Rajshahi",
+  "wikipedia": "https://en.wikipedia.org/wiki/Khwaja_Yunus_Ali_University"
+ },
+ "Sonargaon University": {
+  "short": "SU",
+  "established": "2012",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Sonargaon_University",
+  "logo": "/logos/sonargaon-university.webp"
+ },
+ "Feni University": {
+  "short": "FU",
+  "established": "2010",
+  "location": "Feni",
+  "division": "Chittagong",
+  "wikipedia": "https://en.wikipedia.org/wiki/Feni_University"
+ },
+ "Britannia University": {
+  "short": "BU",
+  "established": "2010",
+  "location": "Comilla",
+  "division": "Chittagong",
+  "wikipedia": "https://en.wikipedia.org/wiki/Britannia_University"
+ },
+ "Port City International University": {
+  "short": "PCIU",
+  "established": "2012",
+  "location": "Chittagong",
+  "division": "Chittagong",
+  "wikipedia": "https://en.wikipedia.org/wiki/Port_City_International_University"
+ },
+ "Bangladesh University of Health Sciences": {
+  "short": "BUHS",
+  "established": "2012",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bangladesh_University_of_Health_Sciences",
+  "logo": "/logos/bangladesh-university-of-health-sciences.webp"
+ },
+ "Chittagong Independent University": {
+  "short": "CIU",
+  "established": "1999",
+  "location": "Chittagong",
+  "division": "Chittagong",
+  "wikipedia": "https://en.wikipedia.org/wiki/Chittagong_Independent_University_(CIU)"
+ },
+ "Notre Dame University Bangladesh": {
+  "short": "NDUB",
+  "established": "2013",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Notre_Dame_University_Bangladesh",
+  "logo": "/logos/notre-dame-university-bangladesh.webp"
+ },
+ "Times University, Bangladesh": {
+  "short": "TMUB",
+  "established": "2013",
+  "location": "Faridpur",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Times_University_Bangladesh"
+ },
+ "North Bengal International University": {
+  "short": "NBIU",
+  "established": "2013",
+  "location": "Rajshahi",
+  "division": "Rajshahi",
+  "wikipedia": "https://en.wikipedia.org/wiki/North_Bengal_International_University"
+ },
+ "Fareast International University": {
+  "short": "FIU",
+  "established": "2013",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Fareast_International_University",
+  "logo": "/logos/fareast-international-university.webp"
+ },
+ "Rajshahi Science & Technology University, Natore": {
+  "short": "RSTU",
+  "established": "2013",
+  "location": "Natore",
+  "division": "Rajshahi",
+  "wikipedia": "https://en.wikipedia.org/wiki/Rajshahi_Science_%26_Technology_University"
+ },
+ "Brahmaputra International University": {
+  "short": "BIU",
+  "established": "2013",
+  "location": "Jamalpur",
+  "division": "Mymensingh",
+  "wikipedia": "https://en.wikipedia.org/wiki/Brahmaputra_International_University"
+ },
+ "Cox's Bazar International University": {
+  "short": "CBIU",
+  "established": "2013",
+  "location": "Cox's Bazar",
+  "division": "Chittagong",
+  "wikipedia": "https://en.wikipedia.org/wiki/Cox%27s_Bazar_International_University"
+ },
+ "R. P. Shaha University": {
+  "short": "RPSU",
+  "established": "2013",
+  "location": "Narayanganj",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ranada_Prasad_Shaha_University"
+ },
+ "German University Bangladesh": {
+  "short": "GUB",
+  "established": "2013",
+  "location": "Gazipur",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/German_University_Bangladesh"
+ },
+ "Global University Bangladesh": {
+  "short": "GUB",
+  "established": "2015",
+  "location": "Barisal",
+  "division": "Barisal",
+  "wikipedia": "https://en.wikipedia.org/wiki/Global_University_Bangladesh"
+ },
+ "CCN University of Science & Technology": {
+  "short": "CCNUST",
+  "established": "2015",
+  "location": "Comilla",
+  "division": "Chittagong",
+  "wikipedia": "https://en.wikipedia.org/wiki/CCN_University_of_Science_%26_Technology"
+ },
+ "Bangladesh Army University of Science and Technology, Saidpur": {
+  "short": "BAUST, Saidpur",
+  "established": "2015",
+  "location": "Saidpur",
+  "division": "Rangpur",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bangladesh_Army_University_of_Science_and_Technology,_Saidpur"
+ },
+ "Bangladesh Army University of Engineering and Technology, Qadirabad": {
+  "short": "BAUET",
+  "established": "2015",
+  "location": "Natore",
+  "division": "Rajshahi",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bangladesh_Army_University_of_Engineering_%26_Technology"
+ },
+ "Bangladesh Army International University of Science & Technology, Comilla": {
+  "short": "BAIUST",
+  "established": "2015",
+  "location": "Comilla",
+  "division": "Chittagong",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bangladesh_Army_International_University_of_Science_%26_Technology"
+ },
+ "University of Scholars": {
+  "short": "IUS",
+  "established": "2015",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/The_International_University_of_Scholars",
+  "logo": "/logos/university-of-scholars.webp"
+ },
+ "Canadian University of Bangladesh": {
+  "short": "CUB",
+  "established": "2015",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Canadian_University_of_Bangladesh",
+  "logo": "/logos/canadian-university-of-bangladesh.webp"
+ },
+ "N.P.I University of Bangladesh": {
+  "short": "NPIUB",
+  "established": "2015",
+  "location": "Manikganj",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/NPI_University_of_Bangladesh"
+ },
+ "Northern University of Business & Technology, Khulna": {
+  "short": "NUB",
+  "established": "2010",
+  "location": "Khulna",
+  "division": "Khulna",
+  "wikipedia": "https://en.wikipedia.org/wiki/Northern_University_of_Business_and_Technology_Khulna"
+ },
+ "Rabindra Maitree University, Kushtia": {
+  "short": "RMU",
+  "established": "2015",
+  "location": "Kushtia",
+  "division": "Khulna",
+  "wikipedia": "https://en.wikipedia.org/wiki/Rabindra_Maitree_University"
+ },
+ "University of Creative Technology, Chittagong": {
+  "short": "UCTC",
+  "established": "2015",
+  "location": "Chittagong",
+  "division": "Chittagong",
+  "wikipedia": "https://en.wikipedia.org/wiki/University_of_Creative_Technology_Chittagong"
+ },
+ "Central University of Science and Technology": {
+  "short": "CUST",
+  "established": "2016",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Central_University_of_Science_and_Technology",
+  "logo": "/logos/central-university-of-science-and-technology.webp"
+ },
+ "Tagore University of Creative Arts": {
+  "short": "TUCA",
+  "established": "2016",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tagore_University_of_Creative_Arts",
+  "logo": "/logos/tagore-university-of-creative-arts.webp"
+ },
+ "University of Global Village": {
+  "short": "UIGV",
+  "established": "2016",
+  "location": "Barisal",
+  "division": "Barisal",
+  "wikipedia": "https://en.wikipedia.org/wiki/University_of_Global_Village"
+ },
+ "Rupayan A.K.M Shamsuzzoha University": {
+  "short": "",
+  "established": "",
+  "location": "",
+  "division": "",
+  "wikipedia": ""
+ },
+ "Anwer Khan Modern University": {
+  "short": "",
+  "established": "",
+  "location": "",
+  "division": "",
+  "wikipedia": "",
+  "logo": "/logos/anwer-khan-modern-university.webp"
+ },
+ "ZNRF University of Management Sciences": {
+  "short": "ZUMS",
+  "established": "2018",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "",
+  "logo": "/logos/znrf-university-of-management-sciences.webp"
+ },
+ "Ahsania Mission University of Science and Technology": {
+  "short": "",
+  "established": "",
+  "location": "",
+  "division": "",
+  "wikipedia": "",
+  "logo": "/logos/ahsania-mission-university-of-science-and-technology.webp"
+ },
+ "Khulna Khan Bahadur Ahsanullah University": {
+  "short": "KKBAU",
+  "established": "2018",
+  "location": "Khulna",
+  "division": "Khulna",
+  "wikipedia": ""
+ },
+ "Bandarban University": {
+  "short": "BdU",
+  "established": "2019",
+  "location": "Bandarban",
+  "division": "Chittagong",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bandarban_University"
+ },
+ "Shah Makhdum Management University, Rajshahi": {
+  "short": "",
+  "established": "",
+  "location": "",
+  "division": "",
+  "wikipedia": ""
+ },
+ "Trust University, Barishal": {
+  "short": "",
+  "established": "",
+  "location": "",
+  "division": "",
+  "wikipedia": ""
+ },
+ "International Standard University": {
+  "short": "ISU",
+  "established": "2018",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/International_Standard_University",
+  "logo": "/logos/international-standard-university.webp"
+ },
+ "University of Brahmanbaria": {
+  "short": "",
+  "established": "",
+  "location": "",
+  "division": "",
+  "wikipedia": ""
+ },
+ "University of Skill Enrichment and Technology": {
+  "short": "USET",
+  "established": "2018",
+  "location": "Narayanganj",
+  "division": "Dhaka",
+  "wikipedia": ""
+ },
+ "Microland University of Science and Technology": {
+  "short": "MUST",
+  "established": "2014",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Microland_University_of_Science_and_Technology"
+ },
+ "R.T.M Al-Kabir Technical University": {
+  "short": "RTM-AKTU",
+  "established": "2020",
+  "location": "Sylhet",
+  "division": "Sylhet",
+  "wikipedia": ""
+ },
+ "Dr. Momtaz Begum University of Science and Technology": {
+  "short": "",
+  "established": "",
+  "location": "",
+  "division": "",
+  "wikipedia": ""
+ },
+ "Chattogram BGMEA University of Fashion and Technology": {
+  "short": "",
+  "established": "",
+  "location": "",
+  "division": "",
+  "wikipedia": ""
+ },
+ "Bangladesh Army University of Science and Technology, Khulna": {
+  "short": "BAUST, Khulna",
+  "established": "2021",
+  "location": "Khulna",
+  "division": "Khulna",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bangladesh_Army_University_of_Science_%26_Technology,_Khulna"
+ },
+ "Teesta University, Rangpur": {
+  "short": "",
+  "established": "",
+  "location": "",
+  "division": "",
+  "wikipedia": "https://en.wikipedia.org/wiki/Teesta_University"
+ },
+ "International Islami University of Science and Technology Bangladesh": {
+  "short": "IIUSTB",
+  "established": "2023",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/International_Islami_University_of_Science_and_Technology_Bangladesh"
+ },
+ "Lalon University of Science and Arts": {
+  "short": "LUSA",
+  "established": "2023",
+  "location": "Kushtia",
+  "division": "Khulna",
+  "wikipedia": ""
+ },
+ "Justice Abu Zafar Siddiquie Science and Technology University, Kushtia": {
+  "short": "",
+  "established": "",
+  "location": "",
+  "division": "",
+  "wikipedia": ""
+ },
+ "Grameen University": {
+  "short": "GU",
+  "established": "2025",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Grameen_University"
+ },
+ "IBAIS University": {
+  "short": "IU",
+  "established": "2002",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/IBAIS_University"
+ },
+ "The University of Comilla": {
+  "short": "",
+  "established": "",
+  "location": "",
+  "division": "",
+  "wikipedia": ""
+ },
+ "Queens University": {
+  "short": "QU",
+  "established": "1996",
+  "location": "Dhaka",
+  "division": "Dhaka",
+  "wikipedia": "https://en.wikipedia.org/wiki/Queens_University_(Bangladesh)"
+ },
+ "America Bangladesh University": {
+  "short": "",
+  "established": "",
+  "location": "",
+  "division": "",
+  "wikipedia": ""
+ },
+ "Islamic University of Technology (IUT), Gazipur": {
+  "short": "",
+  "established": "",
+  "location": "",
+  "division": "",
+  "wikipedia": ""
+ },
+ "Asian University for Women": {
+  "short": "AUW",
+  "established": "2008",
+  "location": "Chittagong",
+  "division": "",
+  "wikipedia": "https://en.wikipedia.org/wiki/Asian_University_for_Women"
+ },
+ "South Asian University": {
+  "short": "",
+  "established": "",
+  "location": "",
+  "division": "",
+  "wikipedia": ""
+ }
+}

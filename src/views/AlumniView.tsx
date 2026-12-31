@@ -514,105 +514,18 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate, onBack }) =>
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-5 py-7 sm:py-10">
-      {/* Top Back Navigation */}
-      <div className="flex items-center gap-3 mb-5">
-        <button
-          onClick={() => (onBack ? onBack() : onNavigate('home'))}
-          className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold text-slate-700 bg-white border border-slate-200/90 shadow-xs hover:border-blue-400 hover:text-blue-600 transition group cursor-pointer"
-          title="Back to previous / upper page"
-        >
-          <ArrowLeft className="w-3.5 h-3.5 transition group-hover:-translate-x-0.5 text-slate-500 group-hover:text-blue-600" />
-          <span>Back to Home</span>
-        </button>
-      </div>
-
-      <div className="text-xs font-bold text-blue-600 uppercase tracking-widest flex items-center gap-1.5">
-        <UserCheck className="w-4 h-4 text-blue-600" />
-        <span>Verified Alumni Network</span>
-      </div>
-      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4 mt-2">
+      <div className="flex flex-wrap items-end justify-between gap-5">
         <div>
-          <h1 className="text-2xl sm:text-4xl font-black navy">
-            Verified Alumni Directory
-          </h1>
-          <p className="text-slate-500 mt-2 max-w-3xl">
-            Explore verified graduates across all 178 institutions and 48 academic departments.
-            Narrow down by graduation year, academic department, university, and location in real time.
-          </p>
+          <h1 className="page-title">Graduates</h1>
+          <p className="mt-3 text-lg text-slate-600 max-w-xl">Find classmates by name, workplace, department or year.</p>
         </div>
-        <span className="pill text-blue-600 self-start lg:self-end">
-          {stats.totalAlumni.toLocaleString()} verified alumni
-        </span>
-      </div>
-
-      {/* Aggregate Metrics Bar */}
-      <div className="card p-4 sm:p-5 mt-6">
-        <div className="grid sm:grid-cols-3 gap-3 sm:gap-4">
-          <div className="metric">
-            <div className="text-2xl font-black navy">{stats.totalUniversities}</div>
-            <div className="text-xs text-slate-400 mt-0.5">Universities represented</div>
-          </div>
-          <div className="metric">
-            <div className="text-2xl font-black navy">{stats.totalDepartments}</div>
-            <div className="text-xs text-slate-400 mt-0.5">Departments cataloged</div>
-          </div>
-          <div className="metric">
-            <div className="text-2xl font-black navy">{stats.totalAlumni.toLocaleString()}</div>
-            <div className="text-xs text-slate-400 mt-0.5">Total network alumni</div>
-          </div>
-        </div>
-      </div>
-
-      {/* Directory Account Opening & Member Gateway */}
-      <div className="mt-6 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-blue-50/90 via-indigo-50/70 to-slate-50 border border-blue-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-start sm:items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-            <Sparkles className="w-5 h-5" />
-          </div>
-          <div>
-            <b className="navy text-sm block">
-              {!currentUser
-                ? 'Are you an alumnus or graduating university student?'
-                : `Logged in as ${userProfile?.name || 'Member'} (${userProfile?.profileType || 'Student'})`}
-            </b>
-            <p className="text-xs text-slate-600 mt-0.5">
-              {!currentUser
-                ? 'Open your verified account to record your graduation batch, appear in this directory, and connect with peers.'
-                : 'Your profile data is stored securely in the internal persistent database and mirrored to this directory.'}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0 flex-wrap">
-          {!currentUser ? (
-            <>
-              <button
-                type="button"
-                onClick={() => onNavigate('account', { mode: 'wizard' })}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition shadow-xs cursor-pointer flex items-center gap-1.5"
-              >
-                <span>Open Account (Step-by-Step)</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('account', { mode: 'login' })}
-                className="bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold px-3.5 py-2 rounded-xl transition shadow-xs cursor-pointer"
-              >
-                Log In
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={() => onNavigate('account', { tab: 'storage' })}
-              className="bg-navy hover:bg-slate-800 text-white text-xs font-bold px-4 py-2 rounded-xl transition shadow-xs cursor-pointer flex items-center gap-1.5"
-            >
-              <span>View Data Storage Receipt</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
+        <button
+          type="button"
+          onClick={() => onNavigate('account', currentUser ? { tab: 'overview' } : { mode: 'signup', type: 'Alumni' })}
+          className="btn btn-primary"
+        >
+          {currentUser ? 'Open my profile' : 'Add my profile'}
+        </button>
       </div>
 
       {/* Alumni Directory Table / Profiles */}
@@ -621,20 +534,17 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate, onBack }) =>
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5 pb-5 border-b border-soft">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <h2 className="text-2xl font-black navy">Verified Alumni Directory</h2>
+              <h2 className="section-title">Directory</h2>
               {activeFiltersCount > 0 ? (
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-700 border border-blue-200">
                   {activeFiltersCount} filter{activeFiltersCount > 1 ? 's' : ''} active
                 </span>
               ) : (
                 <span className="text-xs font-semibold text-slate-400">
-                  {approvedAlumni.length.toLocaleString()} verified graduates
+                  {approvedAlumni.length.toLocaleString()} graduates
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-500 mt-1 max-w-2xl">
-              Filter by graduation year, academic department, university institution, location, or search keywords to explore where graduates go.
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">

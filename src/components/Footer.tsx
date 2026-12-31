@@ -7,26 +7,26 @@ interface FooterProps {
 export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
   return (
     <footer className="border-t border-soft mt-16 bg-white/40">
-      <div className="max-w-7xl mx-auto px-5 py-8 flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-slate-500">
+      <div className="max-w-7xl mx-auto px-5 py-8 flex flex-col md:flex-row justify-between items-center gap-4 text-sm text-slate-500">
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex items-center gap-2">
-            <span className="w-5 h-5 rounded-lg bg-navy text-white text-[10px] font-black flex items-center justify-center">
+            <span className="w-5 h-5 rounded-lg bg-blue-600 text-white text-[10px] font-black flex items-center justify-center">
               A
             </span>
             <span className="font-bold navy">AlumniSphere</span>
           </div>
-          <span>© 2026 AlumniSphere · UGC University Directory</span>
+          <span>© 2026</span>
           <button
             onClick={() => onNavigate('terms')}
             className="hover:text-blue-600 transition"
           >
-            Terms & Policy
+            Terms
           </button>
           <button
             onClick={() => onNavigate('creator')}
             className="hover:text-blue-600 transition"
           >
-            Creator Vision
+            About
           </button>
           <span className="text-slate-300">|</span>
           <button
@@ -34,12 +34,11 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
             className="text-slate-500 hover:text-blue-600 transition font-medium flex items-center gap-1.5"
             title="Administrative Access Gateway"
           >
-            <span>🔒</span>
             <span>Admin</span>
           </button>
         </div>
         <div className="text-slate-400 text-center md:text-right">
-          <span>Connected to Cloud Firestore & Firebase Auth</span>
+          <span>University logos belong to their universities.</span>
         </div>
       </div>
     </footer>

@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { getUniversityLogo, universityInitials } from '../data/initialData';
+import { getUniversityInfo } from '../data/universityInfo';
 
 interface UniversityLogoProps {
   name: string;
@@ -9,6 +10,14 @@ interface UniversityLogoProps {
   showInitialsFallback?: boolean;
 }
 
+const SIZES = {
+  xs: 'w-6 h-6 rounded-md text-[9px] p-0.5',
+  sm: 'w-9 h-9 rounded-lg text-[11px] p-1',
+  md: 'w-14 h-14 rounded-xl text-sm p-1.5',
+  lg: 'w-18 h-18 rounded-2xl text-base p-2',
+  xl: 'w-24 h-24 sm:w-30 sm:h-30 rounded-3xl text-2xl p-3',
+};
+
 export const UniversityLogo: React.FC<UniversityLogoProps> = ({
   name,
   logoUrl,
@@ -16,85 +25,34 @@ export const UniversityLogo: React.FC<UniversityLogoProps> = ({
   size = 'md',
   showInitialsFallback = true,
 }) => {
-  const [hasError, setHasError] = useState(false);
+  const [failedSrc, setFailedSrc] = useState('');
   const [, setCustomVersion] = useState(0);
 
   useEffect(() => {
-    setHasError(false);
-  }, [name, logoUrl]);
-
-  useEffect(() => {
     const handler = () => {
-      setHasError(false);
+      setFailedSrc('');
       setCustomVersion((v) => v + 1);
     };
     window.addEventListener('alumni-custom-logos-changed', handler);
     return () => window.removeEventListener('alumni-custom-logos-changed', handler);
   }, []);
 
-  // Determine logo source
-  const src = !hasError ? (logoUrl || getUniversityLogo(name)) : undefined;
-  const initials = universityInitials(name || 'University');
+  const src = getUniversityLogo(name, logoUrl);
+  const base = `inline-flex items-center justify-center shrink-0 overflow-hidden select-none ${SIZES[size]} ${className}`;
 
-  // Size configurations
-  const sizeClasses = {
-    xs: 'w-6 h-6 text-[10px]',
-    sm: 'w-8 h-8 text-xs',
-    md: 'w-12 h-12 text-sm',
-    lg: 'w-16 h-16 text-lg',
-    xl: 'w-24 h-24 text-2xl',
-  }[size];
-
-  // Derive university themed color for initials fallback
-  const getThemedBadgeColor = (uniName: string) => {
-    const l = (uniName || '').toLowerCase();
-    if (l.includes('engineering') || l.includes('technology') || l.includes('buet')) {
-      return 'bg-gradient-to-br from-blue-900 to-indigo-950 text-sky-300 border-blue-700/60';
-    }
-    if (l.includes('agriculture') || l.includes('agricultural')) {
-      return 'bg-gradient-to-br from-emerald-900 to-teal-950 text-emerald-300 border-emerald-700/60';
-    }
-    if (l.includes('medical') || l.includes('health')) {
-      return 'bg-gradient-to-br from-rose-900 to-red-950 text-rose-300 border-rose-700/60';
-    }
-    if (l.includes('maritime') || l.includes('ocean')) {
-      return 'bg-gradient-to-br from-cyan-900 to-blue-950 text-cyan-300 border-cyan-700/60';
-    }
-    if (l.includes('aviation') || l.includes('aerospace')) {
-      return 'bg-gradient-to-br from-blue-950 to-slate-900 text-blue-300 border-blue-700/60';
-    }
-    if (l.includes('islamic') || l.includes('arabic')) {
-      return 'bg-gradient-to-br from-teal-900 to-emerald-950 text-amber-300 border-teal-700/60';
-    }
-    return 'bg-gradient-to-br from-slate-900 to-navy text-amber-300 border-slate-700/60';
-  };
-
-  if (!src || hasError) {
+  if (!src || src === failedSrc) {
     if (!showInitialsFallback) return null;
+    const short = getUniversityInfo(name)?.short || '';
     return (
-      <div
-        className={`${sizeClasses} rounded-xl border flex items-center justify-center font-black shadow-xs shrink-0 select-none ${getThemedBadgeColor(
-          name
-        )} ${className}`}
-        title={name}
-      >
-        <span>{initials}</span>
-      </div>
+      <span className={`${base} bg-blue-50 text-blue-700 font-extrabold tracking-tight`} title={name}>
+        {short && short.length <= 5 ? short : universityInitials(name || 'University')}
+      </span>
     );
   }
 
   return (
-    <div
-      className={`relative inline-flex items-center justify-center overflow-hidden rounded-xl bg-white border border-slate-200/90 shadow-xs shrink-0 p-1 ${sizeClasses} ${className}`}
-      title={name}
-    >
-      <img
-        src={src}
-        alt={`${name} official logo`}
-        onError={() => setHasError(true)}
-        className="w-full h-full object-contain filter drop-shadow-xs transition duration-200"
-        loading="lazy"
-      />
-    </div>
+    <span className={`${base} logo-tile`} title={name}>
+      <img src={src} alt={`${name} logo`} onError={() => setFailedSrc(src)} className="w-full h-full object-contain" loading="lazy" />
+    </span>
   );
 };

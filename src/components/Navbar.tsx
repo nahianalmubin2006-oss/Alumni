@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useAuth, SUPER_ADMIN_EMAIL } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { Role } from '../types';
-import { ArrowLeft } from 'lucide-react';
+import { Bell, Menu, Search } from 'lucide-react';
 
 interface NavbarProps {
   currentPage: string;
@@ -141,31 +141,16 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={() => onNavigate('home')}
             className="flex items-center gap-2.5 text-left focus:outline-none cursor-pointer"
           >
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-navy text-white flex items-center justify-center font-black text-lg shadow-sm">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center display font-extrabold text-lg">
               A
             </div>
             <div>
-              <div className="font-extrabold navy tracking-tight text-sm sm:text-base leading-tight">
+              <div className="display font-extrabold navy tracking-tight text-lg leading-tight">
                 AlumniSphere
-              </div>
-              <div className="hidden sm:block text-[9px] uppercase tracking-[.18em] text-slate-400">
-                University intelligence
               </div>
             </div>
           </button>
 
-          {/* Quick Upper / Previous Page Back Button */}
-          {currentPage !== 'home' && (
-            <button
-              type="button"
-              onClick={onBack ? onBack : () => onNavigate('home')}
-              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 hover:text-blue-600 text-xs font-bold transition shadow-xs cursor-pointer group"
-              title="Return to previous / upper page"
-            >
-              <ArrowLeft className="w-3.5 h-3.5 text-slate-500 group-hover:text-blue-600 group-hover:-translate-x-0.5 transition-transform" />
-              <span>Back</span>
-            </button>
-          )}
         </div>
 
         {/* Clean Main Navigation Tabs (original 5 tabs, no duplicate admin button) */}
@@ -176,7 +161,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               currentPage === 'home' ? 'active' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            Explore
+            Home
           </button>
           <button
             onClick={() => onNavigate('universities')}
@@ -221,7 +206,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               currentPage === 'news' || currentPage === 'newsDetail' ? 'active' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            Live News
+            News
           </button>
         </nav>
 
@@ -232,7 +217,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={() => onNavigate('search')}
             className="hidden sm:flex items-center gap-2 border border-soft bg-white px-3 py-2 rounded-xl text-sm text-slate-500 hover:border-slate-300 transition cursor-pointer"
           >
-            <span className="text-slate-400">⌕</span>
+            <Search className="w-4 h-4" />
             <span>Search</span>
           </button>
           <button
@@ -241,7 +226,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             title="Search network"
             aria-label="Search"
           >
-            <span className="text-lg">⌕</span>
+            <Search className="w-5 h-5" />
           </button>
 
           {/* Notifications button if logged in */}
@@ -252,7 +237,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 className="w-10 h-10 rounded-xl border border-soft bg-white flex items-center justify-center text-slate-600 hover:bg-slate-50 relative transition"
                 title="Notifications"
               >
-                <span className="text-base">🔔</span>
+                <Bell className="w-5 h-5" />
                 {unreadNotifs.length > 0 && (
                   <span className="absolute -top-1 -right-1 w-5 h-5 bg-rose-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center shadow">
                     {unreadNotifs.length > 9 ? '9+' : unreadNotifs.length}
@@ -350,9 +335,9 @@ export const Navbar: React.FC<NavbarProps> = ({
           {!currentUser && (
             <button
               onClick={() => onNavigate('account')}
-              className="bg-navy hover:bg-slate-800 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition shadow-xs cursor-pointer flex items-center gap-1.5"
+              className="btn btn-primary btn-compact"
             >
-              <span className="whitespace-nowrap">Log in / Sign up</span>
+              <span className="whitespace-nowrap">Join<span className="hidden sm:inline"> or log in</span></span>
             </button>
           )}
 
@@ -366,7 +351,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               aria-label="More options"
               className="w-10 h-10 rounded-xl border border-soft bg-white flex items-center justify-center text-slate-600 hover:bg-slate-50 transition"
             >
-              <span className="text-xl leading-none tracking-[2px]">•••</span>
+              <Menu className="w-5 h-5" />
             </button>
 
             {moreMenuOpen && (
@@ -708,7 +693,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               currentPage === 'home' ? 'active bg-blue-50 text-blue-700' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            Explore
+            Home
           </button>
           <button
             onClick={() => onNavigate('universities')}
@@ -753,7 +738,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               currentPage === 'news' || currentPage === 'newsDetail' ? 'active bg-blue-50 text-blue-700' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            Live News
+            News
           </button>
         </div>
       </nav>

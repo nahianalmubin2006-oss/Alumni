@@ -6,6 +6,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import { GoogleGenAI } from '@google/genai';
 import { INITIAL_ALUMNI } from './src/data/initialData';
+import { getHeadlines } from './newsFeed';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -2390,6 +2391,17 @@ app.post('/api/auth/update-profile', (req, res) => {
 // ------------------------------------------
 // UNIVERSITY & DEPARTMENT MANAGEMENT APIS
 // ------------------------------------------
+
+// GET /api/news/live - Recent headlines from news sites. Only known universities are searched.
+app.get('/api/news/live', async (req, res) => {
+  const requested = typeof req.query.university === 'string' ? req.query.university.trim() : '';
+  const university = requested
+    ? getAuthoritativeCatalog().universities.find((u) => u.name.toLowerCase() === requested.toLowerCase())?.name
+    : '';
+  if (university === undefined) return res.status(404).json({ error: 'Unknown university.' });
+  const { items, live } = await getHeadlines(university);
+  return res.json({ success: true, live, items });
+});
 
 // GET /api/universities/custom (Public & Admin)
 app.get('/api/universities/custom', (_req, res) => {

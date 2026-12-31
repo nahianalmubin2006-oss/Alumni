@@ -55,9 +55,9 @@ export const BatchFinder: React.FC<BatchFinderProps> = ({ onNavigate }) => {
   return (
     <section
       aria-label="Find your batch"
-      className="mt-7 max-w-2xl rounded-3xl bg-white border border-slate-200 shadow-xl shadow-blue-900/10 p-5 sm:p-6"
+      className="card mt-8 max-w-xl p-5 sm:p-6"
     >
-      <h2 className="font-black navy text-lg">Find your batch</h2>
+      <h2 className="display font-bold navy text-2xl">Find your batch</h2>
       <p className="text-sm text-slate-500 mt-0.5">See who is already here, then add yourself.</p>
 
       <div className="grid sm:grid-cols-6 gap-3 mt-4">
@@ -133,7 +133,7 @@ export const BatchFinder: React.FC<BatchFinderProps> = ({ onNavigate }) => {
               ...(year ? { year } : {}),
             })
           }
-          className="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold px-5 py-3 rounded-xl transition cursor-pointer flex items-center justify-center gap-2"
+          className="btn btn-primary flex-1"
         >
           <UserPlus className="w-4 h-4" />
           <span>Add my profile</span>
@@ -142,7 +142,7 @@ export const BatchFinder: React.FC<BatchFinderProps> = ({ onNavigate }) => {
           type="button"
           disabled={!ready}
           onClick={() => onNavigate('departmentBatch', { dept: department, uni: university, batch: year })}
-          className="flex-1 bg-white border border-slate-300 hover:border-blue-400 hover:text-blue-700 text-slate-700 text-sm font-bold px-5 py-3 rounded-xl transition cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="btn btn-secondary flex-1"
         >
           <Users className="w-4 h-4" />
           <span>{ready ? 'See my batch' : 'Pick department and year'}</span>
