@@ -3,7 +3,6 @@ import { ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { BatchFinder } from '../components/BatchFinder';
-import { PeopleWall } from '../components/PeopleWall';
 import { HeadlineRow, useHeadlines } from '../components/Headlines';
 import { UniversityLogo } from '../components/UniversityLogo';
 import { getUniversityInfo } from '../data/universityInfo';
@@ -40,7 +39,7 @@ const SPOTLIGHT = [
 
 export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
   const { currentUser, userProfile } = useAuth();
-  const { alumni, batches, stats } = useData();
+  const { alumni, stats } = useData();
   const { items: headlines, loading } = useHeadlines();
 
   const approved = useMemo(() => alumni.filter((a) => a.status === 'APPROVED'), [alumni]);
@@ -54,68 +53,69 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
 
   return (
     <div className="pb-8">
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-10 sm:pt-16 pb-14 sm:pb-20 grid lg:grid-cols-2 gap-12 lg:gap-10 items-start">
-        <div>
-          <h1 className="display text-5xl sm:text-6xl xl:text-7xl font-extrabold tracking-tight leading-[1.0] navy">
-            Your batchmates are out there.
-          </h1>
-          <p className="mt-5 text-lg leading-relaxed text-slate-600 max-w-lg">
-            See where graduates of your university work and live today, and reconnect with the people you studied with.
-          </p>
-          {currentUser ? (
-            <div className="card mt-8 p-6 max-w-xl">
-              <p className="text-base text-slate-700">
-                Welcome back, <b className="navy">{userProfile?.name || 'friend'}</b>. Keep your job and city up to date so batchmates can find you.
-              </p>
-              <button type="button" onClick={() => onNavigate('account', { tab: 'overview' })} className="btn btn-primary mt-5">
-                Open my profile <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
-          ) : (
-            <BatchFinder onNavigate={onNavigate} />
-          )}
-        </div>
-        <PeopleWall onNavigate={onNavigate} />
-      </section>
+      <section className="bg-blue-700 text-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 sm:py-16 grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
+          <div>
+            <h1 className="display text-4xl sm:text-5xl xl:text-6xl font-extrabold tracking-tight leading-[1.05] text-balance">
+              Wherever life took you, your campus is here.
+            </h1>
+            <p className="mt-5 text-lg leading-relaxed text-white/85 max-w-xl">
+              AlumniSphere brings together graduates of universities across Bangladesh. Find old friends, guide a junior, and see where a degree can lead.
+            </p>
+            {currentUser ? (
+              <div className="mt-8">
+                <p className="text-lg">Welcome back, <b>{userProfile?.name || 'friend'}</b>.</p>
+                <button type="button" onClick={() => onNavigate('account', { tab: 'overview' })} className="btn btn-join mt-4">
+                  Open my profile <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            ) : (
+              <BatchFinder onNavigate={onNavigate} />
+            )}
+          </div>
 
-      <section className="bg-navy text-white">
-        <dl className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-12 grid grid-cols-2 md:grid-cols-4 gap-8">
-          {[
-            ['Graduates', stats.totalAlumni],
-            ['Universities', stats.totalUniversities],
-            ['Batches', batches.length],
-            ['Countries', stats.totalCountries],
-          ].map(([label, value]) => (
-            <div key={label} className="flex flex-col-reverse">
-              <dt className="text-base text-white/70">{label}</dt>
-              <dd className="display text-4xl sm:text-5xl font-extrabold tracking-tight">{Number(value).toLocaleString()}</dd>
-            </div>
-          ))}
-        </dl>
+          <div>
+            <h2 className="display text-2xl font-bold">Which one is yours?</h2>
+            <ul className="mt-5 grid grid-cols-4 gap-3 sm:gap-4">
+              {FEATURED_UNIVERSITIES.map((name) => (
+                <li key={name}>
+                  <button
+                    type="button"
+                    title={name}
+                    aria-label={name}
+                    onClick={() => onNavigate('universityDetail', { name })}
+                    className="group w-full rounded-2xl bg-[#fff] p-2.5 sm:p-3.5 cursor-pointer transition-transform hover:-translate-y-1"
+                  >
+                    <img src={getUniversityInfo(name)?.logo} alt="" className="w-full aspect-square object-contain" />
+                    <span className="block mt-2 text-center text-sm font-bold text-[#0f1a3a]">{getUniversityInfo(name)?.short}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <button type="button" onClick={() => onNavigate('universities')} className="mt-5 inline-flex items-center gap-2 text-base font-semibold hover:underline underline-offset-4 cursor-pointer">
+              See all {stats.totalUniversities} universities <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
       </section>
 
       <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-16 sm:pt-20">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <h2 className="section-title">Find your university</h2>
-          <button type="button" onClick={() => onNavigate('universities')} className="link-more">
-            All {stats.totalUniversities} universities
-          </button>
-        </div>
-        <ul className="mt-8 grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-8 gap-x-3 gap-y-7">
-          {FEATURED_UNIVERSITIES.map((name) => (
-            <li key={name}>
-              <button
-                type="button"
-                title={name}
-                onClick={() => onNavigate('universityDetail', { name })}
-                className="group w-full flex flex-col items-center gap-2.5 cursor-pointer"
-              >
-                <UniversityLogo name={name} size="lg" className="transition-transform group-hover:-translate-y-1" />
-                <span className="text-sm font-semibold text-slate-700 group-hover:text-blue-700">{getUniversityInfo(name)?.short || name}</span>
+        <h2 className="section-title">What you can do here</h2>
+        <div className="mt-8 grid md:grid-cols-3 gap-x-10 gap-y-8">
+          {[
+            { title: 'Find your batchmates', text: 'Search by university, department and year, and send a request to connect.', action: 'Search graduates', page: 'alumni' },
+            { title: 'Guide a junior', text: 'Say you are open to mentoring, and students can ask you about careers and study abroad.', action: 'Open mentoring', page: 'network' },
+            { title: 'See where a degree leads', text: 'Look at the jobs, companies and countries graduates of each department reached.', action: 'View careers', page: 'analytics' },
+          ].map((item) => (
+            <div key={item.page} className="border-t-2 border-blue-600 pt-5">
+              <h3 className="display text-xl font-bold navy">{item.title}</h3>
+              <p className="mt-2 text-base text-slate-600 leading-relaxed">{item.text}</p>
+              <button type="button" onClick={() => onNavigate(item.page)} className="link-more mt-4">
+                {item.action} <ArrowRight className="w-4 h-4" />
               </button>
-            </li>
+            </div>
           ))}
-        </ul>
+        </div>
       </section>
 
       <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-20 grid lg:grid-cols-2 gap-5">

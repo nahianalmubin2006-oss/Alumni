@@ -289,7 +289,7 @@ export const AlumniAnalyticsView: React.FC<AlumniAnalyticsViewProps> = ({
 
   // Palette colors for charts
   const bluePalette = [
-    '#1e40af', '#2563eb', '#3b82f6', '#60a5fa', '#93c5fd',
+    '#1e40af', '#345cc6', '#3b82f6', '#60a5fa', '#93c5fd',
     '#059669', '#10b981', '#34d399', '#6ee7b7', '#f59e0b',
   ];
   const emeraldPalette = [
@@ -463,7 +463,7 @@ export const AlumniAnalyticsView: React.FC<AlumniAnalyticsViewProps> = ({
             label: 'Graduates Count',
             data: yearDistribution.map((y) => y.count),
             backgroundColor: '#3b82f6',
-            hoverBackgroundColor: '#1d4ed8',
+            hoverBackgroundColor: '#1f45a8',
             borderRadius: 4,
           },
         ],

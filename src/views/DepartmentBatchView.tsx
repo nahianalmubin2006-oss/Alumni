@@ -285,7 +285,7 @@ export const DepartmentBatchView: React.FC<DepartmentBatchViewProps> = ({
     return { labels, values, total: batchAlumni.length, items: finalEntries };
   }, [batchAlumni, batchChartMetric]);
 
-  const BATCH_PALETTE = ['#2563eb', '#10b981', '#f59e0b', '#8b5cf6', '#06b6d4', '#ec4899', '#64748b'];
+  const BATCH_PALETTE = ['#345cc6', '#10b981', '#f59e0b', '#8b5cf6', '#06b6d4', '#ec4899', '#64748b'];
 
   useEffect(() => {
     if (!canvasRef.current) return;

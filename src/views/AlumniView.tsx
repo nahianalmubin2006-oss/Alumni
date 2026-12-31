@@ -136,7 +136,7 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate, onBack }) =>
           {
             data: top10Unis.map((u) => u.alumni),
             backgroundColor: [
-              '#1d4ed8', '#2563eb', '#3b82f6', '#60a5fa', '#93c5fd',
+              '#1f45a8', '#345cc6', '#3b82f6', '#60a5fa', '#93c5fd',
               '#10b981', '#059669', '#34d399', '#6ee7b7', '#a7f3d0'
             ],
             borderWidth: 0,

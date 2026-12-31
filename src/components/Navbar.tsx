@@ -335,7 +335,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           {!currentUser && (
             <button
               onClick={() => onNavigate('account')}
-              className="btn btn-primary btn-compact"
+              className="btn btn-join btn-compact"
             >
               <span className="whitespace-nowrap">Join<span className="hidden sm:inline"> or log in</span></span>
             </button>

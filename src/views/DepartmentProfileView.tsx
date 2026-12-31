@@ -292,7 +292,7 @@ export const DepartmentProfileView: React.FC<DepartmentProfileViewProps> = ({
     return { labels, values, percentages, total, items: finalEntries };
   }, [departmentAlumni, chartMetric, unverifiedStatusCount]);
 
-  const CHART_PALETTE = ['#2563eb', '#10b981', '#f59e0b', '#8b5cf6', '#06b6d4', '#ec4899', '#64748b'];
+  const CHART_PALETTE = ['#345cc6', '#10b981', '#f59e0b', '#8b5cf6', '#06b6d4', '#ec4899', '#64748b'];
 
   useEffect(() => {
     if (!canvasRef.current) return;

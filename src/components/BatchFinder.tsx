@@ -133,7 +133,7 @@ export const BatchFinder: React.FC<BatchFinderProps> = ({ onNavigate }) => {
               ...(year ? { year } : {}),
             })
           }
-          className="btn btn-primary flex-1"
+          className="btn btn-join flex-1"
         >
           <UserPlus className="w-4 h-4" />
           <span>Add my profile</span>

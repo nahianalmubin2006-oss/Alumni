@@ -521,7 +521,7 @@ export const SuperAdminView: React.FC<SuperAdminViewProps> = ({ onNavigate }) =>
       )}
 
       {/* Premium Executive Top Bar */}
-      <div className="bg-gradient-to-r from-[#0b1f3a] via-[#102a4e] to-[#0b1f3a] rounded-3xl p-6 sm:p-8 text-white shadow-2xl relative overflow-hidden">
+      <div className="bg-gradient-to-r from-[#0f1a3a] via-[#102a4e] to-[#0f1a3a] rounded-3xl p-6 sm:p-8 text-white shadow-2xl relative overflow-hidden">
         <div className="absolute right-0 top-0 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl pointer-events-none"></div>
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div>
