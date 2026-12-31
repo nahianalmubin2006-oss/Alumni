@@ -52,6 +52,7 @@ import {
   setCustomLogo,
 } from '../data/initialData';
 import { webLink } from '../utils/webLink';
+import { HAS_SERVER } from '../hosting';
 import { LISTED_DEPARTMENT_SEEDS, VERIFIED_DEPARTMENT_SEEDS } from '../data/verifiedDepartments';
 
 interface DataContextType {
@@ -118,7 +119,7 @@ interface DataContextType {
   auditLogs: AuditLog[];
   adminAssignments: AdminAssignment[];
   platformSettings: PlatformSetting;
-  updatePlatformSettings: (changes: Partial<Pick<PlatformSetting, 'maintenanceMode' | 'allowRegistrations'>>) => Promise<void>;
+  updatePlatformSettings: (changes: Partial<Pick<PlatformSetting, 'maintenanceMode' | 'allowRegistrations' | 'defaultProfilePictures'>>) => Promise<void>;
   allUsers: UserProfile[];
   loadingData: boolean;
 
@@ -377,65 +378,13 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  // Super Admin synchronizes verified directory metadata once without overwriting existing data
-  useEffect(() => {
-    const initializeDatabase = async () => {
-      if (!isSuperAdmin) return;
-      try {
-        const uniSnap = await getDocs(collection(db, 'universities'));
-        const existingIds = new Set(uniSnap.docs.map((d) => d.id));
-        const existingNames = new Set(
-          uniSnap.docs.map((d) => ((d.data() as any).name || '').toLowerCase())
-        );
-
-        for (const u of ALL_DIRECTORY_UNIVERSITIES) {
-          const id = 'uni-' + encodeURIComponent(u.name.toLowerCase().replace(/[^a-z0-9]/g, '-'));
-          // Only create baseline document if it does NOT already exist in Firestore
-          if (!existingIds.has(id) && !existingNames.has(u.name.toLowerCase())) {
-            const logo = getUniversityLogo(u.name) || '';
-            await setDoc(doc(db, 'universities', id), {
-              id,
-              name: u.name,
-              type: u.type,
-              location: '',
-              verified: false,
-              logoUrl: logo,
-              alumniCount: 0,
-              studentCount: 0,
-              departmentCount: 0,
-              employmentRate: 0,
-              higherStudiesRate: 0,
-              countriesCount: 0,
-              companiesCount: 0,
-              website: '',
-              updatedAt: new Date().toISOString(),
-            });
-          }
-        }
-
-        const deptSnap = await getDocs(collection(db, 'departments'));
-        for (const seed of VERIFIED_DEPARTMENT_SEEDS) {
-          const id = 'dept-' + encodeURIComponent((seed.university + '-' + seed.name).toLowerCase().replace(/[^a-z0-9]/g, '-'));
-          if (!deptSnap.docs.some((d) => d.id === id)) {
-            await setDoc(doc(db, 'departments', id), {
-              id, name: seed.name, university: seed.university, group: seed.group,
-              alumniCount: 0, studentCount: 0, employmentRate: 0, higherStudiesRate: 0,
-              countriesCount: 0, companiesCount: 0, verified: true, sourceUrl: seed.sourceUrl,
-              verifiedAt: new Date().toISOString(), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
-            });
-          }
-        }
-      } catch (err) {
-        console.warn('Directory synchronization note:', err);
-      }
-    };
-    initializeDatabase();
-  }, [isSuperAdmin]);
+  // The university and department catalogue ships with the site. Firestore holds only what an owner
+  // changed, so a visit does not have to download hundreds of unchanged records.
 
   // Set up real-time listeners for public Firestore collections
   useEffect(() => {
     // Hydrate server custom universities & logos
-    fetch('/api/universities/custom')
+    if (HAS_SERVER) fetch('/api/universities/custom')
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!data) return;
@@ -1791,16 +1740,20 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       if (req.targetType === 'UNIVERSITY' && req.targetId) {
         const parsed = requestedChanges(req.newValue);
-        await updateDoc(doc(db, 'universities', req.targetId), {
+        await setDoc(doc(db, 'universities', req.targetId), {
+          id: req.targetId,
+          name: req.targetTitle,
           ...parsed,
           updatedAt: new Date().toISOString(),
-        });
+        }, { merge: true });
       } else if (req.targetType === 'DEPARTMENT' && req.targetId) {
         const parsed = requestedChanges(req.newValue);
-        await updateDoc(doc(db, 'departments', req.targetId), {
+        await setDoc(doc(db, 'departments', req.targetId), {
+          id: req.targetId,
+          name: req.targetTitle,
           ...parsed,
           updatedAt: new Date().toISOString(),
-        });
+        }, { merge: true });
       }
     } catch (err) {
       console.warn('Could not automatically apply parsed change request fields', err);
@@ -1908,6 +1861,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   });
 
   useEffect(() => {
+    if (!HAS_SERVER) return;
     fetch('/api/ai-news-bot/status')
       .then((res) => res.json())
       .then((data) => {
@@ -2187,7 +2141,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Old temporary stories are cleared, and new ones looked for, only while the site owner is signed in.
   useEffect(() => {
-    if (!isSuperAdmin) return;
+    if (!isSuperAdmin || !HAS_SERVER) return;
     const checkRotation = async () => {
       const nextTime = new Date(botStatus.nextRotationAt).getTime();
       if (Date.now() >= nextTime) {
@@ -2399,7 +2353,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const adminHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
     if (token) adminHeaders['Authorization'] = `Bearer ${token}`;
 
-    try {
+    if (HAS_SERVER) try {
       await fetch(`/api/admin/universities/${encodeURIComponent(id)}`, {
         method: 'PUT',
         headers: adminHeaders,
@@ -2453,7 +2407,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const adminHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
     if (token) adminHeaders['Authorization'] = `Bearer ${token}`;
 
-    try {
+    if (HAS_SERVER) try {
       await fetch(`/api/admin/departments/${encodeURIComponent(id)}`, {
         method: 'PUT',
         headers: adminHeaders,
@@ -2537,7 +2491,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const adminHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
     if (token) adminHeaders['Authorization'] = `Bearer ${token}`;
 
-    try {
+    if (HAS_SERVER) try {
       await fetch(`/api/admin/universities/${encodeURIComponent(id)}/logo`, {
         method: 'PUT',
         headers: adminHeaders,

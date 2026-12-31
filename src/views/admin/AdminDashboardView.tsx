@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useAdmin } from '../../context/AdminContext';
 import { AdminUniversityManagement } from '../../components/admin/AdminUniversityManagement';
+import { HAS_SERVER } from '../../hosting';
 import { useData } from '../../context/DataContext';
 import {
   Shield,
@@ -115,7 +116,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     allUsers, approveUser, suspendUser, deleteUser,
     verificationRequests: verifications, approveVerificationRequest, rejectVerificationRequest,
     changeRequests, approveChangeRequest, rejectChangeRequest,
-    platformSettings, updatePlatformSettings, triggerAINewsBotScan,
+    platformSettings, updatePlatformSettings, triggerAINewsBotScan, auditLogs: storedAuditLogs,
   } = useData();
   // Members, badges and requests live in Firestore, which only trusts the site owner's own Firebase sign-in.
   const canManageMembers = canReviewProfileClaims;
@@ -167,15 +168,12 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const [adminApplications, setAdminApplications] = useState<any[]>([]);
 
   // Audit logs
-  const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [serverAuditLogs, setAuditLogs] = useState<any[]>([]);
+  const auditLogs: any[] = HAS_SERVER
+    ? serverAuditLogs
+    : storedAuditLogs.map((log) => ({ ...log, timestamp: log.createdAt }));
 
   // Settings
-  const [settings, setSettings] = useState<any>({
-    maintenanceMode: false,
-    allowRegistrations: true,
-    requireVerificationReview: true,
-    defaultProfilePictures: [],
-  });
   const [newDefaultPictureName, setNewDefaultPictureName] = useState('');
   const [newDefaultPictureUrl, setNewDefaultPictureUrl] = useState('');
   const [currentPass, setCurrentPass] = useState('');
@@ -301,29 +299,15 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     }
   }, [apiFetch]);
 
-  // Fetch Settings
-  const loadSettings = useCallback(async () => {
-    try {
-      const res = await apiFetch('/api/admin/settings');
-      if (res.ok) {
-        const data = await res.json();
-        if (data.settings) setSettings(data.settings);
-      }
-    } catch (e) {
-      console.warn('Failed to load settings', e);
-    }
-  }, [apiFetch]);
-
   // Initial load
   useEffect(() => {
-    if (isAuthenticated) {
+    if (isAuthenticated && HAS_SERVER) {
       loadStats();
       loadUsers();
       loadApprovals();
       loadAuditLogs();
-      loadSettings();
     }
-  }, [isAuthenticated, loadStats, loadUsers, loadApprovals, loadAuditLogs, loadSettings]);
+  }, [isAuthenticated, loadStats, loadUsers, loadApprovals, loadAuditLogs]);
 
   // Handle Logout
   const handleLogout = async () => {
@@ -506,13 +490,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
   const saveDefaultProfilePictures = async (pictures: Array<{ id: string; name: string; url: string }>) => {
     try {
-      const res = await apiFetch('/api/admin/settings', {
-        method: 'POST',
-        body: JSON.stringify({ defaultProfilePictures: pictures }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not save default profile pictures');
-      setSettings((previous: any) => ({ ...previous, ...(data.settings || {}), defaultProfilePictures: pictures }));
+      await updatePlatformSettings({ defaultProfilePictures: pictures });
       showToast('Default profile pictures saved.', 'success');
     } catch (err: any) {
       showToast(err.message || 'Could not save default profile pictures', 'error');
@@ -524,7 +502,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     const name = newDefaultPictureName.trim();
     const url = newDefaultPictureUrl.trim();
     if (!name || !url) return;
-    const pictures = Array.isArray(settings.defaultProfilePictures) ? settings.defaultProfilePictures : [];
+    const pictures = platformSettings.defaultProfilePictures || [];
     if (pictures.length >= 12) {
       showToast('You can add up to 12 default pictures.', 'error');
       return;
@@ -535,7 +513,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   };
 
   const handleRemoveDefaultProfilePicture = async (id: string) => {
-    const pictures = (Array.isArray(settings.defaultProfilePictures) ? settings.defaultProfilePictures : [])
+    const pictures = (platformSettings.defaultProfilePictures || [])
       .filter((picture: any) => picture.id !== id);
     await saveDefaultProfilePictures(pictures);
   };
@@ -752,6 +730,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             )}
           </button>
 
+          {HAS_SERVER && (
           <button
             onClick={() => setActiveTab('news')}
             className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2.5 transition ${
@@ -763,6 +742,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             <Bot className="w-4 h-4" />
             <span>AI News Bot & Publications</span>
           </button>
+          )}
 
           <button
             onClick={() => setActiveTab('audit')}
@@ -827,13 +807,13 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
                 <div className="bg-slate-900 border border-slate-800 p-5 rounded-2xl">
                   <div className="text-xs text-slate-400 font-semibold">Active Administrators</div>
-                  <div className="text-3xl font-black text-blue-400 mt-2">{stats.activeAdmins}</div>
+                  <div className="text-3xl font-black text-blue-400 mt-2">{HAS_SERVER ? stats.activeAdmins : 1}</div>
                   <div className="text-[10px] text-slate-500 mt-1">ADMIN & SUPER_ADMIN</div>
                 </div>
 
                 <div className="bg-slate-900 border border-slate-800 p-5 rounded-2xl">
                   <div className="text-xs text-slate-400 font-semibold">Audit Logs Recorded</div>
-                  <div className="text-3xl font-black text-emerald-400 mt-2">{stats.totalAuditLogs}</div>
+                  <div className="text-3xl font-black text-emerald-400 mt-2">{HAS_SERVER ? stats.totalAuditLogs : auditLogs.length}</div>
                   <div className="text-[10px] text-slate-500 mt-1">Tamper-evident trail</div>
                 </div>
               </div>
@@ -871,6 +851,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     </div>
                   </button>
 
+                  {HAS_SERVER && (
                   <button
                     onClick={() => setActiveTab('news')}
                     className="p-3.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700/60 text-left transition group"
@@ -882,6 +863,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       Scrape & publish university achievements
                     </div>
                   </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -920,7 +902,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   >
                     <RefreshCw className="w-4 h-4" />
                   </button>
-                  {isSuperAdmin && <button
+                  {isSuperAdmin && HAS_SERVER && <button
                     onClick={() => setShowCreateUserModal(true)}
                     className="bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs px-3.5 py-2.5 rounded-xl transition flex items-center gap-1.5 shadow"
                   >
@@ -1205,6 +1187,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   >
                     Change Requests ({changeRequests.length})
                   </button>
+                  {HAS_SERVER && (
                   <button
                     onClick={() => setApprovalsTab('admin-applications')}
                     className={`px-3 py-1.5 rounded-lg transition ${
@@ -1213,6 +1196,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   >
                     Admin Access ({adminApplications.filter((item) => item.status === 'PENDING').length})
                   </button>
+                  )}
                   {isSuperAdmin && canReviewProfileClaims && (
                     <button
                       onClick={() => setApprovalsTab('profile-claims')}
@@ -1496,7 +1480,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     Audit Trail & Security Registry
                   </h1>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Immutable server-side audit logs. All login attempts, privilege changes, and deletions are recorded.
+                    Approvals, suspensions, deletions and setting changes. Entries cannot be edited or removed.
                   </p>
                 </div>
 
@@ -1539,7 +1523,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                             {log.details}
                           </td>
                           <td className="py-3 px-4 text-slate-500 font-mono text-[11px]">
-                            {log.ip || '127.0.0.1'}
+                            {log.ip || '—'}
                           </td>
                         </tr>
                       ))}
@@ -1624,9 +1608,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   />
                   <button type="submit" className="bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs px-4 py-2 rounded-xl transition">Add Picture</button>
                 </form>
-                {(settings.defaultProfilePictures || []).length ? (
+                {(platformSettings.defaultProfilePictures || []).length ? (
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    {settings.defaultProfilePictures.map((picture: { id: string; name: string; url: string }) => (
+                    {(platformSettings.defaultProfilePictures || []).map((picture: { id: string; name: string; url: string }) => (
                       <div key={picture.id} className="overflow-hidden rounded-xl border border-slate-700 bg-slate-800/60 p-2">
                         <img src={picture.url} alt={picture.name} className="w-full h-28 object-cover rounded-lg bg-slate-700" />
                         <div className="flex items-center justify-between gap-2 mt-2">
@@ -1642,6 +1626,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               </div>
 
               {/* Password update */}
+              {HAS_SERVER && (
               <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
                 <h3 className="text-sm font-bold text-white uppercase tracking-wider mb-2">
                   {adminUser?.hasPassword ? 'Change password' : 'Set a password (optional)'}
@@ -1699,6 +1684,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   </button>
                 </form>
               </div>
+              )}
             </div>
           )}
         </main>

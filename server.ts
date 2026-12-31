@@ -84,6 +84,9 @@ function rateLimit(name: string, max: number, windowMs: number): express.Request
   };
 }
 
+// The host asks this to know the site is up.
+app.get('/healthz', (_req, res) => res.json({ ok: true }));
+
 app.use('/api/', rateLimit('api', 300, 60 * 1000));
 app.use(express.json({ limit: '1mb' }));
 
@@ -682,7 +685,10 @@ interface RateLimitRecord {
 const loginAttempts = new Map<string, RateLimitRecord>();
 
 function getClientIp(req: express.Request): string {
-  return (req.ip || req.socket.remoteAddress || 'unknown').replace(/^::ffff:/, '');
+  // Every request to a Render service comes through Cloudflare, which always sets this header itself.
+  // Counting proxies there would give all visitors one shared address, and one shared rate limit.
+  const visitor = process.env.RENDER === 'true' ? req.headers['cf-connecting-ip'] : undefined;
+  return (typeof visitor === 'string' && visitor ? visitor : req.ip || req.socket.remoteAddress || 'unknown').replace(/^::ffff:/, '');
 }
 
 // Guessing is limited three ways: per account from one address, per address, and per account overall.

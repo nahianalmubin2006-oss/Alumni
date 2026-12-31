@@ -67,12 +67,10 @@ test('Super Admin login establishes Firebase auth before legacy server fallback'
 });
 
 
-test('profile photos are uploaded by their owner only, and lose hidden location data', () => {
-  const storage = readFileSync(new URL('../storage.rules', import.meta.url), 'utf8');
+test('profile photos are redrawn small, which removes hidden location data', () => {
   const account = readFileSync(new URL('../src/views/AccountView.tsx', import.meta.url), 'utf8');
-  assert.match(storage, /request\.auth\.uid == userId/);
-  assert.match(storage, /allow get: if true;/);
-  assert.match(account, /uploadBytes\(imageRef, copy,/);
+  assert.match(account, /shrinkImage\(file, 256, 'image\/jpeg'\)/);
+  assert.match(rules, /shortText\(data, 'photoUrl', 400000\)/);
   assert.doesNotMatch(server, /upload-avatar/);
 });
 

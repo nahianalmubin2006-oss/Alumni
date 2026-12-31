@@ -11,7 +11,8 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test:security": "tsx --test tests/security-rules.test.mjs tests/networking-mentorship.test.mjs tests/news-feed.test.mjs tests/notable-alumni.test.mjs tests/member-types.test.mjs tests/web-link.test.mjs tests/server-security.test.mjs",
-    "test:rules": "tsx --test tests/firestore-rules.emulator.mjs"
+    "test:rules": "tsx --test tests/firestore-rules.emulator.mjs",
+    "build:site": "tsx scripts/build-news.ts && VITE_SERVERLESS=true vite build"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^6.0.3",
@@ -27,6 +28,8 @@
     "motion": "^12.23.24",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
+    "tailwindcss": "^4.3.3",
+    "tsx": "^4.21.0",
     "vite": "^8.3.0"
   },
   "devDependencies": {
@@ -37,8 +40,6 @@
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
     "esbuild": "^0.28.2",
-    "tailwindcss": "^4.3.3",
-    "tsx": "^4.21.0",
     "typescript": "^7.0.2"
   },
   "engines": {

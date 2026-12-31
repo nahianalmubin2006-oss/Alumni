@@ -3,6 +3,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { useAdmin } from '../../context/AdminContext';
 import { Shield, Lock, Mail, ArrowLeft, AlertCircle, KeyRound, Building2, Users } from 'lucide-react';
 import { auth } from '../../firebase';
+import { HAS_SERVER } from '../../hosting';
 
 interface AdminLoginViewProps {
   onNavigatePublic: () => void;
@@ -128,6 +129,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
       }
     };
 
+    if (!HAS_SERVER) return;
     void loadRequestOptions();
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (user) void loadMyRequests(user);
@@ -295,7 +297,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
               { role: 'CO_ADMIN', title: 'Co-admin Login', detail: 'Central management access for accounts already approved by a Super Admin.', color: 'amber' },
               { role: 'UNIVERSITY_ADMIN', title: 'University Admin Login', detail: 'Manage only your assigned university after approval.', color: 'emerald' },
               { role: 'DEPARTMENT_ADMIN', title: 'Department Admin Login', detail: 'Manage only your assigned university department after approval.', color: 'violet' },
-            ] as const).map((item) => (
+            ] as const).filter((item) => HAS_SERVER || item.role === 'SUPER_ADMIN').map((item) => (
               <button key={item.role} onClick={() => { setSelectedLoginRole(item.role); setPortalMode('central-login'); setMode('login'); setErrorMessage(''); setSuccessMessage(''); }} className="text-left rounded-3xl border border-slate-700 bg-slate-900 p-6 hover:border-blue-400 transition">
                 <div className="w-11 h-11 rounded-xl bg-blue-500/15 text-blue-300 flex items-center justify-center mb-4">{item.role === 'UNIVERSITY_ADMIN' || item.role === 'DEPARTMENT_ADMIN' ? <Building2 className="w-5 h-5" /> : item.role === 'CO_ADMIN' ? <Users className="w-5 h-5" /> : <Shield className="w-5 h-5" />}</div>
                 <h2 className="text-lg font-extrabold">{item.title}</h2>
@@ -304,6 +306,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
               </button>
             ))}
           </div>
+          {HAS_SERVER && (<>
           <button onClick={() => setPortalMode('institution-request')} className="mt-4 w-full rounded-2xl border border-emerald-500/40 bg-emerald-950/40 p-4 text-left hover:border-emerald-400 hover:bg-emerald-950/60 transition flex items-center gap-3.5 shadow-lg cursor-pointer">
             <div className="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0">
               <Building2 className="w-5 h-5 text-emerald-300" />
@@ -320,6 +323,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
             <Users className="w-5 h-5 text-amber-300" />
             <span><strong className="block text-sm">Apply to become a Co-admin</strong><span className="text-xs text-slate-400">Application only — access remains disabled until a Super Admin approves it.</span></span>
           </button>
+          </>)}
         </div>
       </div>
     );

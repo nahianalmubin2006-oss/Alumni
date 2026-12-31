@@ -1,0 +1,70 @@
+name: Publish website
+
+# main is the live site: every change that passes the tests goes online.
+# It also runs once a day so the campus news stays fresh.
+# Needs scripts/setup-firebase.sh to have been run once by the project owner.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 22 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - id: project
+        run: |
+          node -e '
+            const { projectId, messagingSenderId } = require("./firebase-applet-config.json");
+            console.log(`id=${projectId}\nnumber=${messagingSenderId}\nready=${projectId !== "ultra-wall-9smzh"}`);
+          ' >> "$GITHUB_OUTPUT"
+      - if: steps.project.outputs.ready != 'true'
+        run: echo "The site's own Firebase project is not connected yet, so nothing is published." >> "$GITHUB_STEP_SUMMARY"
+      - if: steps.project.outputs.ready == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - if: steps.project.outputs.ready == 'true'
+        name: Install, test and build
+        run: |
+          npm ci
+          npm run lint
+          npm run test:security
+          npm run build:site
+      - if: steps.project.outputs.ready == 'true'
+        id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/${{ steps.project.outputs.number }}/locations/global/workloadIdentityPools/github/providers/alumnisphere
+          service_account: github-publisher@${{ steps.project.outputs.id }}.iam.gserviceaccount.com
+          token_format: access_token
+      - if: steps.project.outputs.ready == 'true'
+        name: Publish the database rules and the website
+        run: npx --yes firebase-tools@14 deploy --only firestore:rules,hosting --project "${{ steps.project.outputs.id }}" --non-interactive
+      - if: steps.project.outputs.ready == 'true'
+        name: Allow sign-in on the address
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+          DOMAIN: ${{ steps.project.outputs.id }}.web.app
+        run: node scripts/allow-login-domain.mjs
+      - if: steps.project.outputs.ready == 'true'
+        name: Check that the site answers
+        env:
+          SITE: https://${{ steps.project.outputs.id }}.web.app
+        run: |
+          for page in / /universities /alumni /live-news.json; do
+            curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 5 -o /dev/null -w "$page %{http_code}\n" "$SITE$page"
+          done
+          echo "Published at $SITE" >> "$GITHUB_STEP_SUMMARY"

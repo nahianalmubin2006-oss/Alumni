@@ -9,3 +9,4 @@ coverage/
 data/
 admin-database.json
 *-debug.log
+public/live-news.json

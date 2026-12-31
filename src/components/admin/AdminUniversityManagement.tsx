@@ -3,8 +3,8 @@ import { useData } from '../../context/DataContext';
 import { useAdmin } from '../../context/AdminContext';
 import { UniversityLogo } from '../UniversityLogo';
 import { getUniversityLogo, UNIVERSITY_LOGO_MAP } from '../../data/initialData';
-import { storage } from '../../firebase';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { HAS_SERVER } from '../../hosting';
+import { shrinkImage } from '../../utils/shrinkImage';
 import { University, Department } from '../../types';
 import {
   Building2,
@@ -274,7 +274,7 @@ export const AdminUniversityManagement: React.FC<AdminUniversityManagementProps>
     setLogoPreviewUrl(previewUrl);
     setCustomLogoInput('');
     setLogoFeedback({
-      text: `File selected: "${file.name}" (${(file.size / 1024).toFixed(1)} KB). Ready to upload to Firebase Storage.`,
+      text: `File selected: "${file.name}" (${(file.size / 1024).toFixed(1)} KB). Ready to save.`,
       type: 'success',
     });
   };
@@ -291,22 +291,7 @@ export const AdminUniversityManagement: React.FC<AdminUniversityManagementProps>
 
     try {
       if (logoFile) {
-        // Attempt upload to Firebase Storage
-        try {
-          const ext = logoFile.name.split('.').pop() || 'png';
-          const fileRef = ref(storage, `logos/${encodeURIComponent(activeUni.id)}_${Date.now()}.${ext}`);
-          const snap = await uploadBytes(fileRef, logoFile);
-          finalLogoUrl = await getDownloadURL(snap.ref);
-        } catch (storageErr) {
-          console.warn('Firebase Storage upload notice, falling back to persistent data URL:', storageErr);
-          // Fallback to FileReader data URL to guarantee persistent storage
-          finalLogoUrl = await new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(reader.result as string);
-            reader.onerror = reject;
-            reader.readAsDataURL(logoFile);
-          });
-        }
+        finalLogoUrl = await shrinkImage(logoFile, 256, 'image/webp');
       }
 
       const effectiveLogo =
@@ -680,14 +665,7 @@ export const AdminUniversityManagement: React.FC<AdminUniversityManagementProps>
       let finalLogo = newUniLogoUrl.trim();
 
       if (newUniLogoFile) {
-        try {
-          const ext = newUniLogoFile.name.split('.').pop() || 'png';
-          const fileRef = ref(storage, `logos/${encodeURIComponent(uniId)}_${Date.now()}.${ext}`);
-          const snap = await uploadBytes(fileRef, newUniLogoFile);
-          finalLogo = await getDownloadURL(snap.ref);
-        } catch (e) {
-          finalLogo = newUniLogoPreview;
-        }
+        finalLogo = await shrinkImage(newUniLogoFile, 256, 'image/webp');
       }
 
       // 1. Create the university with 0 for all statistics as requested
@@ -741,7 +719,7 @@ export const AdminUniversityManagement: React.FC<AdminUniversityManagementProps>
       }
 
       // 4. Also register on backend server API
-      try {
+      if (HAS_SERVER) try {
         await fetch('/api/admin/universities', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

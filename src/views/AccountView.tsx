@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
-import { storage } from '../firebase';
+import { HAS_SERVER } from '../hosting';
+import { shrinkImage } from '../utils/shrinkImage';
 import { useAuth, SUPER_ADMIN_EMAIL } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { ALL_DIRECTORY_UNIVERSITIES, RAW_DEPARTMENT_CATALOG, getUniversityLogo, universityInitials } from '../data/initialData';
@@ -96,6 +96,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
     toggleFollowUniversity,
     isFollowingUniversity,
     universities,
+    platformSettings,
   } = useData();
 
   // Mode: 'signedOut', 'login', 'signupChoice', 'signupStudent', 'signupAlumni', 'edit', 'forgot'
@@ -123,6 +124,11 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
 
   useEffect(() => {
+    if (platformSettings.defaultProfilePictures) setDefaultProfilePictures(platformSettings.defaultProfilePictures);
+  }, [platformSettings.defaultProfilePictures]);
+
+  useEffect(() => {
+    if (!HAS_SERVER) return;
     let cancelled = false;
     fetch('/api/profile-picture-defaults')
       .then((response) => (response.ok ? response.json() : null))
@@ -532,60 +538,9 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
     setIsUploadingPhoto(true);
 
     try {
-      // 1. Client-side canvas resize and compression for a crisp, compact avatar (<35KB)
-      const compressedDataUrl: string = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = () => reject(new Error('Failed to read image file.'));
-        reader.onload = () => {
-          const img = new Image();
-          img.onerror = () => reject(new Error('Failed to parse image file.'));
-          img.onload = () => {
-            const maxDim = 400;
-            let width = img.width;
-            let height = img.height;
-            if (width > height) {
-              if (width > maxDim) {
-                height = Math.round((height * maxDim) / width);
-                width = maxDim;
-              }
-            } else {
-              if (height > maxDim) {
-                width = Math.round((width * maxDim) / height);
-                height = maxDim;
-              }
-            }
-            const canvas = document.createElement('canvas');
-            canvas.width = width;
-            canvas.height = height;
-            const ctx = canvas.getContext('2d');
-            if (!ctx) {
-              reject(new Error('This browser could not prepare the picture.'));
-              return;
-            }
-            ctx.imageSmoothingEnabled = true;
-            ctx.imageSmoothingQuality = 'high';
-            ctx.drawImage(img, 0, 0, width, height);
-            const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
-            resolve(dataUrl);
-          };
-          img.src = reader.result as string;
-        };
-        reader.readAsDataURL(file);
-      });
-
-      const uid = currentUser?.uid || userProfile?.id || 'user';
-      let savedUrl = compressedDataUrl;
-
-      // Upload the redrawn copy, not the original: phone photos can carry the place they were taken.
-      try {
-        const imageRef = ref(storage, `profile-photos/${uid}/${Date.now()}.jpg`);
-        const copy = await (await fetch(compressedDataUrl)).blob();
-        await uploadBytes(imageRef, copy, { contentType: 'image/jpeg' });
-        savedUrl = await getDownloadURL(imageRef);
-      } catch (storageErr) {
-        console.warn('Photo storage is unavailable; keeping the small copy in the profile.', storageErr);
-      }
-
+      // The small redrawn copy lives in the profile itself. Redrawing also drops hidden details such
+      // as the place a phone photo was taken.
+      const savedUrl = await shrinkImage(file, 256, 'image/jpeg');
       // 4. Update profile data and state immediately
       await updateProfileData({ photoUrl: savedUrl });
       setPhotoUrl(savedUrl);

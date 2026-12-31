@@ -398,6 +398,7 @@ export interface PlatformSetting {
   maintenanceMode: boolean;
   /** False closes sign-up. Enforced by the Firestore rules. */
   allowRegistrations?: boolean;
+  defaultProfilePictures?: Array<{ id: string; name: string; url: string }>;
   updatedBy?: string;
   updatedAt?: string;
 }

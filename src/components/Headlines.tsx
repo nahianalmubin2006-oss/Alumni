@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { ALL_DIRECTORY_UNIVERSITIES } from '../data/initialData';
 import { getUniversityInfo } from '../data/universityInfo';
+import { HAS_SERVER } from '../hosting';
 import { UniversityLogo } from './UniversityLogo';
 
 export interface Headline {
@@ -12,14 +13,23 @@ export interface Headline {
   university?: string;
 }
 
+/** The published site collects headlines once a day into one file; this picks the ones for a page. */
+function publishedHeadlines(items: Headline[], university: string): Headline[] {
+  return university ? items.filter((item) => universityOf(item) === university) : items;
+}
+
 /** Recent headlines collected by the server. `live` is false when only saved stories are available. */
 export function useHeadlines(university = '') {
   const [state, setState] = useState<{ items: Headline[]; live: boolean; loading: boolean }>({ items: [], live: false, loading: true });
   useEffect(() => {
     let cancelled = false;
     setState({ items: [], live: false, loading: true });
-    fetch(`/api/news/live${university ? `?university=${encodeURIComponent(university)}` : ''}`)
+    const request = HAS_SERVER
+      ? fetch(`/api/news/live${university ? `?university=${encodeURIComponent(university)}` : ''}`)
+      : fetch('/live-news.json');
+    request
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((data) => (HAS_SERVER ? data : { ...data, items: publishedHeadlines(data.items || [], university) }))
       .then((data) => !cancelled && setState({ items: data.items || [], live: Boolean(data.live), loading: false }))
       .catch(() => !cancelled && setState({ items: [], live: false, loading: false }));
     return () => {

@@ -3,6 +3,7 @@ import { AdminSessionUser } from '../types';
 import { auth, googleProvider } from '../firebase';
 import { signInWithEmailAndPassword, signInWithPopup, sendPasswordResetEmail, onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { isSuperAdminEmail } from './AuthContext';
+import { HAS_SERVER } from '../hosting';
 
 interface AdminContextType {
   adminToken: string | null;
@@ -24,6 +25,15 @@ interface AdminContextType {
 const AdminContext = createContext<AdminContextType | undefined>(undefined);
 
 const TOKEN_STORAGE_KEY = 'alumniSphereAdminToken';
+
+/**
+ * Without a server the owner's own Firebase sign-in is the admin session. This only decides which
+ * screen to show: the Firestore rules check the same confirmed address on every read and write.
+ */
+function ownerFrom(user: User | null): AdminSessionUser | null {
+  if (!user?.emailVerified || !isSuperAdminEmail(user.email)) return null;
+  return { id: user.uid, email: user.email || '', name: user.displayName || 'Site owner', role: 'SUPER_ADMIN', status: 'APPROVED' };
+}
 
 export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [adminToken, setAdminToken] = useState<string | null>(() => {
@@ -65,6 +75,14 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // Server-side auth check
   const checkAdminAuth = useCallback(async (): Promise<boolean> => {
+    if (!HAS_SERVER) {
+      await auth.authStateReady();
+      const owner = ownerFrom(auth.currentUser);
+      setAdminUser(owner);
+      setLoading(false);
+      setAuthChecked(true);
+      return Boolean(owner);
+    }
     let token = sessionStorage.getItem(TOKEN_STORAGE_KEY);
 
     // If no session token, check if Firebase Auth has an active super admin user
@@ -144,6 +162,10 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     checkAdminAuth();
 
     const unsub = onAuthStateChanged(auth, async (fbUser) => {
+      if (!HAS_SERVER) {
+        setAdminUser(ownerFrom(fbUser));
+        return;
+      }
       if (fbUser?.emailVerified && fbUser.email && isSuperAdminEmail(fbUser.email)) {
         const currentToken = sessionStorage.getItem(TOKEN_STORAGE_KEY);
         if (!currentToken) {
@@ -174,6 +196,20 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   /** Trades a Firebase sign-in for an admin session. The server decides whether this person has a role. */
   const exchangeFirebaseUser = async (user: User): Promise<AdminSessionUser> => {
+    if (!HAS_SERVER) {
+      const owner = ownerFrom(user);
+      if (!owner) {
+        throw new Error(
+          isSuperAdminEmail(user.email)
+            ? 'Confirm this email address first, or use “Continue with Google”.'
+            : 'This account has no administrator access.'
+        );
+      }
+      setAdminUser(owner);
+      setAuthError(null);
+      setAuthChecked(true);
+      return owner;
+    }
     const response = await fetch('/api/admin/auth/firebase-login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -207,7 +243,7 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     // Central administrators use the server credential store. Institution admins must
     // authenticate through Firebase first; sending them to the central password endpoint
     // would incorrectly count their valid login as a failed central-admin attempt.
-    if (expectedRole !== 'UNIVERSITY_ADMIN' && expectedRole !== 'DEPARTMENT_ADMIN' && expectedRole !== 'SUPER_ADMIN') {
+    if (HAS_SERVER && expectedRole !== 'UNIVERSITY_ADMIN' && expectedRole !== 'DEPARTMENT_ADMIN' && expectedRole !== 'SUPER_ADMIN') {
       try {
         const res = await fetch('/api/admin/auth/login', {
           method: 'POST',
@@ -250,7 +286,7 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     // Super Admins should establish a Firebase session when possible so Firestore-backed
     // Super Admin features (such as profile-claim review) are authorized as well. Keep the
     // legacy server credential path as a fallback for existing deployments.
-    if (expectedRole === 'SUPER_ADMIN') {
+    if (HAS_SERVER && expectedRole === 'SUPER_ADMIN') {
       try {
         const res = await fetch('/api/admin/auth/login', {
           method: 'POST',

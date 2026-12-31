@@ -8,12 +8,7 @@ import {
   signOut,
   updateProfile,
 } from 'firebase/auth';
-import {
-  initializeFirestore,
-  doc,
-  getDocFromServer,
-} from 'firebase/firestore';
-import { getStorage } from 'firebase/storage';
+import { initializeFirestore } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
 // Initialize Firebase
@@ -32,9 +27,6 @@ export const db = initializeFirestore(
 
 // Initialize Firebase Authentication
 export const auth = getAuth(app);
-
-// Initialize Firebase Storage
-export const storage = getStorage(app);
 
 // Google Auth Provider
 export const googleProvider = new GoogleAuthProvider();
@@ -91,21 +83,3 @@ export function handleFirestoreError(
   console.error('Firestore Error: ', JSON.stringify(errInfo));
   throw new Error(JSON.stringify(errInfo));
 }
-
-// Validate Connection to Firestore
-export async function testConnection(): Promise<boolean> {
-  try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-    return true;
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
-      return false;
-    }
-    return true;
-  }
-}
-
-// Boot connection check in background
-testConnection().catch(() => {});
-

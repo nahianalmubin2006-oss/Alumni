@@ -1,32 +1,29 @@
-# সাইট পাবলিশ করার আগে
+# সাইট প্রকাশ
 
-## ১. Firebase Console-এ (একবারই লাগবে)
+সাইট চলে Firebase Hosting-এ, আলাদা সার্ভার ছাড়া। `main`-এ যা যায়, পরীক্ষায় পাস করলে নিজে থেকেই লাইভ হয় (`.github/workflows/publish.yml`)। দিনে একবার খবরও নতুন করে নেয়।
 
-[Firebase Console](https://console.firebase.google.com/) → প্রজেক্ট `ultra-wall-9smzh`
+## একবারের সেটআপ (মালিক করবেন)
 
-1. **Firestore Database → Rules**: এই ফোল্ডারের `firestore.rules` ফাইলের পুরো লেখা কপি করে বসান → **Publish**।
-   উপরে ডেটাবেস বাছার জায়গা থাকলে `ai-studio-alumnisphereuniv-…` নামেরটা বাছবেন।
-2. **Storage → Rules**: `storage.rules` ফাইলের পুরো লেখা বসান → **Publish**।
-3. **Authentication → Settings → Authorized domains**: সাইটের ঠিকানাটা যোগ করুন, নাহলে Google লগইন চলবে না।
-4. **Authentication → Settings → Password policy**: কমপক্ষে ৮ অক্ষর দিন।
+1. [Firebase Console](https://console.firebase.google.com/) → **Create a project**, নাম `alumnisphere-bd`। Google Analytics লাগবে না।
+2. **Authentication → Get started → Sign-in method**: **Google** আর **Email/Password** চালু করুন।
+3. [Cloud Shell](https://shell.cloud.google.com/) খুলে এই দুটো চালান:
 
-> ধাপ ১ না করলে ডেটাবেসের নতুন সুরক্ষা চালু হবে না।
+   ```bash
+   git clone https://github.com/nahianalmubin2006-oss/Alumni.git
+   ```
 
-## ২. সার্ভারে
+   ```bash
+   bash Alumni/scripts/setup-firebase.sh alumnisphere-bd
+   ```
 
-- Node.js 20 বা নতুন
-- Build command: `npm install && npm run build`
-- Start command: `npm start`
-- একটা **persistent disk** যোগ করে তার পথ `DATA_DIR`-এ দিন। না দিলে সার্ভার বন্ধ হলে admin-দের তালিকা মুছে যেতে পারে।
-- অন্য সেটিংগুলো `.env.example` ফাইলে লেখা আছে।
+4. শেষে ছাপা সেটিংসগুলো `firebase-applet-config.json`-এ বসবে।
 
-`npm run dev` শুধু নিজের কম্পিউটারের জন্য। সেটা দিয়ে কখনো পাবলিশ করবেন না।
+অনুমতি ফেরত নিতে চাইলে নির্দেশনা `scripts/setup-firebase.sh`-এর শুরুতে আছে।
 
-## ৩. প্রথমবার admin প্যানেলে ঢোকা
+## Admin
 
-`/admin/login` → **Super Admin Login** → **Continue with Google** → মালিকের Gmail।
+`/admin/login` → **Super Admin Login** → **Continue with Google**, মালিকের Gmail দিয়ে।
 
-## পরীক্ষা
+## নিজের সার্ভারে চালাতে চাইলে
 
-- `npm run test:security`: সার্ভারে আক্রমণ চালিয়ে দেখে
-- `npm run test:rules`: ডেটাবেসের নিয়ম পরীক্ষা করে (Firestore emulator লাগে)
+`npm run build`, তারপর `npm start`। সেটিংস `.env.example`-এ। তখন Co-admin আর ভার্সিটি-admin-ও ব্যবহার করা যায়।
