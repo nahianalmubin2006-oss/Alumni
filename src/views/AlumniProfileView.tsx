@@ -64,6 +64,8 @@ const MENTORSHIP_TOPICS: MentorshipTopic[] = [
   'General Mentorship',
 ];
 
+const NOT_FOUND_ID = 'profile-not-found';
+
 export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
   alumniId,
   alumniName,
@@ -231,29 +233,17 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
       }
     }
 
-    if (alumni.length > 0) return alumni[0];
-
     return {
-      id: 'alumni-default',
-      userId: 'usr-default',
-      name: 'Tanvir Hasan',
-      email: 'tanvir.hasan@alumni.ac.bd',
-      university: 'University of Dhaka',
-      department: 'Computer Science & Engineering',
-      batch: '2019',
-      graduationYear: '2019',
-      jobRole: 'Senior Software Engineer',
-      company: 'Google',
-      country: 'Germany',
-      city: 'Munich',
-      bio: 'Distributed systems engineer and mentor for university students pursuing international tech careers.',
-      linkedin: 'https://linkedin.com',
-      isVerified: true,
-      mentorshipOpen: true,
+      id: NOT_FOUND_ID,
+      userId: NOT_FOUND_ID,
+      name: 'Profile not found',
+      university: '',
+      department: '',
+      batch: '',
       status: 'APPROVED',
-      createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-01-01T00:00:00.000Z',
-    };
+      createdAt: '',
+      updatedAt: '',
+    } as AlumniRecord;
   }, [alumni, students, allUsers, currentUser, userProfile, alumniId, alumniName]);
 
   const initials = profile.name
@@ -534,6 +524,16 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
             </button>
           </div>
         </div>
+      </div>
+    );
+  }
+
+  if (profile.id === NOT_FOUND_ID) {
+    return (
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-24">
+        <h1 className="page-title">We cannot find this profile</h1>
+        <p className="mt-3 text-lg text-slate-600 max-w-xl">It may have been removed, or the link may be wrong.</p>
+        <button type="button" onClick={() => onNavigate('alumni')} className="btn btn-primary mt-6">See all graduates</button>
       </div>
     );
   }

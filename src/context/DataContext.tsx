@@ -45,7 +45,6 @@ import {
   INITIAL_ALUMNI,
   INITIAL_NEWS,
   INITIAL_PLATFORM_SETTINGS,
-  INITIAL_POSTS,
   INITIAL_BATCHES,
   normalizeDepartmentName,
   getUniversityLogo,
@@ -285,7 +284,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [alumni, setAlumni] = useState<AlumniRecord[]>(INITIAL_ALUMNI);
   const [students, setStudents] = useState<StudentRecord[]>([]);
   const [news, setNews] = useState<NewsArticle[]>(INITIAL_NEWS);
-  const [posts, setPosts] = useState<UserPost[]>(INITIAL_POSTS);
+  const [posts, setPosts] = useState<UserPost[]>([]);
   const [changeRequests, setChangeRequests] = useState<ChangeRequest[]>([]);
   const [verificationRequests, setVerificationRequests] = useState<VerificationRequest[]>([]);
   const [profileClaims, setProfileClaims] = useState<ProfileClaimRequest[]>([]);

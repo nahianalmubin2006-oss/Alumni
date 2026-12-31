@@ -3324,7 +3324,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                         onChange={(e) => setName(e.target.value)}
                         required
                         className="account-input"
-                        placeholder="e.g. Dr. Tanvir Hasan"
+                        placeholder="Your full name"
                       />
                     </div>
 
