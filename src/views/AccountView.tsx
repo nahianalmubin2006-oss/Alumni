@@ -62,6 +62,9 @@ import {
   Flame,
 } from 'lucide-react';
 
+import { ProfileHeader } from '../components/profile/ProfileHeader';
+import { ProfileBatchmates, ProfileOverview, ProfileProgress } from '../components/profile/ProfileSections';
+
 interface AccountViewProps {
   onNavigate: (page: string, params?: Record<string, string>) => void;
   onBack?: () => void;
@@ -269,14 +272,11 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
 
   // Executive profile decoration and customization states
   const [coverTheme, setCoverTheme] = useState<'classic' | 'modern' | 'sapphire' | 'emerald' | 'royal' | 'midnight' | 'crimson' | 'aurora' | 'cyber'>('sapphire');
-  const [showCoverSelector, setShowCoverSelector] = useState(false);
   const [mentorshipOpen, setMentorshipOpen] = useState(true);
   const [publicDirectoryVisible, setPublicDirectoryVisible] = useState(true);
   const [skills, setSkills] = useState<string[]>([]);
   const [newSkillInput, setNewSkillInput] = useState('');
   const [copiedDossier, setCopiedDossier] = useState(false);
-  const [copiedProfileLink, setCopiedProfileLink] = useState(false);
-  const [copiedStudentId, setCopiedStudentId] = useState(false);
   const [idCardFlipped, setIdCardFlipped] = useState(false);
   const [degreeTitle, setDegreeTitle] = useState('');
   const [portfolioUrl, setPortfolioUrl] = useState('');
@@ -466,29 +466,29 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
   const cohortPeers = React.useMemo(() => {
     if (!userProfile?.university) return [];
     const myUni = userProfile.university.toLowerCase().trim();
-    const myDept = (userProfile.department || '').toLowerCase().trim();
+    const departmentKey = (value?: string) => (value || '').toLowerCase().replace(/&/g, 'and').replace(/\s+/g, ' ').trim();
+    const myDept = departmentKey(userProfile.department);
     const myUid = currentUser?.uid || userProfile.id;
     return alumni.filter((record) => {
       const recUid = record.userId || record.id;
       if (recUid === myUid) return false;
       const rUni = (record.university || '').toLowerCase().trim();
-      const rDept = (record.department || '').toLowerCase().trim();
+      const rDept = departmentKey(record.department);
       if (rUni !== myUni) return false;
       if (myDept && rDept && rDept !== myDept) return false;
       return true;
     });
   }, [alumni, userProfile, currentUser]);
 
-  const profileCompletionScore = React.useMemo(() => {
-    if (!userProfile) return 0;
-    let score = 20; // baseline
-    if (userProfile.photoUrl) score += 20;
-    if (userProfile.university && userProfile.department) score += 25;
-    if (userProfile.bio && userProfile.bio.trim().length > 10) score += 15;
-    if (userProfile.jobRole || userProfile.studentYear) score += 10;
-    if (userProfile.linkedin || userProfile.studentId) score += 10;
-    return Math.min(100, score);
-  }, [userProfile]);
+  // Older links use tab names that have since been merged.
+  const activeProfileTab =
+    profileTab === 'academic' || profileTab === 'skills' || profileTab === 'dossier'
+      ? 'overview'
+      : profileTab === 'followed'
+      ? 'network'
+      : profileTab === 'idcard'
+      ? 'digitalid'
+      : profileTab;
 
   const isAlumni = userProfile?.profileType === 'Alumni';
 
@@ -500,6 +500,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
       setSuccessMsg(nextVal ? 'You are now marked as available to mentor students!' : 'Mentorship status updated.');
       setTimeout(() => setSuccessMsg(''), 3000);
     } catch (e: any) {
+      setMentorshipOpen(!nextVal);
       setErrorMsg('Could not update mentorship status.');
     }
   };
@@ -512,13 +513,13 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
       setSuccessMsg(nextVal ? 'Profile is publicly discoverable in the directory.' : 'Profile visibility set to private.');
       setTimeout(() => setSuccessMsg(''), 3000);
     } catch (e: any) {
+      setPublicDirectoryVisible(!nextVal);
       setErrorMsg('Could not update directory visibility.');
     }
   };
 
   const handleSelectCoverTheme = async (themeId: 'classic' | 'modern' | 'sapphire' | 'emerald' | 'royal' | 'midnight' | 'crimson' | 'aurora' | 'cyber') => {
     setCoverTheme(themeId);
-    setShowCoverSelector(false);
     try {
       await updateProfileData({ coverTheme: themeId });
       setSuccessMsg('Campus cover theme updated successfully!');
@@ -536,7 +537,10 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
     setNewSkillInput('');
     try {
       await updateProfileData({ skills: nextSkills });
-    } catch (e) {}
+    } catch (e) {
+      setSkills(skills);
+      setErrorMsg('Could not save your skills. Please try again.');
+    }
   };
 
   const handleRemoveSkill = async (skillToRemove: string) => {
@@ -544,7 +548,10 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
     setSkills(nextSkills);
     try {
       await updateProfileData({ skills: nextSkills });
-    } catch (e) {}
+    } catch (e) {
+      setSkills(skills);
+      setErrorMsg('Could not save your skills. Please try again.');
+    }
   };
 
   const handleGoogleSignIn = async () => {
@@ -1029,533 +1036,46 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
   };
 
   return (
-    <div className="max-w-5xl mx-auto px-5 py-10">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <div className="max-w-5xl mx-auto px-4 sm:px-5 py-6 sm:py-10">
+      {/* The signed-in profile card carries its own heading. */}
+      {(!currentUser || !userProfile) && (
         <div>
-          <div className="flex items-center gap-2 text-xs font-bold text-blue-600 uppercase tracking-widest">
-            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-            <span>Academic Executive Portfolio</span>
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-black navy mt-1.5 tracking-tight">
-            {currentUser && userProfile ? `Welcome, ${userProfile.name.split(' ')[0]}` : 'Profile & Account'}
-          </h1>
-          <p className="text-slate-500 mt-1 text-sm max-w-xl">
-            {currentUser && userProfile
-              ? `Manage your higher education affiliation, verified credentials, and digital presence across university networks.`
-              : `Log in, or add your profile so your batchmates can find you.`}
-          </p>
+          <h1 className="text-3xl sm:text-4xl font-black navy tracking-tight">Welcome to AlumniSphere</h1>
+          <p className="text-slate-500 mt-2 text-base max-w-xl">Log in, or add your profile so your batchmates can find you.</p>
         </div>
-        <div className="flex items-center gap-2">
-          {currentUser && userProfile && viewState !== 'edit' && (
-            <button
-              onClick={() => enterEditMode()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-sm transition cursor-pointer"
-            >
-              <Sliders className="w-3.5 h-3.5" />
-              <span>Edit Profile</span>
-            </button>
-          )}
-          <button
-            onClick={() => (onBack ? onBack() : onNavigate('home'))}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-white border border-slate-200/90 shadow-xs hover:border-blue-400 hover:text-blue-600 transition group cursor-pointer"
-            title="Back to previous / upper page"
-          >
-            <ArrowLeft className="w-3.5 h-3.5 transition group-hover:-translate-x-0.5 text-slate-500 group-hover:text-blue-600" />
-            <span>Home</span>
-          </button>
-        </div>
-      </div>
+      )}
 
       {/* Notifications / Alerts */}
       {errorMsg && (
-        <div className="mt-6 p-4 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-sm font-semibold">
+        <div role="alert" className="mb-5 p-4 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-sm font-semibold">
           {errorMsg}
         </div>
       )}
       {successMsg && (
-        <div className="mt-6 p-4 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-sm font-semibold">
+        <div role="status" className="mb-5 p-4 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-sm font-semibold">
           {successMsg}
         </div>
       )}
 
       {/* 1. Logged In View */}
       {currentUser && userProfile && viewState !== 'edit' && (
-        <div className="mt-8 space-y-6">
-          {/* Top Profile Card with Campus Cover Banner */}
-          <div className="card overflow-hidden shadow-2xl border-soft rounded-3xl bg-white">
-            {/* Luxury Cover Banner with Ambient Lighting & Watermark */}
-            <div className={`h-60 sm:h-72 lg:h-80 relative overflow-hidden transition-all duration-700 bg-slate-950`}>
-              {/* Background Campus Image (if available in theme) */}
-              {currentCoverTheme.imageUrl ? (
-                <img
-                  src={currentCoverTheme.imageUrl}
-                  alt={currentCoverTheme.name}
-                  className="absolute inset-0 w-full h-full object-cover object-center filter brightness-90 contrast-105 transition-opacity duration-700"
-                />
-              ) : null}
-
-              {/* Multi-stop dramatic cinematic scrim */}
-              <div
-                className={`absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/60 to-black/35 backdrop-blur-[0.5px] transition-all`}
-              />
-
-              {/* Dynamic Theme Gradient fallback / ambient tint */}
-              <div
-                className={`absolute inset-0 bg-gradient-to-br ${currentCoverTheme.gradient} opacity-50 mix-blend-overlay`}
-              />
-
-              {/* Theme Ambient Radial Glow Orbs */}
-              <div
-                className="absolute -top-20 -right-20 w-96 h-96 rounded-full blur-3xl opacity-40 pointer-events-none"
-                style={{ backgroundColor: currentCoverTheme.accent }}
-              />
-              <div className="absolute -bottom-16 -left-16 w-80 h-80 rounded-full bg-blue-500/20 blur-3xl pointer-events-none" />
-
-              {/* Starlight / Guilloche grid overlay */}
-              <div className="absolute inset-0 opacity-15 bg-[radial-gradient(#ffffff_1px,transparent_1px)] [background-size:20px_20px] pointer-events-none" />
-
-              {/* Gold Crest Medallion Watermark (Decorative Luxury Seal) */}
-              <div className="absolute right-6 -bottom-6 opacity-30 hover:opacity-50 transition-opacity duration-500 pointer-events-none select-none hidden sm:block">
-                <img
-                  src={goldCrestMedallion}
-                  alt="Academic Seal"
-                  className="w-48 h-48 lg:w-56 lg:h-56 object-contain filter drop-shadow-[0_15px_30px_rgba(0,0,0,0.7)] brightness-110"
-                />
-              </div>
-
-              {/* University Crest / Emblem Watermark */}
-              {userProfile.university && (
-                <div className="absolute right-48 -bottom-4 opacity-15 pointer-events-none select-none hidden md:block">
-                  {getUniversityLogo(userProfile.university) ? (
-                    <img
-                      src={getUniversityLogo(userProfile.university)}
-                      alt=""
-                      className="w-36 h-36 object-contain brightness-200 contrast-125"
-                    />
-                  ) : (
-                    <span className="text-8xl font-black text-white/40 tracking-tighter font-serif">
-                      {universityInitials(userProfile.university)}
-                    </span>
-                  )}
-                </div>
-              )}
-
-              {/* Cover Top Badges */}
-              <div className="absolute top-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2 z-10">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] font-black text-white bg-black/45 backdrop-blur-md px-3.5 py-1 rounded-full border border-white/25 shadow-md flex items-center gap-1.5">
-                    <Award className="w-3.5 h-3.5 text-amber-300" />
-                    <span>{userProfile.profileType === 'Alumni' ? 'Alumni Scholar' : 'Student Scholar'}</span>
-                  </span>
-
-                  {userProfile.university && (
-                    <span className="text-[11px] font-bold text-emerald-200 bg-emerald-950/65 backdrop-blur-md px-3.5 py-1 rounded-full border border-emerald-400/40 flex items-center gap-1.5 shadow-md">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>UGC Accredited University</span>
-                    </span>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={handleToggleDirectoryVisibility}
-                    className="text-[11px] font-bold text-slate-200 bg-black/45 hover:bg-black/60 backdrop-blur-md px-3.5 py-1 rounded-full border border-white/20 transition flex items-center gap-1.5 cursor-pointer shadow-md"
-                    title="Click to toggle public directory discovery"
-                  >
-                    <Globe className={`w-3.5 h-3.5 ${publicDirectoryVisible ? 'text-blue-400' : 'text-slate-400'}`} />
-                    <span>{publicDirectoryVisible ? 'Public in Directory' : 'Private Profile'}</span>
-                  </button>
-                </div>
-
-                {/* Top-Right Cover Toolbar */}
-                <div className="flex items-center gap-2 relative">
-                  {/* Cover Theme Changer */}
-                  <div className="relative">
-                    <button
-                      type="button"
-                      onClick={() => setShowCoverSelector((prev) => !prev)}
-                      className="text-[11px] font-bold text-white bg-black/50 hover:bg-black/70 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/30 transition shadow-lg flex items-center gap-1.5 cursor-pointer"
-                      title="Customize campus cover banner style"
-                    >
-                      <Palette className="w-3.5 h-3.5 text-amber-300" />
-                      <span>Theme: {currentCoverTheme.name.split(' ')[0]}</span>
-                    </button>
-
-                    {showCoverSelector && (
-                      <div className="absolute right-0 top-11 w-80 sm:w-96 p-3.5 bg-slate-950/95 backdrop-blur-2xl border border-white/20 rounded-3xl shadow-2xl z-40 space-y-2.5 text-xs animate-in fade-in zoom-in-95 duration-150">
-                        <div className="flex items-center justify-between pb-2 border-b border-white/10 text-slate-200 font-bold">
-                          <div className="flex items-center gap-1.5">
-                            <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                            <span>Campus Atmosphere & Theme</span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setShowCoverSelector(false)}
-                            className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                        <div className="space-y-1.5 max-h-80 overflow-y-auto pr-1">
-                          {COVER_THEMES.map((theme) => (
-                            <button
-                              key={theme.id}
-                              type="button"
-                              onClick={() => handleSelectCoverTheme(theme.id)}
-                              className={`w-full text-left p-2 rounded-2xl transition flex items-center justify-between gap-3 cursor-pointer ${
-                                coverTheme === theme.id
-                                  ? 'bg-white/20 text-white font-bold ring-2 ring-amber-400 shadow-md'
-                                  : 'text-slate-300 hover:bg-white/10 hover:text-white'
-                              }`}
-                            >
-                              <div className="flex items-center gap-3 min-w-0">
-                                <div className="w-12 h-9 rounded-xl overflow-hidden shrink-0 border border-white/20 bg-slate-900 shadow-xs relative">
-                                  {theme.imageUrl ? (
-                                    <img src={theme.imageUrl} alt="" className="w-full h-full object-cover" />
-                                  ) : (
-                                    <div className="w-full h-full" style={{ backgroundColor: theme.accent }} />
-                                  )}
-                                  <span
-                                    className="absolute bottom-1 right-1 w-2 h-2 rounded-full shadow-xs ring-1 ring-white/50"
-                                    style={{ backgroundColor: theme.accent }}
-                                  />
-                                </div>
-                                <div className="min-w-0">
-                                  <span className="truncate text-xs font-bold block text-white">{theme.name}</span>
-                                  <span className="text-[10px] text-slate-400 truncate block mt-0.5">{theme.desc}</span>
-                                </div>
-                              </div>
-                              {coverTheme === theme.id ? (
-                                <div className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-400/40 flex items-center justify-center shrink-0">
-                                  <Check className="w-3 h-3 text-emerald-300" />
-                                </div>
-                              ) : null}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Share Profile button */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const shareUrl = window.location.origin + '/account';
-                      navigator.clipboard.writeText(shareUrl);
-                      setCopiedProfileLink(true);
-                      setTimeout(() => setCopiedProfileLink(false), 2200);
-                    }}
-                    className="text-[11px] font-bold text-white bg-black/50 hover:bg-black/70 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/30 transition shadow-lg flex items-center gap-1.5 cursor-pointer"
-                    title="Copy profile link"
-                  >
-                    {copiedProfileLink ? (
-                      <>
-                        <Check className="w-3.5 h-3.5 text-emerald-400" />
-                        <span className="text-emerald-300 font-bold">Copied!</span>
-                      </>
-                    ) : (
-                      <>
-                        <Share2 className="w-3.5 h-3.5 text-slate-200" />
-                        <span>Share</span>
-                      </>
-                    )}
-                  </button>
-
-                  {/* Fast Pass Toggle */}
-                  <button
-                    type="button"
-                    onClick={() => setProfileTab('idcard')}
-                    className="text-[11px] font-bold text-amber-200 bg-amber-950/70 hover:bg-amber-900/90 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-amber-400/50 transition shadow-lg flex items-center gap-1.5 cursor-pointer"
-                    title="Open Digital Campus Identity Pass"
-                  >
-                    <QrCode className="w-3.5 h-3.5 text-amber-300" />
-                    <span>Digital ID</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Bottom Latin Motto / Campus Accreditation Kicker */}
-            </div>
-
-            {/* Profile Avatar & Primary Info Row */}
-            <div className="px-6 pb-6 pt-0 sm:px-8 relative bg-white">
-              {/* Row 1: Avatar with negative margin + Action Buttons Toolbar */}
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-14 sm:-mt-16 mb-5">
-                <div className="relative group shrink-0 ml-2 sm:ml-4">
-                  <div
-                    className={`w-28 h-28 sm:w-34 sm:h-34 rounded-3xl p-1 shadow-xl transition duration-300 profile-avatar-ring bg-white ${
-                      userProfile.isVerifiedAlumni || userProfile.profileType === 'Alumni'
-                        ? 'bg-gradient-to-tr from-amber-400 via-yellow-200 to-amber-600'
-                        : 'bg-gradient-to-tr from-blue-600 via-sky-300 to-indigo-600'
-                    }`}
-                  >
-                    <div className="w-full h-full rounded-2xl bg-white overflow-hidden flex items-center justify-center font-black text-3xl sm:text-4xl text-blue-700 bg-gradient-to-tr from-blue-50 to-indigo-50 relative">
-                      {isUploadingPhoto ? (
-                        <div className="flex flex-col items-center justify-center gap-1.5 text-blue-600 p-2 text-center">
-                          <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
-                          <span className="text-[10px] font-bold tracking-tight">Saving…</span>
-                        </div>
-                      ) : (userProfile.photoUrl || photoUrl || defaultProfilePictures[0]?.url) ? (
-                        <img
-                          src={userProfile.photoUrl || photoUrl || defaultProfilePictures[0]?.url || ''}
-                          alt={userProfile.name}
-                          className="w-full h-full object-cover rounded-2xl group-hover:scale-105 transition duration-500"
-                        />
-                      ) : (
-                        userProfile.name
-                          ? userProfile.name
-                              .split(' ')
-                              .map((w) => w[0])
-                              .join('')
-                              .slice(0, 2)
-                          : 'U'
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Verified Alumni Hologram / Shield Badge Overlay */}
-                  {userProfile.isVerifiedAlumni && (
-                    <div
-                      className="absolute -top-1.5 -right-1.5 w-8 h-8 rounded-full bg-gradient-to-tr from-amber-400 via-yellow-300 to-amber-600 border-2 border-white shadow-xl flex items-center justify-center text-amber-950"
-                      title="Official Verified Degree Holder"
-                    >
-                      <BadgeCheck className="w-4 h-4 text-amber-950 fill-amber-300" />
-                    </div>
-                  )}
-
-                  {/* Online / Active Beacon */}
-                  <div
-                    className="absolute -bottom-1 -left-1 w-5 h-5 rounded-full bg-emerald-500 border-2 border-white shadow-md flex items-center justify-center"
-                    title="Active Member"
-                  >
-                    <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
-                  </div>
-
-                  {/* Camera Upload Button */}
-                  <label
-                    className="absolute -bottom-1 -right-1 z-10 flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border-2 border-white bg-blue-600 text-white shadow-lg hover:bg-blue-700 hover:scale-105 transition"
-                    title="Upload or change profile picture"
-                    aria-label="Upload profile picture"
-                  >
-                    <Camera className="w-3.5 h-3.5" />
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,image/gif"
-                      className="hidden"
-                      disabled={isUploadingPhoto}
-                      onChange={async (event) => {
-                        const file = event.target.files?.[0];
-                        event.target.value = '';
-                        if (!file) return;
-                        await handleUploadProfilePhoto(file);
-                      }}
-                    />
-                  </label>
-                </div>
-
-                {/* Profile Action Buttons Toolbar */}
-                <div className="flex flex-wrap items-center gap-2 pt-2 sm:pt-0 shrink-0">
-                  <button
-                    onClick={() => enterEditMode()}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-sm transition cursor-pointer"
-                    aria-label="Edit Profile"
-                  >
-                    <Sliders className="w-3.5 h-3.5" />
-                    <span>Edit Profile</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const shareUrl = window.location.origin + '/account';
-                      navigator.clipboard.writeText(shareUrl);
-                      setCopiedProfileLink(true);
-                      setTimeout(() => setCopiedProfileLink(false), 2200);
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition shadow-xs cursor-pointer"
-                    title="Copy profile link"
-                  >
-                    {copiedProfileLink ? (
-                      <>
-                        <Check className="w-3.5 h-3.5 text-emerald-600" />
-                        <span className="text-emerald-700 font-bold">Copied!</span>
-                      </>
-                    ) : (
-                      <>
-                        <Share2 className="w-3.5 h-3.5 text-slate-500" />
-                        <span>Share Profile</span>
-                      </>
-                    )}
-                  </button>
-
-                  {userProfile.university && (
-                    <button
-                      onClick={() => onNavigate('alumniProfile', { id: userProfile.id, name: userProfile.name })}
-                      className="inline-flex items-center gap-1.5 border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 transition shadow-xs cursor-pointer"
-                      title="View how your profile appears to the public in the live directory"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5 text-blue-600" />
-                      <span>Live Directory</span>
-                    </button>
-                  )}
-
-                  <button
-                    onClick={logout}
-                    className="bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-200 px-3 py-2 rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
-                    title="Sign out of account"
-                  >
-                    Log Out
-                  </button>
-                </div>
-              </div>
-
-              {/* Row 2: Name, Credentials, and Institutional Info - clean, un-crowded, completely below avatar row */}
-              <div className="space-y-2 mt-2">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold navy tracking-tight">
-                    {userProfile.name}
-                  </h2>
-                  {userProfile.isVerifiedAlumni ? (
-                    <span
-                      className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-amber-50 text-amber-900 border border-amber-300 text-xs font-black shadow-xs"
-                      title="Verified Alumni Badge"
-                    >
-                      <BadgeCheck className="w-3.5 h-3.5 text-amber-600" />
-                      <span>Verified Alumni</span>
-                    </span>
-                  ) : isAlumni ? (
-                    <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold shadow-xs">
-                      <Award className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>Alumni</span>
-                    </span>
-                  ) : userProfile.role === 'SUPER_ADMIN' ? (
-                    <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-purple-50 text-purple-800 border border-purple-200 text-xs font-bold shadow-xs">
-                      <ShieldCheck className="w-3.5 h-3.5 text-purple-600" />
-                      <span>Admin</span>
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-blue-50 text-blue-800 border border-blue-200 text-xs font-bold shadow-xs">
-                      <GraduationCap className="w-3.5 h-3.5 text-blue-600" />
-                      <span>Student</span>
-                    </span>
-                  )}
-
-                  {/* Mentorship Status Pill */}
-                  {isAlumni && (
-                    <button
-                      type="button"
-                      onClick={handleToggleMentorship}
-                      className={`text-[11px] font-bold px-3 py-1 rounded-full border transition flex items-center gap-1.5 cursor-pointer shadow-xs ${
-                        mentorshipOpen
-                          ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
-                          : 'bg-slate-100 text-slate-600 border-slate-300 hover:bg-slate-200'
-                      }`}
-                      title="Click to toggle mentorship availability"
-                    >
-                      <span className={`w-2 h-2 rounded-full ${mentorshipOpen ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
-                      <span>{mentorshipOpen ? '🤝 Open for Mentorship' : 'Mentorship Inactive'}</span>
-                    </button>
-                  )}
-
-                  {/* Directory Visibility Pill */}
-                  <button
-                    type="button"
-                    onClick={handleToggleDirectoryVisibility}
-                    className={`text-[11px] font-bold px-3 py-1 rounded-full border transition flex items-center gap-1.5 cursor-pointer shadow-xs ${
-                      publicDirectoryVisible
-                        ? 'bg-blue-50 text-blue-800 border-blue-200 hover:bg-blue-100'
-                        : 'bg-slate-100 text-slate-600 border-slate-300 hover:bg-slate-200'
-                    }`}
-                    title="Click to toggle public directory discovery"
-                  >
-                    <Globe className={`w-3.5 h-3.5 ${publicDirectoryVisible ? 'text-blue-600' : 'text-slate-400'}`} />
-                    <span>{publicDirectoryVisible ? 'Public in Directory' : 'Private Profile'}</span>
-                  </button>
-                </div>
-
-                {/* Role & Company or Student Standing */}
-                <p className="text-sm sm:text-base text-slate-600 font-semibold leading-snug">
-                  {isAlumni ? (
-                    userProfile.jobRole ? (
-                      <span>
-                        <b className="navy">{userProfile.jobRole}</b>
-                        {userProfile.company && <span> at <b className="navy">{userProfile.company}</b></span>}
-                        {userProfile.department && <span className="text-slate-400 font-normal"> · {userProfile.department}</span>}
-                      </span>
-                    ) : (
-                      <span>
-                        <b className="navy">Alumni</b>
-                        {userProfile.department && <span> · {userProfile.department}</span>}
-                        {userProfile.graduationYear && <span className="text-slate-400 font-normal"> (Class of {userProfile.graduationYear})</span>}
-                      </span>
-                    )
-                  ) : (
-                    <span>
-                      <b className="navy">{userProfile.studentYear || userProfile.educationLevel || 'Undergraduate Student'}</b>
-                      {userProfile.department && <span> · {userProfile.department}</span>}
-                      {userProfile.expectedGraduation && <span className="text-slate-400 font-normal"> (Expected {userProfile.expectedGraduation})</span>}
-                    </span>
-                  )}
-                </p>
-
-                {/* University & City & ID Row */}
-                <div className="flex flex-wrap items-center gap-3 text-xs pt-0.5">
-                  {userProfile.university && (
-                    <button
-                      type="button"
-                      onClick={() => onNavigate('universityDetail', { name: userProfile.university || '' })}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-blue-50/80 hover:bg-blue-100 text-blue-800 font-bold border border-blue-200/80 transition cursor-pointer shadow-xs"
-                      title="Explore institution profile"
-                    >
-                      {getUniversityLogo(userProfile.university) && (
-                        <img
-                          src={getUniversityLogo(userProfile.university)}
-                          alt=""
-                          className="w-4 h-4 object-contain shrink-0"
-                        />
-                      )}
-                      <span>{userProfile.university}</span>
-                      <ExternalLink className="w-3 h-3 opacity-60" />
-                    </button>
-                  )}
-
-                  {userProfile.department && (
-                    <span className="text-slate-600 font-semibold flex items-center gap-1.5">
-                      <GraduationCap className="w-3.5 h-3.5 text-slate-400" />
-                      <span>{userProfile.department}</span>
-                    </span>
-                  )}
-
-                  {(userProfile.city || userProfile.country) && (
-                    <span className="text-slate-500 font-medium flex items-center gap-1 text-xs">
-                      <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                      <span>
-                        {userProfile.city ? `${userProfile.city}, ` : ''}{userProfile.country || 'Bangladesh'}
-                      </span>
-                    </span>
-                  )}
-
-                  {userProfile.studentId && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard.writeText(userProfile.studentId || '');
-                        setCopiedStudentId(true);
-                        setTimeout(() => setCopiedStudentId(false), 2000);
-                      }}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-mono text-[11px] font-bold border border-slate-200 transition cursor-pointer"
-                      title="Click to copy Student Roll ID"
-                    >
-                      <span>ID: {userProfile.studentId}</span>
-                      {copiedStudentId ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3 text-slate-400" />}
-                    </button>
-                  )}
-                </div>
-              </div>
+        <div className="space-y-5">
+          <ProfileHeader
+            profile={userProfile}
+            photo={userProfile.photoUrl || photoUrl || defaultProfilePictures[0]?.url}
+            isUploadingPhoto={isUploadingPhoto}
+            onUploadPhoto={handleUploadProfilePhoto}
+            themes={COVER_THEMES}
+            activeTheme={currentCoverTheme}
+            onSelectTheme={handleSelectCoverTheme}
+            onEdit={() => enterEditMode(userProfile.jobRole ? 'visuals' : 'career')}
+            onLogout={logout}
+            onNavigate={onNavigate}
+          />
 
               {/* Status and Institutional Affiliation Setup (if not complete) */}
               {(!userProfile.university || userProfile.university === '') && (
-                <div className="mt-4 p-5 rounded-2xl bg-gradient-to-br from-blue-50 via-indigo-50/60 to-white border border-blue-200 text-slate-800 shadow-sm">
+                <div className="p-5 rounded-2xl bg-gradient-to-br from-blue-50 via-indigo-50/60 to-white border border-blue-200 text-slate-800 shadow-sm">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-blue-100">
                     <div className="flex items-center gap-2">
                       <span className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center text-xs font-bold shadow-xs">
@@ -1693,206 +1213,59 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                 </div>
               )}
 
-              {/* Profile Strength & Completion Progress Meter */}
-              <div className="mt-4 p-4 rounded-2xl bg-gradient-to-r from-slate-50 via-blue-50/40 to-indigo-50/40 border border-slate-200/80 shadow-xs">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="relative w-11 h-11 shrink-0 flex items-center justify-center">
-                      <svg className="w-11 h-11 transform -rotate-90" viewBox="0 0 36 36">
-                        <path
-                          className="text-slate-200"
-                          strokeWidth="3.5"
-                          stroke="currentColor"
-                          fill="none"
-                          d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                        />
-                        <path
-                          className={profileCompletionScore >= 80 ? 'text-emerald-500' : profileCompletionScore >= 50 ? 'text-blue-600' : 'text-amber-500'}
-                          strokeDasharray={`${profileCompletionScore}, 100`}
-                          strokeWidth="3.5"
-                          strokeLinecap="round"
-                          stroke="currentColor"
-                          fill="none"
-                          d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                        />
-                      </svg>
-                      <span className="absolute text-[11px] font-black navy">
-                        {profileCompletionScore}%
-                      </span>
-                    </div>
+          <ProfileProgress profile={userProfile} onEdit={enterEditMode} />
 
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <b className="navy text-xs font-black">
-                          {profileCompletionScore >= 90
-                            ? 'Distinguished Academic Profile'
-                            : profileCompletionScore >= 70
-                            ? 'Strong Campus Standing'
-                            : 'Profile Strength In Progress'}
-                        </b>
-                        <span className="text-[10px] font-bold px-2 py-0.2 rounded-full bg-blue-100 text-blue-700">
-                          {profileCompletionScore >= 90 ? 'Level 5' : profileCompletionScore >= 70 ? 'Level 4' : 'Level 2'}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        Complete all verification criteria to elevate your network standing and discovery priority.
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Checklist Pills (Interactive Jump) */}
-                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                    <button
-                      type="button"
-                      onClick={() => enterEditMode('academic')}
-                      className={`px-2.5 py-1 rounded-xl font-bold flex items-center gap-1 transition cursor-pointer ${
-                        userProfile.university
-                          ? 'bg-emerald-100/90 text-emerald-800 hover:bg-emerald-200'
-                          : 'bg-amber-100 text-amber-800 hover:bg-amber-200 ring-1 ring-amber-300'
-                      }`}
-                      title={userProfile.university ? 'University registered' : 'Click to add University'}
-                    >
-                      {userProfile.university ? '✓ University' : '+ Add University'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => enterEditMode('academic')}
-                      className={`px-2.5 py-1 rounded-xl font-bold flex items-center gap-1 transition cursor-pointer ${
-                        userProfile.studentId
-                          ? 'bg-emerald-100/90 text-emerald-800 hover:bg-emerald-200'
-                          : 'bg-amber-100 text-amber-800 hover:bg-amber-200 ring-1 ring-amber-300'
-                      }`}
-                      title={userProfile.studentId ? 'Student Roll ID saved' : 'Click to add Student Roll ID'}
-                    >
-                      {userProfile.studentId ? '✓ Roll ID' : '+ Add Roll ID'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => enterEditMode('skills')}
-                      className={`px-2.5 py-1 rounded-xl font-bold flex items-center gap-1 transition cursor-pointer ${
-                        skills.length > 0
-                          ? 'bg-emerald-100/90 text-emerald-800 hover:bg-emerald-200'
-                          : 'bg-amber-100 text-amber-800 hover:bg-amber-200 ring-1 ring-amber-300'
-                      }`}
-                      title={skills.length > 0 ? `${skills.length} skills recorded` : 'Click to add Skills'}
-                    >
-                      {skills.length > 0 ? `✓ ${skills.length} Skills` : '+ Add Skills'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => enterEditMode('bio')}
-                      className={`px-2.5 py-1 rounded-xl font-bold flex items-center gap-1 transition cursor-pointer ${
-                        userProfile.bio
-                          ? 'bg-emerald-100/90 text-emerald-800 hover:bg-emerald-200'
-                          : 'bg-amber-100 text-amber-800 hover:bg-amber-200 ring-1 ring-amber-300'
-                      }`}
-                      title={userProfile.bio ? 'Bio completed' : 'Click to add Bio'}
-                    >
-                      {userProfile.bio ? '✓ Bio' : '+ Add Bio'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => enterEditMode('career')}
-                      className={`px-2.5 py-1 rounded-xl font-bold flex items-center gap-1 transition cursor-pointer ${
-                        userProfile.linkedin
-                          ? 'bg-emerald-100/90 text-emerald-800 hover:bg-emerald-200'
-                          : 'bg-amber-100 text-amber-800 hover:bg-amber-200 ring-1 ring-amber-300'
-                      }`}
-                      title={userProfile.linkedin ? 'LinkedIn linked' : 'Click to add LinkedIn'}
-                    >
-                      {userProfile.linkedin ? '✓ LinkedIn' : '+ Add LinkedIn'}
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-            </div>
-          </div>
-
-          {/* Sticky Tab Navigation Bar */}
-          <div className="sticky top-2 z-30 card p-2 shadow-md border-soft flex items-center gap-1.5 overflow-x-auto bg-white/95 backdrop-blur-md">
-            <button
-              type="button"
-              onClick={() => setProfileTab('overview')}
-              className={`tab-btn flex items-center gap-1.5 shrink-0 ${profileTab === 'overview' ? 'active' : ''}`}
-            >
-              <FileText className="w-3.5 h-3.5" />
-              <span>Overview</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setProfileTab('academic')}
-              className={`tab-btn flex items-center gap-1.5 shrink-0 ${profileTab === 'academic' ? 'active' : ''}`}
-            >
-              <GraduationCap className="w-3.5 h-3.5" />
-              <span>Academic / Career</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setProfileTab('skills')}
-              className={`tab-btn flex items-center gap-1.5 shrink-0 ${profileTab === 'skills' ? 'active' : ''}`}
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Skills & Links</span>
-              {skills.length > 0 && (
-                <span
-                  className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                    profileTab === 'skills' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
-                  }`}
-                >
-                  {skills.length}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setProfileTab('network')}
-              className={`tab-btn flex items-center gap-1.5 shrink-0 ${profileTab === 'network' ? 'active' : ''}`}
-            >
-              <Users className="w-3.5 h-3.5" />
-              <span>Network</span>
-              {cohortPeers.length > 0 && (
-                <span
-                  className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                    profileTab === 'network' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
-                  }`}
-                >
-                  {cohortPeers.length}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setProfileTab('posts')}
-              className={`tab-btn flex items-center gap-1.5 shrink-0 ${profileTab === 'posts' ? 'active' : ''}`}
-            >
-              <MessageSquare className="w-3.5 h-3.5" />
-              <span>Posts</span>
-              <span
-                className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                  profileTab === 'posts' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
-                }`}
+          <nav aria-label="Profile sections" className="card p-1.5 sm:sticky sm:top-20 z-30 flex gap-1 overflow-x-auto">
+            {([
+              { id: 'overview', label: 'About', count: 0 },
+              { id: 'network', label: 'Batchmates', count: cohortPeers.length },
+              { id: 'posts', label: 'Posts', count: posts.length },
+              { id: 'digitalid', label: 'ID card', count: 0 },
+            ] as const).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setProfileTab(tab.id)}
+                aria-current={activeProfileTab === tab.id ? 'page' : undefined}
+                className={`tab-btn shrink-0 ${activeProfileTab === tab.id ? 'active' : ''}`}
               >
-                {posts.length}
-              </span>
-            </button>
+                {tab.label}
+                {tab.count > 0 && <span className="ml-1.5 opacity-60">{tab.count}</span>}
+              </button>
+            ))}
+          </nav>
 
-            <button
-              type="button"
-              onClick={() => setProfileTab('digitalid')}
-              className={`tab-btn flex items-center gap-1.5 shrink-0 ${profileTab === 'digitalid' ? 'active' : ''}`}
-            >
-              <QrCode className="w-3.5 h-3.5 text-amber-500" />
-              <span>Digital ID</span>
-            </button>
-          </div>
+          {activeProfileTab === 'overview' && (
+            <ProfileOverview
+              profile={userProfile}
+              peers={cohortPeers}
+              skills={skills}
+              newSkill={newSkillInput}
+              onNewSkillChange={setNewSkillInput}
+              onAddSkill={handleAddSkill}
+              onRemoveSkill={handleRemoveSkill}
+              mentorshipOpen={mentorshipOpen}
+              onToggleMentorship={handleToggleMentorship}
+              isPublic={publicDirectoryVisible}
+              onTogglePublic={handleToggleDirectoryVisibility}
+              onEdit={enterEditMode}
+              onRequestVerification={() => setVerificationModalOpen(true)}
+              onShowBatchmates={() => setProfileTab('network')}
+              onNavigate={onNavigate}
+            />
+          )}
+
+          {activeProfileTab === 'network' && (
+            <ProfileBatchmates
+              profile={userProfile}
+              peers={cohortPeers}
+              onToggleFollow={toggleFollowUniversity}
+              onNavigate={onNavigate}
+            />
+          )}
 
           {/* TAB: INTERACTIVE DIGITAL CAMPUS PASS (SMART CARD) */}
-          {(profileTab === 'digitalid' || profileTab === 'idcard') && (
+          {activeProfileTab === 'digitalid' && (
             <div className="space-y-6">
               <div className="card p-6 sm:p-8 shadow-xl border-soft">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-soft">
@@ -1901,18 +1274,13 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                       <QrCode className="w-6 h-6 text-amber-700" />
                     </div>
                     <div>
-                      <h3 className="text-lg font-black navy">Official Digital Campus Pass & Credentials</h3>
+                      <h3 className="text-lg font-black navy">Your alumni ID card</h3>
                       <p className="text-xs text-slate-500 mt-0.5">
-                        Interactive cryptographic student/alumni passport. Flip, customize theme, or print pass.
+                        Pick a colour, flip it over, or print it.
                       </p>
                     </div>
                   </div>
-
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 self-start sm:self-auto">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>UGC ACCREDITED ID</span>
-                  </span>
-                </div>
+</div>
 
                 <div className="mt-6">
                   <DigitalIDCard userProfile={userProfile} onNavigate={onNavigate} />
@@ -1933,7 +1301,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                     {userProfile.name?.charAt(0) || 'U'}
                   </div>
                   <div>
-                    <h3 className="text-sm font-black navy">Share an Update or Campus Memory</h3>
+                    <h3 className="text-sm font-black navy">Share something with your batchmates</h3>
                     <p className="text-[11px] text-slate-400">
                       Post thoughts, research breakthroughs, campus photos, or career milestones with your university network.
                     </p>
@@ -2235,601 +1603,9 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
             </div>
           )}
 
-          {/* ========================================================= */}
-          {/* TAB 2: FOLLOWED UNIVERSITIES (WITH DISTINCT METRICS)      */}
-          {/* ========================================================= */}
-          {profileTab === 'followed' && (
-            <div className="space-y-6">
-              <div className="card p-6 shadow-xl border-soft">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-soft">
-                  <div>
-                    <h3 className="text-base font-black navy">My Followed Universities</h3>
-                    <p className="text-xs text-slate-500 mt-1">
-                      Institutions you actively track for breakthroughs, research wires, and alumni developments.
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => onNavigate('universities')}
-                    className="bg-navy hover:bg-slate-800 text-white font-bold text-xs px-4 py-2 rounded-xl transition flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
-                  >
-                    <span>Browse All Universities</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                {(!userProfile.followedUniversities || userProfile.followedUniversities.length === 0) ? (
-                  <div className="py-12 text-center">
-                    <Building2 className="w-12 h-12 text-blue-300 mx-auto mb-2" />
-                    <h4 className="font-bold navy text-sm">No Universities Followed Yet</h4>
-                    <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-                      Follow universities to stay informed about their verified alumni outcomes,
-                      faculty research, and campus news.
-                    </p>
-
-                    {/* Suggestions */}
-                    <div className="mt-6 pt-6 border-t border-soft">
-                      <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-3">
-                        Suggested to Follow:
-                      </span>
-                      <div className="flex flex-wrap justify-center gap-2">
-                        {['University of Dhaka', 'Bangladesh University of Engineering & Technology', 'North South University', 'Jahangirnagar University'].map(
-                          (name) => (
-                            <button
-                              key={name}
-                              onClick={() => toggleFollowUniversity(name)}
-                              className="px-3.5 py-1.5 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
-                            >
-                              <Plus className="w-3 h-3" />
-                              <span>Follow {name.includes('Dhaka') ? 'Dhaka University (DU)' : name}</span>
-                            </button>
-                          )
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="grid md:grid-cols-2 gap-4 mt-6">
-                    {userProfile.followedUniversities.map((uniName) => {
-                      const uniData =
-                        universities.find((u) => u.name.toLowerCase() === uniName.toLowerCase()) || {
-                          name: uniName,
-                          type: 'Public' as const,
-                          location: 'Dhaka, Bangladesh',
-                          alumniCount: 8920,
-                          studentCount: 37500,
-                          followersCount: 14200,
-                          employmentRate: 85,
-                        };
-
-                      const logo = getUniversityLogo(uniName);
-
-                      return (
-                        <div
-                          key={uniName}
-                          className="p-5 rounded-2xl border border-soft bg-white shadow-sm hover:shadow-md transition space-y-3"
-                        >
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="flex items-start gap-3 min-w-0">
-                              <div className="w-12 h-12 rounded-xl bg-white border border-slate-200 flex items-center justify-center font-black text-sm shrink-0 overflow-hidden p-1 shadow-xs">
-                                {logo ? (
-                                  <img
-                                    src={logo}
-                                    alt=""
-                                    className="w-full h-full object-contain"
-                                  />
-                                ) : (
-                                  universityInitials(uniName)
-                                )}
-                              </div>
-                              <div>
-                                <b className="navy text-sm block leading-snug">{uniName}</b>
-                                <span className="text-xs text-slate-400 block mt-0.5">
-                                  {uniData.location || 'Bangladesh'}
-                                </span>
-                              </div>
-                            </div>
-
-                            <button
-                              onClick={() => toggleFollowUniversity(uniName)}
-                              className="text-xs font-bold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-2.5 py-1 rounded-lg transition shrink-0 cursor-pointer"
-                              title="Unfollow this campus"
-                            >
-                              Unfollow
-                            </button>
-                          </div>
-
-                          {/* Distinct Counts: Followers, Alumni, and Students */}
-                          <div className="grid grid-cols-3 gap-2 text-center text-xs pt-2 border-t border-soft">
-                            <div className="bg-slate-50 p-2 rounded-lg">
-                              <span className="text-[10px] text-slate-400 block uppercase font-bold">
-                                Followers
-                              </span>
-                              <b className="text-blue-600 text-xs block mt-0.5">
-                                {uniData.followersCount?.toLocaleString() || '14,200'}
-                              </b>
-                            </div>
-                            <div className="bg-slate-50 p-2 rounded-lg">
-                              <span className="text-[10px] text-slate-400 block uppercase font-bold">
-                                Alumni
-                              </span>
-                              <b className="navy text-xs block mt-0.5">
-                                {uniData.alumniCount?.toLocaleString() || '8,920'}
-                              </b>
-                            </div>
-                            <div className="bg-slate-50 p-2 rounded-lg">
-                              <span className="text-[10px] text-slate-400 block uppercase font-bold">
-                                Students
-                              </span>
-                              <b className="text-indigo-600 text-xs block mt-0.5">
-                                {uniData.studentCount?.toLocaleString() || '37,500'}
-                              </b>
-                            </div>
-                          </div>
-
-                          <button
-                            onClick={() => onNavigate('universityDetail', { name: uniName })}
-                            className="w-full py-2 bg-slate-50 hover:bg-blue-50 text-blue-600 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 cursor-pointer"
-                          >
-                            <span>Explore Campus Profile</span>
-                            <ExternalLink className="w-3 h-3" />
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* ========================================================= */}
-          {/* TAB 3: ACADEMIC CREDENTIALS & INFO DOSSIER                */}
-          {/* ========================================================= */}
-          {profileTab === 'dossier' && (
-            <div className="space-y-6">
-
-              {/* SECTION 1: ACADEMIC CREDENTIALS & CAMPUS STANDING */}
-              <div className="card p-6 sm:p-7 shadow-xl border-soft">
-                <div className="flex items-center justify-between pb-4 border-b border-soft">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
-                      <GraduationCap className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h3 className="text-base font-black navy">Academic Identity & Institutional Credentials</h3>
-                      <p className="text-[11px] text-slate-400">Verified higher education affiliation & degree records</p>
-                    </div>
-                  </div>
-                  <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200 flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                    <span>{userProfile.profileType === 'Alumni' ? 'Confirmed Graduate' : 'Active Student'}</span>
-                  </span>
-                </div>
-
-                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-5">
-                  {/* University */}
-                  <div className="bg-slate-50/80 rounded-2xl p-4 border border-slate-100 flex flex-col justify-between">
-                    <div>
-                      <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">University Affiliation</span>
-                      <div className="flex items-center gap-2 mt-2">
-                        {userProfile.university && getUniversityLogo(userProfile.university) && (
-                          <img
-                            src={getUniversityLogo(userProfile.university)}
-                            alt=""
-                            className="w-5 h-5 object-contain shrink-0"
-                          />
-                        )}
-                        <b className="text-sm navy font-black leading-tight">
-                          {userProfile.university || <span className="text-slate-400 italic font-normal">Not configured</span>}
-                        </b>
-                      </div>
-                    </div>
-                    {userProfile.university && (
-                      <button
-                        onClick={() => onNavigate('universityDetail', { name: userProfile.university || '' })}
-                        className="mt-3 text-[11px] font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1 cursor-pointer"
-                      >
-                        <span>View Campus Page</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Department */}
-                  <div className="bg-slate-50/80 rounded-2xl p-4 border border-slate-100 flex flex-col justify-between">
-                    <div>
-                      <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">Faculty / Department</span>
-                      <b className="text-sm navy font-black block mt-2 leading-tight">
-                        {userProfile.department || <span className="text-slate-400 italic font-normal">Not configured</span>}
-                      </b>
-                    </div>
-                    {userProfile.department && userProfile.university && (
-                      <button
-                        onClick={() =>
-                          onNavigate('departmentProfile', {
-                            dept: userProfile.department || '',
-                            uni: userProfile.university || '',
-                          })
-                        }
-                        className="mt-3 text-[11px] font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1 cursor-pointer"
-                      >
-                        <span>Explore Discipline Cohorts</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Degree Level */}
-                  <div className="bg-slate-50/80 rounded-2xl p-4 border border-slate-100">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">Degree / Program Level</span>
-                    <b className="text-sm navy font-black block mt-2">
-                      {userProfile.educationLevel || 'Undergraduate (Bachelor’s)'}
-                    </b>
-                    <span className="text-[11px] text-slate-400 mt-1 block">Degree Track</span>
-                  </div>
-
-                  {/* Student ID / Roll */}
-                  <div className="bg-slate-50/80 rounded-2xl p-4 border border-slate-100">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">Registration / Student Roll</span>
-                    <p className="text-sm font-mono font-bold navy mt-2">
-                      {userProfile.studentId || <span className="text-slate-400 font-sans italic text-xs font-normal">Not recorded</span>}
-                    </p>
-                    <span className="text-[11px] text-slate-400 mt-1 block">Campus ID</span>
-                  </div>
-
-                  {/* Student Year or Graduation Year */}
-                  {userProfile.profileType === 'Student' ? (
-                    <>
-                      <div className="bg-slate-50/80 rounded-2xl p-4 border border-slate-100">
-                        <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">Current Standing</span>
-                        <b className="text-sm navy font-black block mt-2">
-                          {userProfile.studentYear || 'Active Student'}
-                        </b>
-                        <span className="text-[11px] text-slate-400 mt-1 block">Enrolled Semester</span>
-                      </div>
-
-                      <div className="bg-slate-50/80 rounded-2xl p-4 border border-slate-100">
-                        <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">Expected Graduation</span>
-                        <b className="text-sm text-blue-600 font-black block mt-2">
-                          {userProfile.expectedGraduation || '2028'}
-                        </b>
-                        <span className="text-[11px] text-slate-400 mt-1 block">Target Degree Completion</span>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div className="bg-slate-50/80 rounded-2xl p-4 border border-slate-100">
-                        <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">Graduation Batch</span>
-                        <b className="text-sm text-emerald-700 font-black block mt-2">
-                          Class of {userProfile.graduationYear || '2024'}
-                        </b>
-                        <span className="text-[11px] text-slate-400 mt-1 block">Convocated Cohort</span>
-                      </div>
-
-                      <div className="bg-slate-50/80 rounded-2xl p-4 border border-slate-100">
-                        <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">Directory Status</span>
-                        <b className="text-sm text-emerald-700 font-black block mt-2 flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>Active Alumni</span>
-                        </b>
-                        <span className="text-[11px] text-slate-400 mt-1 block">Live in directory searches</span>
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              {/* SECTION 2: PROFESSIONAL & CAREER TRAJECTORY */}
-              <div className="card p-6 sm:p-7 shadow-xl border-soft">
-                <div className="flex items-center justify-between pb-4 border-b border-soft">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center">
-                      <Briefcase className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h3 className="text-base font-black navy">Professional Career & Industry Trajectory</h3>
-                      <p className="text-[11px] text-slate-400">Current position, global geography, and professional social links</p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => enterEditMode('career')}
-                    className="text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline cursor-pointer"
-                  >
-                    Edit Career
-                  </button>
-                </div>
-
-                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-5">
-                  <div className="bg-slate-50/80 rounded-2xl p-4 border border-slate-100">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">Role & Position</span>
-                    <b className="text-sm navy font-black block mt-2">
-                      {userProfile.jobRole || <span className="text-slate-400 italic font-normal">Not specified</span>}
-                    </b>
-                    <span className="text-[11px] text-slate-400 mt-1 block">Job Title</span>
-                  </div>
-
-                  <div className="bg-slate-50/80 rounded-2xl p-4 border border-slate-100">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">Organization / Employer</span>
-                    <b className="text-sm navy font-black block mt-2">
-                      {userProfile.company || <span className="text-slate-400 italic font-normal">Not specified</span>}
-                    </b>
-                    <span className="text-[11px] text-slate-400 mt-1 block">Company</span>
-                  </div>
-
-                  <div className="bg-slate-50/80 rounded-2xl p-4 border border-slate-100">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block flex items-center gap-1">
-                      <MapPin className="w-3 h-3 text-slate-400" />
-                      <span>Current Location</span>
-                    </span>
-                    <b className="text-sm navy font-black block mt-2">
-                      {userProfile.city ? `${userProfile.city}, ` : ''}{userProfile.country || 'Bangladesh'}
-                    </b>
-                    <span className="text-[11px] text-slate-400 mt-1 block">Residence & Market</span>
-                  </div>
-
-                  <div className="bg-slate-50/80 rounded-2xl p-4 border border-slate-100 sm:col-span-2 lg:col-span-3">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block">Professional Social Link</span>
-                    <div className="flex items-center justify-between gap-3 mt-2">
-                      <p className="text-xs font-semibold text-slate-700 truncate">
-                        {userProfile.linkedin ? (
-                          <a
-                            href={userProfile.linkedin.startsWith('http') ? userProfile.linkedin : `https://${userProfile.linkedin}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-blue-600 hover:underline flex items-center gap-1 font-mono"
-                          >
-                            <span>{userProfile.linkedin}</span>
-                            <ExternalLink className="w-3 h-3 shrink-0" />
-                          </a>
-                        ) : (
-                          <span className="text-slate-400 italic">No LinkedIn profile connected yet</span>
-                        )}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => enterEditMode('career')}
-                        className="text-[11px] font-bold text-blue-600 hover:underline shrink-0 cursor-pointer"
-                      >
-                        {userProfile.linkedin ? 'Update Link' : '+ Add LinkedIn'}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* SECTION 3: PERSONAL BIOGRAPHY & ACADEMIC PASSIONS */}
-              <div className="card p-6 sm:p-7 shadow-xl border-soft">
-                <div className="flex items-center justify-between pb-4 border-b border-soft">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
-                      <Sparkles className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h3 className="text-base font-black navy">Biography & Academic Focus</h3>
-                      <p className="text-[11px] text-slate-400">Research interests, career milestones, or campus background</p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => enterEditMode('bio')}
-                    className="text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline cursor-pointer"
-                  >
-                    Edit Bio
-                  </button>
-                </div>
-
-                <div className="mt-4">
-                  {userProfile.bio ? (
-                    <div className="p-5 rounded-2xl bg-slate-50/90 border border-slate-200/80 text-sm text-slate-700 leading-relaxed italic relative">
-                      <span className="text-3xl text-blue-300 font-serif absolute top-2 left-3 select-none leading-none">“</span>
-                      <p className="pl-5 pr-2 pt-1">{userProfile.bio}</p>
-                    </div>
-                  ) : (
-                    <div className="p-6 text-center rounded-2xl bg-slate-50 border border-dashed border-slate-200">
-                      <p className="text-xs text-slate-400">You haven't added a personal academic biography yet.</p>
-                      <button
-                        type="button"
-                        onClick={() => enterEditMode('bio')}
-                        className="mt-2 text-xs font-bold text-blue-600 hover:underline cursor-pointer"
-                      >
-                        + Add a bio so campus peers know your interests and journey
-                      </button>
-                    </div>
-                  )}
-
-                  {/* Skills & Technical Competencies Matrix */}
-                  <div className="mt-5 pt-5 border-t border-soft">
-                    <div className="flex items-center justify-between mb-3">
-                      <span className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-                        <span>Academic & Professional Skills Matrix</span>
-                      </span>
-                      <span className="text-[11px] text-slate-400 font-medium">{skills.length} competencies recorded</span>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      {skills.map((skill) => (
-                        <span
-                          key={skill}
-                          className="px-3 py-1 rounded-xl bg-blue-50/90 border border-blue-200/80 text-blue-800 text-xs font-bold flex items-center gap-1.5 shadow-2xs"
-                        >
-                          <span>{skill}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveSkill(skill)}
-                            className="text-blue-400 hover:text-rose-600 transition ml-0.5 cursor-pointer"
-                            title="Remove skill"
-                          >
-                            <X className="w-3 h-3" />
-                          </button>
-                        </span>
-                      ))}
-
-                      <div className="inline-flex items-center gap-1.5">
-                        <input
-                          type="text"
-                          value={newSkillInput}
-                          onChange={(e) => setNewSkillInput(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              handleAddSkill();
-                            }
-                          }}
-                          placeholder="+ Add competency..."
-                          className="px-3 py-1 rounded-xl border border-slate-200 text-xs bg-white outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-100 transition w-32 sm:w-40"
-                        />
-                        <button
-                          type="button"
-                          onClick={handleAddSkill}
-                          disabled={!newSkillInput.trim()}
-                          className="px-3 py-1 bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white text-xs font-bold rounded-xl transition cursor-pointer shadow-xs"
-                        >
-                          Add
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* 1-Click Popular Competencies suggestions */}
-                    <div className="mt-4 pt-3 border-t border-slate-100">
-                      <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-2">
-                        Suggested Campus & Industry Competencies (1-Click Add):
-                      </span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {['Python', 'Machine Learning', 'Data Analysis', 'React', 'TypeScript', 'Cloud Architecture', 'System Design', 'Project Leadership', 'Research', 'FinTech']
-                          .filter((pop) => !skills.includes(pop))
-                          .slice(0, 8)
-                          .map((pop) => (
-                            <button
-                              key={pop}
-                              type="button"
-                              onClick={async () => {
-                                const next = [...skills, pop];
-                                setSkills(next);
-                                try {
-                                  await updateProfileData({ skills: next });
-                                } catch (e) {}
-                              }}
-                              className="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200/80 hover:border-blue-300 text-xs font-semibold transition flex items-center gap-1 cursor-pointer"
-                              title={`Add ${pop} to skills`}
-                            >
-                              <Plus className="w-3 h-3 text-slate-400" />
-                              <span>{pop}</span>
-                            </button>
-                          ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* SECTION 3.5: COHORT COLLEAGUES & CAMPUS PEERS */}
-              {cohortPeers.length > 0 && (
-                <div className="card p-6 sm:p-7 shadow-xl border-soft">
-                  <div className="flex items-center justify-between pb-4 border-b border-soft">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center font-bold">
-                        <Users className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <h3 className="text-base font-black navy">Campus Cohort & Department Peers</h3>
-                        <p className="text-[11px] text-slate-400">Fellow scholars & alumni from {userProfile.university}</p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onNavigate('alumni')}
-                      className="text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 cursor-pointer"
-                    >
-                      <span>Explore All Peers</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </button>
-                  </div>
-
-                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5 mt-4">
-                    {cohortPeers.slice(0, 6).map((peer) => (
-                      <div
-                        key={peer.id}
-                        onClick={() => onNavigate('alumniProfile', { id: peer.id, name: peer.name })}
-                        className="p-3.5 rounded-2xl bg-slate-50/80 hover:bg-white border border-slate-200/80 hover:border-blue-300 hover:shadow-md transition cursor-pointer flex items-center gap-3 group"
-                      >
-                        <div className="w-11 h-11 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white font-black flex items-center justify-center text-sm shrink-0 overflow-hidden shadow-xs">
-                          {peer.photoUrl ? (
-                            <img src={peer.photoUrl} alt="" className="w-full h-full object-cover" />
-                          ) : (
-                            peer.name.charAt(0)
-                          )}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <b className="navy text-xs font-black block truncate group-hover:text-blue-600 transition">
-                            {peer.name}
-                          </b>
-                          <span className="text-[11px] text-slate-500 block truncate">
-                            {peer.jobRole || `Class of ${peer.graduationYear || peer.batch || '2024'}`}
-                          </span>
-                          <span className="text-[10px] text-slate-400 block truncate mt-0.5">
-                            {peer.department}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* SECTION 4: INSTITUTIONAL VERIFICATION & BADGES */}
-              <div className="card p-6 sm:p-7 shadow-xl border-soft space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-soft">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
-                      <CheckCircle2 className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h3 className="text-base font-black navy">Degree Verification & Directory Record</h3>
-                      <p className="text-[11px] text-slate-400">Institutional validation badges and claimed directory archives</p>
-                    </div>
-                  </div>
-                </div>
-
-                {userProfile.isVerifiedAlumni ? (
-                  <div className="p-4 rounded-2xl bg-emerald-50/80 border border-emerald-200 flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                      <CheckCircle2 className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <b className="text-sm text-emerald-900 block font-black">Official Verified Degree Holder</b>
-                      <p className="text-xs text-emerald-700 mt-0.5">
-                        Your university credentials and graduation proof have been verified by institutional administrators.
-                      </p>
-                    </div>
-                  </div>
-                ) : userProfile.profileType === 'Alumni' ? (
-                  <div className="p-5 rounded-2xl bg-blue-50/70 border border-blue-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                    <div>
-                      <b className="navy text-sm block">Want an Official Verified Alumni Badge?</b>
-                      <p className="text-xs text-slate-500 mt-1">
-                        Submit proof of graduation (Certificate, Transcript or LinkedIn) for Super Admin verification.
-                      </p>
-                    </div>
-                    <button
-                      onClick={() => setVerificationModalOpen(true)}
-                      className="bg-blue-600 text-white px-4 py-2 rounded-xl text-xs font-bold hover:bg-blue-700 transition shrink-0 cursor-pointer shadow-xs"
-                    >
-                      Request Degree Badge →
-                    </button>
-                  </div>
-                ) : (
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center gap-3">
-                    <span className="w-8 h-8 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-sm shrink-0">
-                      ✓
-                    </span>
-                    <span>
-                      <b>Active Student Enrollment:</b> As an actively enrolled student, you have full access to campus feeds, mentor outreach, and directory discovery. Degree badge requests become available upon graduation.
-                    </span>
-                  </div>
-                )}
-
+          {activeProfileTab === 'overview' &&
+            (claimCandidates.length > 0 || profileClaims.some((claim) => claim.requesterId === currentUser.uid)) && (
+              <div className="card p-5 sm:p-6 space-y-4">
                 {/* Claim an existing alumni directory record */}
                 {currentUser && claimCandidates.length > 0 && (
                   <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5 space-y-4">
@@ -2931,69 +1707,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                   </div>
                 )}
               </div>
-
-              {/* SECTION 5: CAMPUS ATMOSPHERE & BANNER THEME STUDIO */}
-              <div className="card p-6 sm:p-7 shadow-xl border-soft rounded-3xl bg-white">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-soft">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center font-bold">
-                      <Palette className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h3 className="text-base font-black navy">Campus Atmosphere & Portfolio Decoration</h3>
-                      <p className="text-[11px] text-slate-400">Select an architectural visual aesthetic for your executive portfolio banner</p>
-                    </div>
-                  </div>
-                  <span className="text-xs font-bold px-3 py-1 bg-amber-50 text-amber-900 border border-amber-200 rounded-full self-start sm:self-auto">
-                    Active Theme: {currentCoverTheme.name.split(' ')[0]}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 mt-5">
-                  {COVER_THEMES.map((theme) => (
-                    <button
-                      key={theme.id}
-                      type="button"
-                      onClick={() => handleSelectCoverTheme(theme.id)}
-                      className={`text-left rounded-2xl overflow-hidden border transition p-3 cursor-pointer group flex flex-col justify-between ${
-                        coverTheme === theme.id
-                          ? 'border-amber-400 bg-amber-50/40 ring-2 ring-amber-400/50 shadow-md'
-                          : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-xs'
-                      }`}
-                    >
-                      <div className="h-24 w-full rounded-xl overflow-hidden relative mb-2.5 bg-slate-900 border border-black/10">
-                        {theme.imageUrl ? (
-                          <img
-                            src={theme.imageUrl}
-                            alt=""
-                            className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
-                          />
-                        ) : (
-                          <div className={`w-full h-full bg-gradient-to-br ${theme.gradient}`} />
-                        )}
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-                        <span
-                          className="absolute top-2 left-2 text-[10px] font-bold text-white px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-xs border border-white/20"
-                        >
-                          {theme.id.toUpperCase()}
-                        </span>
-                        {coverTheme === theme.id && (
-                          <span className="absolute top-2 right-2 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-md">
-                            <Check className="w-3 h-3" />
-                          </span>
-                        )}
-                      </div>
-                      <div>
-                        <b className="text-xs navy font-black block leading-tight">{theme.name}</b>
-                        <p className="text-[10px] text-slate-500 line-clamp-1 mt-0.5">{theme.desc}</p>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-            </div>
-          )}
+            )}
 
           {/* ========================================================= */}
           {/* TAB 4: DATA STORAGE RECEIPT & SECURITY PROVENANCE        */}
@@ -4355,11 +3069,11 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
               <div>
                 <div className="flex items-center gap-2 text-xs font-bold text-blue-600 uppercase tracking-widest">
                   <Sliders className="w-3.5 h-3.5 text-blue-600" />
-                  <span>Profile Customization Studio</span>
+                  <span>Your profile</span>
                 </div>
-                <h2 className="text-2xl sm:text-3xl font-black navy mt-1 tracking-tight">Edit Academic Profile</h2>
+                <h2 className="text-2xl sm:text-3xl font-black navy mt-1 tracking-tight">Edit profile</h2>
                 <p className="text-xs text-slate-500 mt-1">
-                  Customize your credentials, campus aesthetic, and career milestones.
+                  Change what batchmates see about you.
                 </p>
               </div>
               <div className="flex items-center gap-2 self-start sm:self-auto">
@@ -4383,7 +3097,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                 }`}
               >
                 <Palette className="w-3.5 h-3.5" />
-                <span>1. Visuals & Themes</span>
+                <span>Photo & cover</span>
               </button>
               <button
                 type="button"
@@ -4393,7 +3107,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                 }`}
               >
                 <GraduationCap className="w-3.5 h-3.5" />
-                <span>2. Academic Identity</span>
+                <span>Education</span>
               </button>
               <button
                 type="button"
@@ -4403,7 +3117,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                 }`}
               >
                 <Briefcase className="w-3.5 h-3.5" />
-                <span>3. Career & Social</span>
+                <span>Work & links</span>
               </button>
               <button
                 type="button"
@@ -4413,7 +3127,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                 }`}
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>4. Bio & Skills</span>
+                <span>Bio & skills</span>
               </button>
             </div>
 
@@ -4994,7 +3708,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                     ) : (
                       <>
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Save Profile Changes</span>
+                        <span>Save changes</span>
                       </>
                     )}
                   </button>

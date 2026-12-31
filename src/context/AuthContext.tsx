@@ -962,6 +962,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       try { localStorage.setItem(`alumni_photo_${currentUser.uid}`, safeUpdates.photoUrl); } catch (e) {}
     }
 
+    // Members signed in through the internal database have no Firebase session, so
+    // Firestore would reject (or queue forever) their writes. Save on the server only.
+    if (!auth.currentUser) {
+      const token = localStorage.getItem('alumni_internal_token');
+      const response = await fetch('/api/auth/update-profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ userId: currentUser.uid, ...safeUpdates }),
+      });
+      if (!response.ok) throw new Error('Could not save your profile. Please log in again.');
+      setUserProfile(updated);
+      window.dispatchEvent(new CustomEvent('alumni-profile-updated', { detail: updated }));
+      window.dispatchEvent(new CustomEvent('alumni-directory-updated', { detail: updated }));
+      return;
+    }
+
     // 1. Update the user's canonical account document in Firestore
     await updateDoc(userDocRef, safeUpdates);
 

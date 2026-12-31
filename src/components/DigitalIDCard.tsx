@@ -189,19 +189,21 @@ Status: ACTIVE & VERIFIED`;
                       BANGLADESH UNIVERSITY ALUMNI NETWORK
                     </span>
                     <h3 className="text-base sm:text-lg font-black text-white leading-tight truncate">
-                      {userProfile.university || 'Official University Campus'}
+                      {userProfile.university || 'University'}
                     </h3>
                   </div>
                 </div>
 
                 <div className="shrink-0 flex flex-col items-end">
                   <span className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full border ${themeStyles.badge}`}>
-                    {isAlumni ? '🎓 OFFICIAL ALUMNUS' : '📚 CAMPUS STUDENT'}
+                    {isAlumni ? 'ALUMNI' : 'STUDENT'}
                   </span>
+                  {userProfile.isVerifiedAlumni && (
                   <span className="text-[9px] font-mono text-emerald-400 mt-1 flex items-center gap-1">
                     <CheckCircle2 className="w-2.5 h-2.5" />
-                    <span>UGC VERIFIED</span>
+                    <span>VERIFIED</span>
                   </span>
+                  )}
                 </div>
               </div>
 
@@ -306,14 +308,11 @@ Status: ACTIVE & VERIFIED`;
               <div className="space-y-2 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-mono tracking-widest text-slate-400 uppercase">
-                    OFFICIAL DISCLOSURE & HONOR CODE
+                    ABOUT THIS CARD
                   </span>
-                  <span className="text-[10px] font-bold text-emerald-300">AUTHENTICATED CREDENTIAL</span>
                 </div>
                 <p className="text-[11px] text-slate-300 leading-relaxed font-sans bg-white/5 p-3 rounded-xl border border-white/10">
-                  This electronic pass confirms that <b>{userProfile.name}</b> is an authenticated member of{' '}
-                  <b>{userProfile.university || 'their higher education institution'}</b> recorded in the AlumniSphere
-                  Digital Academic Registry. Verified under UGC institutional guidelines and backed by encrypted persistent storage.
+                  This card shows details entered by the member. It is not issued by the university.
                 </p>
               </div>
 

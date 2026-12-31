@@ -233,6 +233,20 @@
   background-color: #111827;
 }
 
+.dark-mode .divide-slate-100 > * {
+  border-color: #263244;
+}
+
+.dark-mode footer {
+  background: #0b1220;
+}
+
+@media (max-width: 480px) {
+  nav .tab-btn {
+    padding-inline: 9px;
+  }
+}
+
 .dark-mode .graph-label {
   fill: #cbd5e1;
 }
