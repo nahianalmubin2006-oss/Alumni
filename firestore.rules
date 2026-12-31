@@ -75,6 +75,8 @@ service cloud.firestore {
         'name', 'university', 'department', 'studentId', 'educationLevel',
         'studentYear', 'expectedGraduation', 'graduationYear', 'jobRole',
         'company', 'country', 'city', 'bio', 'photoUrl', 'linkedin',
+        'degreeTitle', 'portfolioUrl', 'coverTheme', 'skills', 'sector',
+        'specialization', 'degree', 'mentorshipOpen', 'publicDirectoryVisible',
         'followedUniversities', 'savedUniversities', 'profileType', 'role', 'updatedAt'
       ];
     }
@@ -194,7 +196,8 @@ service cloud.firestore {
           'id', 'userId', 'name', 'email', 'university', 'department', 'batch',
           'studentId', 'educationLevel', 'graduationYear', 'jobRole', 'company',
           'country', 'city', 'bio', 'photoUrl', 'linkedin', 'isVerified',
-          'status', 'createdAt', 'updatedAt'
+          'mentorshipOpen', 'skills', 'sector', 'specialization', 'degree',
+          'publicDirectoryVisible', 'coverTheme', 'status', 'createdAt', 'updatedAt'
         ])
       );
       allow update: if isSuperAdmin()
@@ -212,13 +215,16 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'name', 'university', 'department', 'batch', 'studentId',
             'educationLevel', 'graduationYear', 'jobRole', 'company', 'photoUrl',
-            'country', 'city', 'bio', 'linkedin', 'updatedAt'
+            'country', 'city', 'bio', 'linkedin', 'mentorshipOpen', 'skills',
+            'sector', 'specialization', 'degree', 'publicDirectoryVisible',
+            'coverTheme', 'updatedAt'
           ])
           && request.resource.data.userId == resource.data.userId
           && request.resource.data.status == resource.data.status
           && request.resource.data.isVerified == resource.data.isVerified
         );
-      allow delete: if isSuperAdmin();
+      // Owners may leave this list, e.g. when switching between Student and Alumni.
+      allow delete: if isSuperAdmin() || isOwner(resource.data.get('userId', ''));
     }
 
     match /students/{studentId} {
@@ -253,7 +259,8 @@ service cloud.firestore {
           && request.resource.data.userId == resource.data.userId
           && request.resource.data.status == resource.data.status
         );
-      allow delete: if isSuperAdmin();
+      // Owners may leave this list, e.g. when switching between Student and Alumni.
+      allow delete: if isSuperAdmin() || isOwner(resource.data.get('userId', ''));
     }
 
     match /news/{newsId} {

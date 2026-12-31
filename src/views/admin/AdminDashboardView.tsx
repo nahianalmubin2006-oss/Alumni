@@ -896,7 +896,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   title="Return to Dashboard Overview"
                 >
                   <ArrowLeft className="w-3.5 h-3.5 text-blue-400" />
-                  <span>← Back to Dashboard Overview</span>
+                  <span>Back to Dashboard Overview</span>
                 </button>
               </div>
 
@@ -1166,7 +1166,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   title="Return to Dashboard Overview"
                 >
                   <ArrowLeft className="w-3.5 h-3.5 text-blue-400" />
-                  <span>← Back to Dashboard Overview</span>
+                  <span>Back to Dashboard Overview</span>
                 </button>
               </div>
 
@@ -1426,7 +1426,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   title="Return to Dashboard Overview"
                 >
                   <ArrowLeft className="w-3.5 h-3.5 text-blue-400" />
-                  <span>← Back to Dashboard Overview</span>
+                  <span>Back to Dashboard Overview</span>
                 </button>
               </div>
 
@@ -1484,7 +1484,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   title="Return to Dashboard Overview"
                 >
                   <ArrowLeft className="w-3.5 h-3.5 text-blue-400" />
-                  <span>← Back to Dashboard Overview</span>
+                  <span>Back to Dashboard Overview</span>
                 </button>
               </div>
 

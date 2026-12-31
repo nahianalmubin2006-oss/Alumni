@@ -325,7 +325,7 @@ export const LiveNewsView: React.FC<LiveNewsViewProps> = ({ onNavigate, onBack }
           title="Back to previous / upper page"
         >
           <ArrowLeft className="w-3.5 h-3.5 transition group-hover:-translate-x-0.5 text-slate-500 group-hover:text-blue-600" />
-          <span>← Back to Home</span>
+          <span>Back to Home</span>
         </button>
       </div>
 
@@ -358,7 +358,7 @@ export const LiveNewsView: React.FC<LiveNewsViewProps> = ({ onNavigate, onBack }
       </div>
 
       {/* AI Bot Control & 24h Rotation Deck */}
-      <div className="mt-6 sm:mt-8 p-4 sm:p-6 rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-navy text-white shadow-xl border border-slate-800">
+      <div className="mt-6 sm:mt-8 p-4 sm:p-6 rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shadow-xl border border-slate-800">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2">
             <div className="flex items-center gap-2 flex-wrap">
@@ -432,7 +432,7 @@ export const LiveNewsView: React.FC<LiveNewsViewProps> = ({ onNavigate, onBack }
                 <Flame className="w-4 h-4 text-rose-600 animate-pulse" />
               </span>
               <h2 className="text-sm font-black uppercase tracking-wider text-rose-700">
-                🔥 BREAKING HOT TOPICS WIRE
+                Trending now
               </h2>
             </div>
             <span className="text-xs text-slate-400 font-semibold">
@@ -461,7 +461,7 @@ export const LiveNewsView: React.FC<LiveNewsViewProps> = ({ onNavigate, onBack }
                     ) : (
                       <span className="text-[10px] font-semibold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md flex items-center gap-1">
                         <Clock className="w-3 h-3 text-amber-600" />
-                        <span>10d TTL</span>
+                        <span>New</span>
                       </span>
                     )}
                   </div>

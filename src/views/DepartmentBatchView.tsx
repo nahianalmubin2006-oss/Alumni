@@ -380,7 +380,7 @@ export const DepartmentBatchView: React.FC<DepartmentBatchViewProps> = ({
           title="Back to previous / upper page"
         >
           <ArrowLeft className="w-3.5 h-3.5 transition group-hover:-translate-x-0.5 text-slate-500 group-hover:text-blue-600" />
-          <span>← Back to {departmentName}</span>
+          <span>Back to {departmentName}</span>
         </button>
       </div>
 

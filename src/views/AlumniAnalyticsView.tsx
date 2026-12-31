@@ -681,7 +681,7 @@ export const AlumniAnalyticsView: React.FC<AlumniAnalyticsViewProps> = ({
           className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold text-slate-700 bg-white border border-slate-200/90 shadow-xs hover:border-blue-400 hover:text-blue-600 transition group cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5 transition group-hover:-translate-x-0.5 text-slate-500 group-hover:text-blue-600" />
-          <span>← Back to Alumni Directory</span>
+          <span>Back to Alumni Directory</span>
         </button>
 
         <button

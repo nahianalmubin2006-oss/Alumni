@@ -522,7 +522,7 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate, onBack }) =>
           title="Back to previous / upper page"
         >
           <ArrowLeft className="w-3.5 h-3.5 transition group-hover:-translate-x-0.5 text-slate-500 group-hover:text-blue-600" />
-          <span>← Back to Home</span>
+          <span>Back to Home</span>
         </button>
       </div>
 
@@ -1104,7 +1104,7 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate, onBack }) =>
                   setCountryFilter(e.target.value);
                   setDirectoryPage(1);
                 }}
-                className={`border rounded-xl px-2.5 py-1.5 text-xs bg-white outline-none cursor-pointer font-medium transition ${
+                className={`min-w-0 border rounded-xl px-2.5 py-1.5 text-xs bg-white outline-none cursor-pointer font-medium transition ${
                   countryFilter !== 'All'
                     ? 'border-blue-500 bg-blue-50 text-blue-900 font-bold'
                     : 'border-slate-200 text-slate-700 hover:border-slate-300'
@@ -1122,7 +1122,7 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate, onBack }) =>
 
             {/* Sector / Industry Filter */}
             {uniqueSectors.length > 0 && (
-              <div className="flex items-center gap-1.5">
+              <div className="min-w-0 max-w-full flex items-center gap-1.5">
                 <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1">
                   <Briefcase className="w-3 h-3 text-slate-400" />
                   <span className="hidden sm:inline">Industry:</span>
@@ -1133,7 +1133,7 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate, onBack }) =>
                     setSectorFilter(e.target.value);
                     setDirectoryPage(1);
                   }}
-                  className={`border rounded-xl px-2.5 py-1.5 text-xs bg-white outline-none cursor-pointer font-medium transition ${
+                  className={`min-w-0 border rounded-xl px-2.5 py-1.5 text-xs bg-white outline-none cursor-pointer font-medium transition ${
                     sectorFilter !== 'All'
                       ? 'border-amber-500 bg-amber-50 text-amber-900 font-bold'
                       : 'border-slate-200 text-slate-700 hover:border-slate-300'

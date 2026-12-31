@@ -139,7 +139,7 @@ export const SearchPageView: React.FC<SearchPageViewProps> = ({
           title="Back to previous / upper page"
         >
           <ArrowLeft className="w-3.5 h-3.5 transition group-hover:-translate-x-0.5 text-slate-500 group-hover:text-blue-600" />
-          <span>← Back to Home</span>
+          <span>Back to Home</span>
         </button>
       </div>
 
@@ -231,10 +231,10 @@ export const SearchPageView: React.FC<SearchPageViewProps> = ({
                   <button
                     key={u.name}
                     onClick={() => onNavigate('universityDetail', { name: u.name })}
-                    className="card p-4 text-left hover:border-blue-300 transition flex items-center justify-between group"
+                    className="card p-4 text-left hover:border-blue-300 transition flex items-center justify-between gap-3 min-w-0 group"
                   >
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center font-bold text-xs navy">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-slate-100 shrink-0 flex items-center justify-center font-bold text-xs navy">
                         {universityInitials(u.name)}
                       </div>
                       <div className="min-w-0">
@@ -271,7 +271,7 @@ export const SearchPageView: React.FC<SearchPageViewProps> = ({
                         group: d.group,
                       })
                     }
-                    className="card p-4 text-left hover:border-blue-300 transition flex items-center justify-between group"
+                    className="card p-4 text-left hover:border-blue-300 transition flex items-center justify-between gap-3 min-w-0 group"
                   >
                     <div>
                       <b className="navy text-xs block group-hover:text-blue-600 transition">
@@ -301,18 +301,18 @@ export const SearchPageView: React.FC<SearchPageViewProps> = ({
                   <button
                     key={a.id}
                     onClick={() => onNavigate('alumniProfile', { id: a.id, name: a.name })}
-                    className="card p-4 text-left hover:border-blue-300 transition flex items-center justify-between group"
+                    className="card p-4 text-left hover:border-blue-300 transition flex items-center justify-between gap-3 min-w-0 group"
                   >
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full avatar flex items-center justify-center font-bold text-xs">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-full avatar shrink-0 flex items-center justify-center font-bold text-xs">
                         {a.name.split(' ').map((x) => x[0]).join('').slice(0, 2)}
                       </div>
                       <div className="min-w-0">
                         <b className="navy text-xs block group-hover:text-blue-600 transition">
                           {a.name}
                         </b>
-                        <p className="text-[11px] text-slate-500 truncate">{a.jobRole} · {a.company}</p>
-                        <p className="text-[10px] text-slate-400 truncate">{a.country} · {a.university}</p>
+                        <p className="text-[11px] text-slate-500 truncate">{[a.jobRole, a.company].filter(Boolean).join(' · ')}</p>
+                        <p className="text-[10px] text-slate-400 truncate">{[a.country, a.university].filter(Boolean).join(' · ')}</p>
                       </div>
                     </div>
                     {a.isVerified && (

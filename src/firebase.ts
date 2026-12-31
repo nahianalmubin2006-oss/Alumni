@@ -24,6 +24,8 @@ export const db = initializeFirestore(
   app,
   {
     experimentalForceLongPolling: true,
+    // Optional profile fields are often unset; without this Firestore rejects the whole write.
+    ignoreUndefinedProperties: true,
   },
   firebaseConfig.firestoreDatabaseId
 );

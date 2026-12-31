@@ -504,7 +504,7 @@ export const DepartmentProfileView: React.FC<DepartmentProfileViewProps> = ({
           title="Back to previous / upper page"
         >
           <ArrowLeft className="w-3.5 h-3.5 transition group-hover:-translate-x-0.5 text-slate-500 group-hover:text-blue-600" />
-          <span>← Back to Offering Universities</span>
+          <span>Back to Offering Universities</span>
         </button>
 
         {isThisDeptAdmin && (

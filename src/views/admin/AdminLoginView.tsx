@@ -719,7 +719,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
           title="Back to previous / upper page"
         >
           <ArrowLeft className="w-4 h-4 text-blue-400 group-hover:-translate-x-1 transition-transform" />
-          <span>← Back to admin role options</span>
+          <span>Back to admin role options</span>
         </button>
 
         {/* Card */}

@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { useData } from '../context/DataContext';
 import { Globe, Building2, Briefcase, GraduationCap, ArrowRight, Sparkles } from 'lucide-react';
 
 interface GlobalGraphProps {
@@ -9,6 +8,7 @@ interface GlobalGraphProps {
 interface HubNode {
   id: string;
   name: string;
+  label: string;
   cx: number;
   cy: number;
   r: number;
@@ -20,7 +20,6 @@ interface HubNode {
 }
 
 export const GlobalGraph: React.FC<GlobalGraphProps> = ({ onNavigate }) => {
-  const { stats, alumni } = useData();
   const [activeFilter, setActiveFilter] = useState<'ALL' | 'TECH' | 'EUROPE' | 'RESEARCH'>('ALL');
   const [selectedHub, setSelectedHub] = useState<HubNode | null>(null);
 
@@ -29,6 +28,7 @@ export const GlobalGraph: React.FC<GlobalGraphProps> = ({ onNavigate }) => {
     {
       id: 'du-cse',
       name: 'University of Dhaka',
+      label: 'Dhaka',
       cx: 300,
       cy: 85,
       r: 15,
@@ -41,6 +41,7 @@ export const GlobalGraph: React.FC<GlobalGraphProps> = ({ onNavigate }) => {
     {
       id: 'google-eu',
       name: 'Google & Tech Labs',
+      label: 'Google & tech',
       cx: 505,
       cy: 115,
       r: 12,
@@ -53,6 +54,7 @@ export const GlobalGraph: React.FC<GlobalGraphProps> = ({ onNavigate }) => {
     {
       id: 'buet-hub',
       name: 'BUET & Engineering Hub',
+      label: 'BUET',
       cx: 80,
       cy: 280,
       r: 12,
@@ -65,6 +67,7 @@ export const GlobalGraph: React.FC<GlobalGraphProps> = ({ onNavigate }) => {
     {
       id: 'europe-chap',
       name: 'European Alumni Chapter',
+      label: 'Europe',
       cx: 130,
       cy: 80,
       r: 10,
@@ -77,6 +80,7 @@ export const GlobalGraph: React.FC<GlobalGraphProps> = ({ onNavigate }) => {
     {
       id: 'research-hub',
       name: 'Doctoral & Research Fellows',
+      label: 'PhD & research',
       cx: 335,
       cy: 220,
       r: 11,
@@ -89,6 +93,7 @@ export const GlobalGraph: React.FC<GlobalGraphProps> = ({ onNavigate }) => {
     {
       id: 'pacific-chap',
       name: 'North America Network',
+      label: 'N. America',
       cx: 520,
       cy: 285,
       r: 10,
@@ -136,7 +141,7 @@ export const GlobalGraph: React.FC<GlobalGraphProps> = ({ onNavigate }) => {
               <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-600" />
             </span>
           </div>
-          <div className="text-[11px] text-slate-400">Interactive live intelligence graph · Click any hub</div>
+          <div className="text-[11px] text-slate-400">Tap a hub to see who is there</div>
         </div>
 
         {/* Filter Segmented Controls */}
@@ -246,12 +251,12 @@ export const GlobalGraph: React.FC<GlobalGraphProps> = ({ onNavigate }) => {
                   y={hub.cy + hub.r + 15}
                   textAnchor="middle"
                   fontFamily="Inter, sans-serif"
-                  fontSize="10"
+                  fontSize="13"
                   fontWeight="700"
                   fill={isSelected ? '#2563eb' : '#475569'}
-                  className="dark:fill-slate-300 transition-colors pointer-events-none select-none"
+                  className="graph-label transition-colors pointer-events-none select-none"
                 >
-                  {hub.name.split(' ')[0]}
+                  {hub.label}
                 </text>
               </g>
             );
@@ -308,26 +313,6 @@ export const GlobalGraph: React.FC<GlobalGraphProps> = ({ onNavigate }) => {
             </div>
           </div>
         )}
-      </div>
-
-      {/* Dynamic Metrics Bar */}
-      <div className="grid grid-cols-3 gap-2.5 mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
-        <div className="metric p-2.5 rounded-xl border border-soft dark:border-slate-800 text-center sm:text-left bg-slate-50/60 dark:bg-slate-800/40">
-          <div className="text-lg font-black navy dark:text-white">{stats.totalUniversities}</div>
-          <div className="text-[10px] text-slate-400">Institutions</div>
-        </div>
-        <div className="metric p-2.5 rounded-xl border border-soft dark:border-slate-800 text-center sm:text-left bg-slate-50/60 dark:bg-slate-800/40">
-          <div className="text-lg font-black navy dark:text-white">
-            {stats.totalAlumni > 999
-              ? `${(stats.totalAlumni / 1000).toFixed(1)}K`
-              : stats.totalAlumni}
-          </div>
-          <div className="text-[10px] text-slate-400">Tracked Alumni</div>
-        </div>
-        <div className="metric p-2.5 rounded-xl border border-soft dark:border-slate-800 text-center sm:text-left bg-slate-50/60 dark:bg-slate-800/40">
-          <div className="text-lg font-black navy dark:text-white">{stats.totalCountries}</div>
-          <div className="text-[10px] text-slate-400">Countries</div>
-        </div>
       </div>
     </div>
   );

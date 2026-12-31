@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
+import { BatchFinder } from '../components/BatchFinder';
 import { GlobalGraph } from '../components/GlobalGraph';
 import { UniversityLogo } from '../components/UniversityLogo';
 import { getUniversityLogo, ALL_DIRECTORY_UNIVERSITIES } from '../data/initialData';
@@ -42,7 +43,7 @@ interface HomeViewProps {
 
 export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
   const { currentUser, userProfile } = useAuth();
-  const { universities, departments, alumni, students, batches, news, triggerAINewsBotScan } = useData();
+  const { universities, departments, alumni, students, batches, news, stats, triggerAINewsBotScan } = useData();
   const [searchInput, setSearchInput] = useState('');
   const [isScanning, setIsScanning] = useState(false);
 
@@ -232,7 +233,9 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
   const topEmployers = useMemo(() => {
     const counts = new Map<string, number>();
     alumni.forEach((a) => {
-      if (a.company && a.company !== 'Unrecorded' && a.company !== 'Unknown') {
+      // Skip placeholders such as "Technology Sector" that are not real employers.
+      const isPlaceholder = /^(unrecorded|unknown)$|\b(sector|industry|industries)$/i.test((a.company || '').trim());
+      if (a.company && !isPlaceholder) {
         counts.set(a.company, (counts.get(a.company) || 0) + 1);
       }
     });
@@ -299,23 +302,12 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
           <div className="grid lg:grid-cols-12 gap-10 items-center">
             {/* Left Column: Heading, Omnisearch & Quick Navigation */}
             <div className="lg:col-span-7">
-              <div className="flex items-center gap-2 text-xs text-slate-500 font-semibold mb-4 tracking-wide uppercase">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span>Live Alumni Intelligence Graph</span>
-                <span aria-hidden="true">·</span>
-                <span>178 Institutions</span>
-                <span aria-hidden="true">·</span>
-                <span>32 Verified Batches</span>
-              </div>
-
-              <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-[-.04em] leading-[1.08] navy max-w-2xl">
-                Explore where university graduates{' '}
-                <span className="text-blue-600">go.</span>
+              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-[-.04em] leading-[1.05] navy max-w-2xl">
+                Your batchmates are out there. <span className="text-blue-600">Find them.</span>
               </h1>
 
-              <p className="mt-4 sm:mt-5 text-sm sm:text-base leading-relaxed text-slate-600 max-w-xl">
-                Discover verified alumni cohorts, career pathways, global diaspora, and research outcomes.
-                Navigate by university, academic department, graduating batch, or company destination.
+              <p className="mt-4 sm:mt-5 text-base sm:text-lg leading-relaxed text-slate-600 max-w-xl">
+                See where graduates of your university work and live today, and reconnect with the people you studied with.
               </p>
 
               {/* Omnisearch Bar */}
@@ -327,7 +319,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
                 <input
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
-                  className="flex-1 outline-none text-sm text-slate-900 bg-transparent px-3 placeholder-slate-400"
+                  className="flex-1 min-w-0 outline-none text-sm text-slate-900 bg-transparent px-3 placeholder-slate-400"
                   placeholder="Search universities, departments, alumni, companies, batches..."
                 />
                 <button
@@ -382,90 +374,45 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
                 </button>
               </div>
 
-              {/* Account Opening & Sign In Gateway */}
-              <div className="mt-6 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-blue-50/90 via-indigo-50/70 to-slate-50 border border-blue-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 max-w-2xl">
-                <div>
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-blue-700">
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>Join the Official University Network</span>
-                  </div>
-                  <p className="text-xs text-slate-600 mt-1">
-                    {!currentUser 
-                      ? 'Open your verified student or alumni account, or sign in to synchronize your profile.'
-                      : `Welcome back, ${userProfile?.name || 'Member'}! Your campus credentials are active.`}
+              {currentUser ? (
+                <div className="mt-6 p-5 rounded-2xl bg-white border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 max-w-2xl">
+                  <p className="text-sm text-slate-600">
+                    Welcome back, <b className="navy">{userProfile?.name || 'Member'}</b>. Keep your job and city up to date so batchmates can find you.
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('account', { tab: 'overview' })}
+                    className="bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold px-4 py-2.5 rounded-xl transition cursor-pointer flex items-center justify-center gap-1.5 shrink-0"
+                  >
+                    <span>Update my profile</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
                 </div>
-                <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                  {!currentUser ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => onNavigate('account', { mode: 'wizard' })}
-                        className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition shadow-xs cursor-pointer flex items-center gap-1.5"
-                      >
-                        <span>Open Account</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onNavigate('account', { mode: 'login' })}
-                        className="bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold px-3.5 py-2 rounded-xl transition shadow-xs cursor-pointer"
-                      >
-                        Log In
-                      </button>
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => onNavigate('account', { tab: 'dossier' })}
-                      className="bg-navy hover:bg-slate-800 text-white text-xs font-bold px-4 py-2 rounded-xl transition shadow-xs cursor-pointer flex items-center gap-1.5"
-                    >
-                      <span>View Profile & Dossier</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-              </div>
+              ) : (
+                <BatchFinder onNavigate={onNavigate} />
+              )}
             </div>
 
             {/* Right Column: Global Intelligence Graph */}
             <div className="lg:col-span-5">
-              <GlobalGraph />
+              <GlobalGraph onNavigate={onNavigate} />
             </div>
           </div>
 
-          {/* High-Impact Metrics Strip */}
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4 mt-10 pt-8 border-t border-slate-200/80">
-            <div className="bg-white/80 backdrop-blur-xs p-4 rounded-xl border border-slate-200/80 shadow-2xs">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Institutions</span>
-              <b className="text-xl sm:text-2xl navy mt-1 block">178</b>
-              <span className="text-[11px] text-slate-500 mt-0.5 block">Public, Private, Int'l</span>
-            </div>
-
-            <div className="bg-white/80 backdrop-blur-xs p-4 rounded-xl border border-slate-200/80 shadow-2xs">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Disciplines</span>
-              <b className="text-xl sm:text-2xl navy mt-1 block">48+</b>
-              <span className="text-[11px] text-slate-500 mt-0.5 block">Curriculum Taxonomies</span>
-            </div>
-
-            <div className="bg-white/80 backdrop-blur-xs p-4 rounded-xl border border-slate-200/80 shadow-2xs">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Tracked Batches</span>
-              <b className="text-xl sm:text-2xl text-blue-600 mt-1 block">{batches.length || 32}+</b>
-              <span className="text-[11px] text-slate-500 mt-0.5 block">1994 Founding → 2029</span>
-            </div>
-
-            <div className="bg-white/80 backdrop-blur-xs p-4 rounded-xl border border-slate-200/80 shadow-2xs">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Global Reach</span>
-              <b className="text-xl sm:text-2xl navy mt-1 block">25+</b>
-              <span className="text-[11px] text-slate-500 mt-0.5 block">Destination Countries</span>
-            </div>
-
-            <div className="bg-white/80 backdrop-blur-xs p-4 rounded-xl border border-slate-200/80 shadow-2xs col-span-2 md:col-span-1">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Verified Placements</span>
-              <b className="text-xl sm:text-2xl text-emerald-600 mt-1 block">91%</b>
-              <span className="text-[11px] text-slate-500 mt-0.5 block">Tech, Research & Public</span>
-            </div>
-          </div>
+          {/* Live totals from the directory */}
+          <dl className="grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-5 mt-12 pt-8 border-t border-slate-200">
+            {[
+              { label: 'Alumni profiles', value: stats.totalAlumni },
+              { label: 'Universities', value: stats.totalUniversities },
+              { label: 'Batches', value: batches.length },
+              { label: 'Countries', value: stats.totalCountries },
+            ].map((item) => (
+              <div key={item.label} className="flex flex-col-reverse">
+                <dt className="text-sm text-slate-500">{item.label}</dt>
+                <dd className="text-3xl sm:text-4xl font-black navy tracking-tight">{item.value.toLocaleString()}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </div>
 
@@ -483,7 +430,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
             <div className="max-w-xl">
               <div className="inline-flex items-center gap-2 text-[11px] font-black text-blue-600 uppercase tracking-[0.18em] bg-blue-50 border border-blue-200/80 px-3 py-1.5 rounded-full mb-4 shadow-sm">
                 <Compass className="w-3.5 h-3.5" />
-                <span>Exploration Framework</span>
+                <span>Browse</span>
               </div>
               <h2 className="text-3xl sm:text-4xl font-black navy tracking-[-0.03em] leading-tight">
                 Choose How You Want{' '}
@@ -493,7 +440,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
                 </span>
               </h2>
               <p className="text-sm text-slate-500 mt-3 leading-relaxed">
-                Four precision entry points to research institutional rankings, academic disciplines, verified cohorts, or individual career journeys.
+                Start from a campus, a department, a person, or the numbers.
               </p>
             </div>
             <div className="flex items-center gap-2 self-start sm:self-end shrink-0">
@@ -505,7 +452,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
           </div>
 
           {/* Premium Cards Grid */}
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4 sm:gap-5">
 
             {/* Card 1: Universities */}
             <div
@@ -674,7 +621,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
             {/* Card 5: Analytics & Insights */}
             <div
               onClick={() => onNavigate('analytics')}
-              className="group relative bg-white border border-slate-200/80 rounded-2xl p-6 cursor-pointer overflow-hidden flex flex-col justify-between shadow-sm hover:shadow-xl hover:shadow-blue-900/10 hover:-translate-y-1.5 hover:border-blue-400/80 transition-all duration-300"
+              className="sm:col-span-2 lg:col-span-1 group relative bg-white border border-slate-200/80 rounded-2xl p-6 cursor-pointer overflow-hidden flex flex-col justify-between shadow-sm hover:shadow-xl hover:shadow-blue-900/10 hover:-translate-y-1.5 hover:border-blue-400/80 transition-all duration-300"
             >
               <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-blue-600 via-indigo-600 to-emerald-500 opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-t-2xl" />
               <div className="absolute top-4 right-4 w-7 h-7 rounded-full bg-blue-50 border border-blue-200/80 flex items-center justify-center text-[11px] font-black text-blue-600 group-hover:bg-blue-600 group-hover:text-white group-hover:border-blue-600 transition-all duration-200">
@@ -1048,7 +995,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
                     className="p-3.5 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 border border-slate-200/90 rounded-xl text-left transition group cursor-pointer flex flex-col justify-between"
                   >
                     <div className="flex items-start justify-between">
-                      <b className="navy text-xs sm:text-sm group-hover:text-blue-600 transition truncate max-w-[140px]">
+                      <b className="navy text-xs sm:text-sm group-hover:text-blue-600 transition line-clamp-2">
                         {company}
                       </b>
                       <ArrowUpRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-600 transition shrink-0" />

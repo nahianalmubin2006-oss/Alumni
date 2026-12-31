@@ -14,6 +14,7 @@ import { DepartmentUniversitiesView } from './views/DepartmentUniversitiesView';
 import { DepartmentProfileView } from './views/DepartmentProfileView';
 import { DepartmentBatchView } from './views/DepartmentBatchView';
 import { AlumniView } from './views/AlumniView';
+import { AlumniAnalyticsView } from './views/AlumniAnalyticsView';
 import { AlumniProfileView } from './views/AlumniProfileView';
 import { LiveNewsView } from './views/LiveNewsView';
 import { NewsDetailView } from './views/NewsDetailView';
@@ -28,30 +29,51 @@ import { AdminLoginView } from './views/admin/AdminLoginView';
 import { AdminDashboardView } from './views/admin/AdminDashboardView';
 import { InstitutionAdminDashboardView } from './views/admin/InstitutionAdminDashboardView';
 
+// Every public page has its own URL so it can be refreshed, bookmarked and shared.
+const PAGE_PATHS: Record<string, string> = {
+  home: '/',
+  'admin-login': '/admin/login',
+  'admin-dashboard': '/admin/dashboard',
+  universities: '/universities',
+  universityDetail: '/universities/view',
+  department: '/department',
+  departmentUniversities: '/department/universities',
+  departmentProfile: '/department/view',
+  departmentBatch: '/department/batch',
+  alumni: '/alumni',
+  alumniProfile: '/alumni/view',
+  analytics: '/analytics',
+  network: '/network',
+  news: '/news',
+  newsDetail: '/news/view',
+  account: '/account',
+  terms: '/terms',
+  creator: '/creator',
+  search: '/search',
+};
+
+function getUrlForPage(page: string, params: Record<string, string> = {}): string {
+  const path = PAGE_PATHS[page === 'admin' ? 'admin-login' : page] || '/';
+  const query = new URLSearchParams(
+    Object.entries(params).filter(([, value]) => value !== undefined && value !== '')
+  ).toString();
+  return query ? `${path}?${query}` : path;
+}
+
 function getInitialPageFromPath(): { page: string; params: Record<string, string> } {
   if (typeof window === 'undefined') return { page: 'home', params: {} };
-  const pathname = window.location.pathname.toLowerCase();
+  const pathname = window.location.pathname.toLowerCase().replace(/\/+$/, '') || '/';
+  const params: Record<string, string> = {};
+  new URLSearchParams(window.location.search).forEach((value, key) => {
+    params[key] = value;
+  });
 
-  if (pathname === '/admin/dashboard' || pathname.startsWith('/admin/dashboard/')) {
-    return { page: 'admin-dashboard', params: {} };
-  }
-  if (pathname === '/admin/login' || pathname === '/admin' || pathname === '/admin/') {
-    return { page: 'admin-login', params: {} };
-  }
-  if (pathname === '/universities') return { page: 'universities', params: {} };
-  if (pathname === '/department') return { page: 'department', params: {} };
-  if (pathname === '/alumni') return { page: 'alumni', params: {} };
-  if (pathname === '/news') return { page: 'news', params: {} };
-  if (pathname === '/account') return { page: 'account', params: {} };
-  if (pathname === '/network') return { page: 'network', params: {} };
-  if (pathname === '/terms') return { page: 'terms', params: {} };
-  if (pathname === '/creator') return { page: 'creator', params: {} };
-  if (pathname === '/search') {
-    const searchParams = new URLSearchParams(window.location.search);
-    return { page: 'search', params: { query: searchParams.get('query') || searchParams.get('q') || '' } };
-  }
+  if (pathname.startsWith('/admin/dashboard')) return { page: 'admin-dashboard', params: {} };
+  if (pathname === '/admin') return { page: 'admin-login', params: {} };
+  if (pathname === '/search') return { page: 'search', params: { query: params.query || params.q || '' } };
 
-  return { page: 'home', params: {} };
+  const match = Object.entries(PAGE_PATHS).find(([, path]) => path === pathname);
+  return match ? { page: match[0], params } : { page: 'home', params: {} };
 }
 
 const AdminDashboardRouter: React.FC<{
@@ -108,6 +130,7 @@ export default function App() {
         }
         return { page: 'department', params: {} };
       case 'alumniProfile':
+      case 'analytics':
         return { page: 'alumni', params: {} };
       case 'newsDetail':
         return { page: 'news', params: {} };
@@ -146,20 +169,9 @@ export default function App() {
     setPageParams(targetParams);
 
     // Synchronize browser URL bar and history
-    let newPath = '/';
-    if (targetPage === 'admin-login' || targetPage === 'admin') newPath = '/admin/login';
-    else if (targetPage === 'admin-dashboard') newPath = '/admin/dashboard';
-    else if (targetPage === 'universities') newPath = '/universities';
-    else if (targetPage === 'department') newPath = '/department';
-    else if (targetPage === 'alumni') newPath = '/alumni';
-    else if (targetPage === 'network') newPath = '/network';
-    else if (targetPage === 'news') newPath = '/news';
-    else if (targetPage === 'account') newPath = '/account';
-    else if (targetPage === 'terms') newPath = '/terms';
-    else if (targetPage === 'creator') newPath = '/creator';
-    else if (targetPage === 'search') newPath = '/search';
+    const newPath = getUrlForPage(targetPage, targetParams);
 
-    if (window.location.pathname !== newPath || window.history.state?.page !== targetPage) {
+    if (window.location.pathname + window.location.search !== newPath || window.history.state?.page !== targetPage) {
       window.history.pushState({ page: targetPage, params: targetParams }, '', newPath);
     }
 
@@ -174,19 +186,9 @@ export default function App() {
       setCurrentPage(prev.page);
       setPageParams(prev.params);
 
-      let newPath = '/';
-      if (prev.page === 'admin-login' || prev.page === 'admin') newPath = '/admin/login';
-      else if (prev.page === 'admin-dashboard') newPath = '/admin/dashboard';
-      else if (prev.page === 'universities') newPath = '/universities';
-      else if (prev.page === 'department') newPath = '/department';
-      else if (prev.page === 'alumni') newPath = '/alumni';
-      else if (prev.page === 'news') newPath = '/news';
-      else if (prev.page === 'account') newPath = '/account';
-      else if (prev.page === 'terms') newPath = '/terms';
-      else if (prev.page === 'creator') newPath = '/creator';
-      else if (prev.page === 'search') newPath = '/search';
+      const newPath = getUrlForPage(prev.page, prev.params);
 
-      if (window.location.pathname !== newPath || window.history.state?.page !== prev.page) {
+      if (window.location.pathname + window.location.search !== newPath || window.history.state?.page !== prev.page) {
         window.history.pushState({ page: prev.page, params: prev.params }, '', newPath);
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -198,17 +200,9 @@ export default function App() {
     setCurrentPage(upper.page);
     setPageParams(upper.params);
 
-    let newPath = '/';
-    if (upper.page === 'universities') newPath = '/universities';
-    else if (upper.page === 'department') newPath = '/department';
-    else if (upper.page === 'alumni') newPath = '/alumni';
-    else if (upper.page === 'news') newPath = '/news';
-    else if (upper.page === 'account') newPath = '/account';
-    else if (upper.page === 'terms') newPath = '/terms';
-    else if (upper.page === 'creator') newPath = '/creator';
-    else if (upper.page === 'search') newPath = '/search';
+    const newPath = getUrlForPage(upper.page, upper.params);
 
-    if (window.location.pathname !== newPath || window.history.state?.page !== upper.page) {
+    if (window.location.pathname + window.location.search !== newPath || window.history.state?.page !== upper.page) {
       window.history.pushState({ page: upper.page, params: upper.params }, '', newPath);
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -239,9 +233,7 @@ export default function App() {
   const handleSearch = (query: string) => {
     setCurrentPage('search');
     setPageParams({ query });
-    if (window.location.pathname !== '/search' || window.history.state?.page !== 'search') {
-      window.history.pushState({ page: 'search', params: { query } }, '', '/search');
-    }
+    window.history.pushState({ page: 'search', params: { query } }, '', getUrlForPage('search', { query }));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -351,6 +343,10 @@ export default function App() {
               )}
 
               {currentPage === 'alumni' && <AlumniView onNavigate={handleNavigate} onBack={handleBack} />}
+
+              {currentPage === 'analytics' && (
+                <AlumniAnalyticsView onNavigate={handleNavigate} onBack={handleBack} />
+              )}
 
               {currentPage === 'alumniProfile' && (
                 <AlumniProfileView

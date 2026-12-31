@@ -792,7 +792,7 @@ export const AdminUniversityManagement: React.FC<AdminUniversityManagementProps>
             title="Return to Dashboard Overview"
           >
             <ArrowLeft className="w-3.5 h-3.5 text-blue-400" />
-            <span>← Back to Dashboard Overview</span>
+            <span>Back to Dashboard Overview</span>
           </button>
         </div>
       )}
@@ -895,7 +895,7 @@ export const AdminUniversityManagement: React.FC<AdminUniversityManagementProps>
                   title="Return to Dashboard Overview"
                 >
                   <ArrowLeft className="w-3.5 h-3.5 text-blue-400" />
-                  <span>← Overview</span>
+                  <span>Overview</span>
                 </button>
               )}
               <div>
@@ -1041,7 +1041,7 @@ export const AdminUniversityManagement: React.FC<AdminUniversityManagementProps>
               title="Return to Universities List"
             >
               <ArrowLeft className="w-4 h-4 text-blue-400 group-hover:-translate-x-1 transition" />
-              <span>← Back to Universities List</span>
+              <span>Back to Universities List</span>
             </button>
             <div className="text-xs text-slate-400 font-semibold hidden sm:block">
               Editing: <span className="text-blue-400 font-bold">{activeUni?.name}</span>
@@ -1138,7 +1138,7 @@ export const AdminUniversityManagement: React.FC<AdminUniversityManagementProps>
                         title="Back to universities directory"
                       >
                         <ArrowLeft className="w-3.5 h-3.5 text-blue-400" />
-                        <span>← Back to List</span>
+                        <span>Back to List</span>
                       </button>
                       <button
                         type="submit"
@@ -1439,7 +1439,7 @@ export const AdminUniversityManagement: React.FC<AdminUniversityManagementProps>
                 title="Return to Universities List"
               >
                 <ArrowLeft className="w-4 h-4 text-blue-400 group-hover:-translate-x-1 transition" />
-                <span>← Back to Universities List</span>
+                <span>Back to Universities List</span>
               </button>
               {onBackToOverview && (
                 <button
@@ -1698,7 +1698,7 @@ export const AdminUniversityManagement: React.FC<AdminUniversityManagementProps>
                 title="Return to Universities List"
               >
                 <ArrowLeft className="w-4 h-4 text-blue-400 group-hover:-translate-x-1 transition" />
-                <span>← Back to Universities List</span>
+                <span>Back to Universities List</span>
               </button>
               {onBackToOverview && (
                 <button
@@ -1926,7 +1926,7 @@ export const AdminUniversityManagement: React.FC<AdminUniversityManagementProps>
                 title="Return to universities directory"
               >
                 <ArrowLeft className="w-4 h-4 text-blue-400" />
-                <span>← Back to Universities</span>
+                <span>Back to Universities</span>
               </button>
             </div>
           </form>
@@ -1949,7 +1949,7 @@ export const AdminUniversityManagement: React.FC<AdminUniversityManagementProps>
                   title="Back to universities list"
                 >
                   <ArrowLeft className="w-3.5 h-3.5 text-blue-400" />
-                  <span>← Back</span>
+                  <span>Back</span>
                 </button>
                 <h3 className="text-base font-black text-white">Edit University Details</h3>
               </div>
@@ -2068,7 +2068,7 @@ export const AdminUniversityManagement: React.FC<AdminUniversityManagementProps>
                   className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold text-slate-300 bg-slate-800 hover:bg-slate-700 border border-slate-700 transition cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5 text-blue-400" />
-                  <span>← Back to Universities</span>
+                  <span>Back to Universities</span>
                 </button>
                 <button
                   type="submit"

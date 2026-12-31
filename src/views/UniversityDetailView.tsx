@@ -350,7 +350,7 @@ export const UniversityDetailView: React.FC<UniversityDetailViewProps> = ({
             title="Back to previous / upper page"
           >
             <ArrowLeft className="w-3.5 h-3.5 transition group-hover:-translate-x-0.5 text-slate-500 group-hover:text-blue-600" />
-            <span>← Back to Universities</span>
+            <span>Back to Universities</span>
           </button>
           <span className="text-slate-300 text-xs hidden sm:inline">/</span>
           <span className="text-xs font-medium text-slate-500 truncate max-w-[200px] sm:max-w-md hidden sm:inline">

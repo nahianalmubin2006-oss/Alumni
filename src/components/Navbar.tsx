@@ -159,7 +159,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={onBack ? onBack : () => onNavigate('home')}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 hover:text-blue-600 text-xs font-bold transition shadow-xs cursor-pointer group"
+              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 hover:text-blue-600 text-xs font-bold transition shadow-xs cursor-pointer group"
               title="Return to previous / upper page"
             >
               <ArrowLeft className="w-3.5 h-3.5 text-slate-500 group-hover:text-blue-600 group-hover:-translate-x-0.5 transition-transform" />
@@ -237,7 +237,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
           <button
             onClick={() => onNavigate('search')}
-            className="sm:hidden flex items-center justify-center w-10 h-10 rounded-xl border border-soft bg-white text-slate-600 hover:bg-slate-50 transition cursor-pointer"
+            className="sm:hidden shrink-0 flex items-center justify-center w-10 h-10 rounded-xl border border-soft bg-white text-slate-600 hover:bg-slate-50 transition cursor-pointer"
             title="Search network"
             aria-label="Search"
           >
@@ -352,7 +352,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               onClick={() => onNavigate('account')}
               className="bg-navy hover:bg-slate-800 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition shadow-xs cursor-pointer flex items-center gap-1.5"
             >
-              <span>Log in / Sign up</span>
+              <span className="whitespace-nowrap">Log in / Sign up</span>
             </button>
           )}
 

@@ -769,7 +769,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // 4. Cloud Firestore storage sync
       try {
         const userDocRef = doc(db, 'users', user.uid);
-        await setDoc(userDocRef, newProfile);
+        // The internal database adds fields (batch, lastLoginAt, ...) that Firestore rules reject.
+        const { batch, lastLoginAt, degree, ...firestoreProfile } = newProfile as UserProfile & Record<string, unknown>;
+        await setDoc(userDocRef, firestoreProfile);
 
         if (data.profileType === 'Alumni') {
           const alumniDocRef = doc(db, 'alumni', user.uid);

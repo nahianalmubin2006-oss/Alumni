@@ -179,6 +179,19 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
         else setAuthMode(mode as any);
       }
     }
+    // Details already chosen in the home page batch finder.
+    if (pageParams?.type === 'Alumni' || pageParams?.type === 'Student') setProfileType(pageParams.type);
+    if (pageParams?.uni) {
+      const known = ALL_DIRECTORY_UNIVERSITIES.some((u) => u.name === pageParams.uni);
+      setUniversity(known ? pageParams.uni : 'OTHER');
+      if (!known) setCustomUniversity(pageParams.uni);
+    }
+    if (pageParams?.dept) {
+      const known = RAW_DEPARTMENT_CATALOG.some((d) => d.name === pageParams.dept);
+      setDepartment(known ? pageParams.dept : 'OTHER');
+      if (!known) setCustomDepartment(pageParams.dept);
+    }
+    if (pageParams?.year) setGraduationYear(pageParams.year);
     if (pageParams?.step) {
       const stepNum = parseInt(pageParams.step, 10);
       if (stepNum >= 1 && stepNum <= 5) {
@@ -1029,7 +1042,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
           <p className="text-slate-500 mt-1 text-sm max-w-xl">
             {currentUser && userProfile
               ? `Manage your higher education affiliation, verified credentials, and digital presence across university networks.`
-              : `Access your verified alumni identity, manage credentials, and join university discovery.`}
+              : `Log in, or add your profile so your batchmates can find you.`}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -1048,7 +1061,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
             title="Back to previous / upper page"
           >
             <ArrowLeft className="w-3.5 h-3.5 transition group-hover:-translate-x-0.5 text-slate-500 group-hover:text-blue-600" />
-            <span>← Home</span>
+            <span>Home</span>
           </button>
         </div>
       </div>
@@ -3141,22 +3154,6 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
               <Award className="w-3.5 h-3.5" />
               <span>Guided Account Opening</span>
             </button>
-
-            <button
-              onClick={() => {
-                setAuthMode('storageStatus');
-                setErrorMsg('');
-                setSuccessMsg('');
-              }}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
-                authMode === 'storageStatus'
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-              }`}
-            >
-              <Database className="w-3.5 h-3.5" />
-              <span>Data Storage Info</span>
-            </button>
           </div>
 
           {/* ------------------------------------------------------------- */}
@@ -3230,62 +3227,19 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                   </button>
                 </form>
 
-                {/* 1-Click Instant Test Demo Profiles */}
-                <div className="mt-5 p-3.5 rounded-2xl bg-gradient-to-r from-blue-50/80 via-indigo-50/50 to-slate-50 border border-blue-200/80 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-blue-900 uppercase tracking-wider flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                      <span>1-Click Test Sign-In:</span>
-                    </span>
-                    <span className="text-[10px] text-blue-700 font-semibold">Instant Profiles</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEmail('tanvir.hasan@alumni.ac.bd');
-                        setPassword('Alumni@2026');
-                      }}
-                      className="p-2 bg-white hover:bg-blue-50 border border-blue-200 rounded-xl text-left transition cursor-pointer shadow-2xs group"
-                    >
-                      <b className="navy font-black text-xs block group-hover:text-blue-600 truncate">Alumni Scholar</b>
-                      <span className="text-[10px] text-slate-500 block truncate">Tanvir (Google SWE)</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEmail('farhana.yasmin@buet.ac.bd');
-                        setPassword('Alumni@2026');
-                      }}
-                      className="p-2 bg-white hover:bg-emerald-50 border border-emerald-200 rounded-xl text-left transition cursor-pointer shadow-2xs group"
-                    >
-                      <b className="navy font-black text-xs block group-hover:text-emerald-700 truncate">Research Fellow</b>
-                      <span className="text-[10px] text-slate-500 block truncate">Dr. Farhana (Meta)</span>
-                    </button>
-                  </div>
-                </div>
-
                 <div className="mt-5 pt-4 border-t border-soft">
                   <button
                     type="button"
                     onClick={handleGoogleSignIn}
                     className="w-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 py-2.5 px-4 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer shadow-xs"
                   >
+                    <svg viewBox="0 0 24 24" className="w-4 h-4" aria-hidden="true">
+                      <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.5 5.5 0 0 1-2.4 3.6v3h3.9c2.2-2.1 3.5-5.1 3.5-8.8z" />
+                      <path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1.1.7-2.4 1.2-4 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24z" />
+                      <path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.3a12 12 0 0 0 0 10.8l4-3.1z" />
+                      <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z" />
+                    </svg>
                     <span>Continue with Google</span>
-                  </button>
-                </div>
-
-                {/* Storage Health Pill */}
-                <div className="mt-5 p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between text-[11px] text-slate-500">
-                  <span className="flex items-center gap-1.5 font-medium">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                    <span>Internal Storage Active</span>
-                  </span>
-                  <button
-                    onClick={() => setAuthMode('storageStatus')}
-                    className="font-bold text-blue-600 hover:underline cursor-pointer"
-                  >
-                    View Status →
                   </button>
                 </div>
 
@@ -3311,11 +3265,11 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-5 border-b border-soft gap-4">
                   <div>
                     <span className="pill text-blue-600 font-bold text-xs bg-blue-50 border-blue-200">
-                      Internal Sign-Up System
+                      Takes about a minute
                     </span>
                     <h2 className="text-2xl sm:text-3xl font-black navy mt-2">Create New Account</h2>
                     <p className="text-xs text-slate-500 mt-1">
-                      Data is encrypted with scrypt salt and committed to the internal persistent database.
+                      Fields marked * are required. You can add the rest later.
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -3612,31 +3566,6 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                     </>
                   )}
 
-                  {/* Data Storage Process Progression Visualizer */}
-                  <div className="sm:col-span-2 mt-4 p-4 rounded-2xl bg-gradient-to-r from-slate-50 to-blue-50/50 border border-slate-200">
-                    <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block mb-2">
-                      Data Storage & Persistence Pipeline
-                    </span>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
-                      <div className={`p-2.5 rounded-xl border transition ${storagePipelineStep >= 1 ? 'bg-blue-600 text-white border-blue-600 shadow-xs' : 'bg-white border-slate-200 text-slate-600'}`}>
-                        <div className="font-bold text-[11px]">1. Cryptographic Hash</div>
-                        <div className="text-[9px] opacity-80">scrypt salted</div>
-                      </div>
-                      <div className={`p-2.5 rounded-xl border transition ${storagePipelineStep >= 2 ? 'bg-blue-600 text-white border-blue-600 shadow-xs' : 'bg-white border-slate-200 text-slate-600'}`}>
-                        <div className="font-bold text-[11px]">2. Internal Database</div>
-                        <div className="text-[9px] opacity-80">admin-database.json</div>
-                      </div>
-                      <div className={`p-2.5 rounded-xl border transition ${storagePipelineStep >= 3 ? 'bg-blue-600 text-white border-blue-600 shadow-xs' : 'bg-white border-slate-200 text-slate-600'}`}>
-                        <div className="font-bold text-[11px]">3. Directory Sync</div>
-                        <div className="text-[9px] opacity-80">Firestore live record</div>
-                      </div>
-                      <div className={`p-2.5 rounded-xl border transition ${storagePipelineStep >= 4 ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white border-slate-200 text-slate-600'}`}>
-                        <div className="font-bold text-[11px]">4. Storage Receipt</div>
-                        <div className="text-[9px] opacity-80">Verifiable identity</div>
-                      </div>
-                    </div>
-                  </div>
-
                   <div className="sm:col-span-2 flex flex-col sm:flex-row items-center justify-between pt-4 border-t border-soft gap-3">
                     <button
                       type="button"
@@ -3651,7 +3580,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                       className="w-full sm:w-auto bg-blue-600 text-white px-7 py-3 rounded-xl text-sm font-bold hover:bg-blue-700 transition disabled:opacity-50 cursor-pointer shadow-md flex items-center justify-center gap-2"
                     >
                       {loading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-                      <span>{loading ? 'Executing Data Storage Process…' : 'Open Account & Store Data'}</span>
+                      <span>{loading ? 'Creating your account…' : 'Create my account'}</span>
                     </button>
                   </div>
                 </form>
