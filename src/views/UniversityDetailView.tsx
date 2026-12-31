@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ExternalLink, Heart, Search } from 'lucide-react';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
 import { HeadlineRow, useHeadlines } from '../components/Headlines';
+import { NotableList, NotableStrip, useNotableAlumni } from '../components/NotableAlumni';
 import { UniversityLogo } from '../components/UniversityLogo';
 import { getUniversityInfo } from '../data/universityInfo';
 import { University } from '../types';
@@ -30,7 +31,8 @@ export const UniversityDetailView: React.FC<UniversityDetailViewProps> = ({ univ
   const { universities, departments, alumni, batches, submitChangeRequest, toggleFollowUniversity, isFollowingUniversity } = useData();
   const { currentUser, userProfile, isSuperAdmin } = useAuth();
 
-  const [tab, setTab] = useState<'departments' | 'graduates' | 'news'>('departments');
+  const [tab, setTab] = useState<'departments' | 'notable' | 'graduates' | 'news'>('departments');
+  const sectionsRef = useRef<HTMLDivElement | null>(null);
   const [filter, setFilter] = useState('');
   const [showEditModal, setShowEditModal] = useState(false);
   const [editOverview, setEditOverview] = useState('');
@@ -52,6 +54,7 @@ export const UniversityDetailView: React.FC<UniversityDetailViewProps> = ({ univ
     [universities, universityName]
   );
   const info = getUniversityInfo(university.name);
+  const { people: notable, loading: notableLoading } = useNotableAlumni(university.name);
   const { items: headlines, loading: newsLoading } = useHeadlines(university.name);
 
   const graduates = useMemo(
@@ -186,13 +189,22 @@ export const UniversityDetailView: React.FC<UniversityDetailViewProps> = ({ univ
         ))}
       </dl>
 
-      <div className="mt-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <NotableStrip
+        people={notable}
+        onSeeAll={() => {
+          setTab('notable');
+          sectionsRef.current?.scrollIntoView({ behavior: 'smooth' });
+        }}
+      />
+
+      <div ref={sectionsRef} className="mt-10 scroll-mt-24 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="segmented" role="group" aria-label="Sections">
           <button type="button" aria-pressed={tab === 'departments'} onClick={() => setTab('departments')}>Departments</button>
           <button type="button" aria-pressed={tab === 'graduates'} onClick={() => setTab('graduates')}>Graduates</button>
+          <button type="button" aria-pressed={tab === 'notable'} onClick={() => setTab('notable')}>Well-known</button>
           <button type="button" aria-pressed={tab === 'news'} onClick={() => setTab('news')}>News</button>
         </div>
-        {tab !== 'news' && (tab === 'departments' ? departmentTotal > 8 : graduates.length > 8) && (
+        {(tab === 'departments' || tab === 'graduates') && (tab === 'departments' ? departmentTotal > 8 : graduates.length > 8) && (
           <label className="relative sm:w-72">
             <span className="sr-only">Filter</span>
             <Search className="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
@@ -258,6 +270,8 @@ export const UniversityDetailView: React.FC<UniversityDetailViewProps> = ({ univ
           )}
         </div>
       )}
+
+      {tab === 'notable' && <NotableList key={university.name} people={notable} loading={notableLoading} university={university.name} onNavigate={onNavigate} />}
 
       {tab === 'news' && (
         <div className="mt-6 max-w-3xl divide-y divide-slate-200">

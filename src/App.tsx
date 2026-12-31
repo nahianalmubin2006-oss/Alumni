@@ -9,6 +9,7 @@ import { Footer } from './components/Footer';
 import { HomeView } from './views/HomeView';
 import { UniversitiesView } from './views/UniversitiesView';
 import { UniversityDetailView } from './views/UniversityDetailView';
+import { NotableAlumniView } from './views/NotableAlumniView';
 import { DepartmentsView } from './views/DepartmentsView';
 import { DepartmentUniversitiesView } from './views/DepartmentUniversitiesView';
 import { DepartmentProfileView } from './views/DepartmentProfileView';
@@ -41,6 +42,7 @@ const PAGE_PATHS: Record<string, string> = {
   departmentProfile: '/department/view',
   departmentBatch: '/department/batch',
   alumni: '/alumni',
+  notableAlumni: '/alumni/notable',
   alumniProfile: '/alumni/view',
   analytics: '/analytics',
   network: '/network',
@@ -130,6 +132,7 @@ export default function App() {
         }
         return { page: 'department', params: {} };
       case 'alumniProfile':
+      case 'notableAlumni':
       case 'analytics':
         return { page: 'alumni', params: {} };
       case 'newsDetail':
@@ -308,6 +311,8 @@ export default function App() {
                   onBack={handleBack}
                 />
               )}
+
+              {currentPage === 'notableAlumni' && <NotableAlumniView onNavigate={handleNavigate} onBack={handleBack} />}
 
               {currentPage === 'department' && (
                 <DepartmentsView onNavigate={handleNavigate} onBack={handleBack} />

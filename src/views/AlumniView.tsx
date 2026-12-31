@@ -519,13 +519,16 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate, onBack }) =>
           <h1 className="page-title">Graduates</h1>
           <p className="mt-3 text-lg text-slate-600 max-w-xl">Find classmates by name, workplace, department or year.</p>
         </div>
-        <button
-          type="button"
-          onClick={() => onNavigate('account', currentUser ? { tab: 'overview' } : { mode: 'signup', type: 'Alumni' })}
-          className="btn btn-primary"
-        >
-          {currentUser ? 'Open my profile' : 'Add my profile'}
-        </button>
+        <div className="flex flex-wrap gap-2.5">
+          <button type="button" onClick={() => onNavigate('notableAlumni')} className="btn btn-secondary">Well-known graduates</button>
+          <button
+            type="button"
+            onClick={() => onNavigate('account', currentUser ? { tab: 'overview' } : { mode: 'signup', type: 'Alumni' })}
+            className="btn btn-primary"
+          >
+            {currentUser ? 'Open my profile' : 'Add my profile'}
+          </button>
+        </div>
       </div>
 
       {/* Alumni Directory Table / Profiles */}
