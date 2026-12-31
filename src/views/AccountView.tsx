@@ -4,7 +4,7 @@ import { storage } from '../firebase';
 import { useAuth, SUPER_ADMIN_EMAIL } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { ALL_DIRECTORY_UNIVERSITIES, RAW_DEPARTMENT_CATALOG, getUniversityLogo, universityInitials } from '../data/initialData';
-import { ProfileType, PostReactionType, StorageReceipt, AccountOpeningPresets } from '../types';
+import { ProfileType, PostReactionType } from '../types';
 import { DigitalIDCard } from '../components/DigitalIDCard';
 import oxfordGothicBanner from '../assets/images/campus_oxford_gothic_1791743675787.jpg';
 import techQuadBanner from '../assets/images/campus_tech_quad_1791743699365.jpg';
@@ -81,8 +81,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
     logout,
     resetPasswordWithEmail,
     updateProfileData,
-    lastStorageReceipt,
-    getStorageReceipt,
+    sendVerificationEmail,
   } = useAuth();
 
   const {
@@ -103,7 +102,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
   const [viewState, setViewState] = useState<'default' | 'login' | 'choice' | 'form' | 'edit' | 'forgot'>('default');
   
   // High-level segmented authentication mode for logged-out interface
-  const [authMode, setAuthMode] = useState<'login' | 'signup' | 'wizard' | 'storageStatus' | 'forgot'>('login');
+  const [authMode, setAuthMode] = useState<'login' | 'signup' | 'wizard' | 'forgot'>('login');
   
   // New Account Opening Process wizard stages (1: Identity, 2: Academic, 3: Career/Goals, 4: Persona, 5: Receipt)
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3 | 4 | 5>(1);
@@ -113,22 +112,6 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(true);
-
-  // Live real-time availability checking
-  const [emailChecking, setEmailChecking] = useState(false);
-  const [emailAvailable, setEmailAvailable] = useState<boolean | null>(null);
-  const [studentIdChecking, setStudentIdChecking] = useState(false);
-  const [studentIdAvailable, setStudentIdAvailable] = useState<boolean | null>(null);
-
-  // Data storage process pipeline state (0: idle, 1: Hashing, 2: Database Commit, 3: Directory Sync, 4: Complete)
-  const [storagePipelineStep, setStoragePipelineStep] = useState<number>(0);
-  const [activeReceipt, setActiveReceipt] = useState<StorageReceipt | null>(null);
-  const [copiedReceipt, setCopiedReceipt] = useState(false);
-
-  // Presets and storage metrics
-  const [presetsData, setPresetsData] = useState<AccountOpeningPresets | null>(null);
-  const [serverStorageMetrics, setServerStorageMetrics] = useState<any | null>(null);
-  const [recentSignups, setRecentSignups] = useState<any[]>([]);
 
   // Filter searches
   const [uniSearch, setUniSearch] = useState('');
@@ -150,36 +133,14 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
       })
       .catch(() => {});
 
-    fetch('/api/auth/account-opening-presets')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!cancelled && d?.success) setPresetsData(d);
-      })
-      .catch(() => {});
-
-    fetch('/api/auth/storage-status')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!cancelled && d?.success) setServerStorageMetrics(d);
-      })
-      .catch(() => {});
-
-    fetch('/api/auth/recent-account-openings')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!cancelled && d?.success && Array.isArray(d.recentOpenings)) setRecentSignups(d.recentOpenings);
-      })
-      .catch(() => {});
-
     return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
     if (pageParams?.mode) {
       const mode = pageParams.mode.toLowerCase();
-      if (mode === 'signup' || mode === 'wizard' || mode === 'storagestatus' || mode === 'login' || mode === 'forgot') {
-        if (mode === 'storagestatus') setAuthMode('storageStatus');
-        else setAuthMode(mode as any);
+      if (mode === 'signup' || mode === 'wizard' || mode === 'login' || mode === 'forgot') {
+        setAuthMode(mode as any);
       }
     }
     // Details already chosen in the home page batch finder.
@@ -209,8 +170,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
         tab === 'skills' ||
         tab === 'network' ||
         tab === 'posts' ||
-        tab === 'digitalid' ||
-        tab === 'storage'
+        tab === 'digitalid'
       ) {
         setProfileTab(tab as any);
       } else if (tab === 'dossier') {
@@ -223,51 +183,9 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
     }
   }, [pageParams]);
 
-  // Live availability checker for email
-  const checkEmailLive = async (targetEmail: string) => {
-    if (!targetEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail.trim())) {
-      setEmailAvailable(null);
-      return;
-    }
-    setEmailChecking(true);
-    try {
-      const resp = await fetch(`/api/auth/check-availability?email=${encodeURIComponent(targetEmail.trim())}`);
-      if (resp.ok) {
-        const data = await resp.json();
-        setEmailAvailable(Boolean(data.emailAvailable));
-      }
-    } catch {
-      setEmailAvailable(null);
-    } finally {
-      setEmailChecking(false);
-    }
-  };
-
-  // Live availability checker for student ID
-  const checkStudentIdLive = async (targetId: string, targetUni: string) => {
-    if (!targetId.trim() || !targetUni.trim()) {
-      setStudentIdAvailable(null);
-      return;
-    }
-    setStudentIdChecking(true);
-    try {
-      const resp = await fetch(
-        `/api/auth/check-availability?studentId=${encodeURIComponent(targetId.trim())}&university=${encodeURIComponent(targetUni.trim())}`
-      );
-      if (resp.ok) {
-        const data = await resp.json();
-        setStudentIdAvailable(Boolean(data.studentIdAvailable));
-      }
-    } catch {
-      setStudentIdAvailable(null);
-    } finally {
-      setStudentIdChecking(false);
-    }
-  };
-
-  // Profile tabs: 'overview' | 'academic' | 'skills' | 'network' | 'posts' | 'digitalid' | 'storage' (with aliases)
+  // Profile tabs: 'overview' | 'academic' | 'skills' | 'network' | 'posts' | 'digitalid' (with aliases)
   const [profileTab, setProfileTab] = useState<
-    'overview' | 'academic' | 'skills' | 'network' | 'posts' | 'digitalid' | 'storage' | 'dossier' | 'idcard' | 'followed'
+    'overview' | 'academic' | 'skills' | 'network' | 'posts' | 'digitalid' | 'dossier' | 'idcard' | 'followed'
   >('overview');
 
   // Executive profile decoration and customization states
@@ -558,33 +476,25 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
   const handleGoogleSignIn = async () => {
     setErrorMsg('');
     try {
-      let fallbackPrefill: any = {};
-      if (typeof window !== 'undefined') {
-        try {
-          const cached = localStorage.getItem('alumni_pending_signup') || sessionStorage.getItem('alumni_pending_google');
-          if (cached) fallbackPrefill = JSON.parse(cached);
-        } catch (e) {}
-      }
-
-      const finalUniversity = (university === 'OTHER' ? customUniversity : university).trim() || fallbackPrefill.university;
-      const finalDepartment = (department === 'OTHER' ? customDepartment : department).trim() || fallbackPrefill.department;
+      const finalUniversity = (university === 'OTHER' ? customUniversity : university).trim();
+      const finalDepartment = (department === 'OTHER' ? customDepartment : department).trim();
       const prefilled: any = {
-        name: name.trim() || fallbackPrefill.name || undefined,
-        email: email.trim() || fallbackPrefill.email || undefined,
-        profileType: profileType || fallbackPrefill.profileType || undefined,
+        name: name.trim() || undefined,
+        email: email.trim() || undefined,
+        profileType: profileType || undefined,
         university: finalUniversity || undefined,
         department: finalDepartment || undefined,
-        studentId: studentId.trim() || fallbackPrefill.studentId || undefined,
-        educationLevel: educationLevel || fallbackPrefill.educationLevel || undefined,
-        studentYear: studentYear.trim() || fallbackPrefill.studentYear || undefined,
-        expectedGraduation: expectedGraduation.trim() || fallbackPrefill.expectedGraduation || undefined,
-        graduationYear: graduationYear.trim() || fallbackPrefill.graduationYear || undefined,
-        jobRole: jobRole.trim() || fallbackPrefill.jobRole || undefined,
-        company: company.trim() || fallbackPrefill.company || undefined,
-        country: country.trim() || fallbackPrefill.country || undefined,
-        city: city.trim() || fallbackPrefill.city || undefined,
-        bio: bio.trim() || fallbackPrefill.bio || undefined,
-        linkedin: linkedin.trim() || fallbackPrefill.linkedin || undefined,
+        studentId: studentId.trim() || undefined,
+        educationLevel: educationLevel || undefined,
+        studentYear: studentYear.trim() || undefined,
+        expectedGraduation: expectedGraduation.trim() || undefined,
+        graduationYear: graduationYear.trim() || undefined,
+        jobRole: jobRole.trim() || undefined,
+        company: company.trim() || undefined,
+        country: country.trim() || undefined,
+        city: city.trim() || undefined,
+        bio: bio.trim() || undefined,
+        linkedin: linkedin.trim() || undefined,
       };
       await loginWithGoogle(prefilled);
       setViewState('default');
@@ -594,6 +504,8 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
         setErrorMsg('Pop-up was blocked by your browser. Please allow popups or use email/password.');
       } else if (err?.code === 'auth/unauthorized-domain') {
         setErrorMsg('Google Sign-In is unavailable on this preview domain. Please sign in with email and password.');
+      } else if (String(err?.message || '').includes('suspended')) {
+        setErrorMsg(err.message);
       } else if (
         err?.code !== 'auth/popup-closed-by-user' &&
         err?.code !== 'auth/cancelled-popup-request'
@@ -606,8 +518,8 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
   // Robust profile photo processing, storage, and persistence helper
   const handleUploadProfilePhoto = async (file: File) => {
     if (!file) return;
-    if (!file.type.match(/^image\/(jpeg|png|webp|gif|svg\+xml)$/i) && !file.type.startsWith('image/')) {
-      setErrorMsg('Please choose a valid JPG, PNG, WebP, or GIF image.');
+    if (!/^image\/(jpeg|png|webp|gif)$/i.test(file.type)) {
+      setErrorMsg('Please choose a JPG, PNG, WebP or GIF image.');
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
@@ -647,7 +559,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
             canvas.height = height;
             const ctx = canvas.getContext('2d');
             if (!ctx) {
-              resolve(reader.result as string);
+              reject(new Error('This browser could not prepare the picture.'));
               return;
             }
             ctx.imageSmoothingEnabled = true;
@@ -664,47 +576,19 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
       const uid = currentUser?.uid || userProfile?.id || 'user';
       let savedUrl = compressedDataUrl;
 
-      // 2. Post to server-side static avatar storage
+      // Upload the redrawn copy, not the original: phone photos can carry the place they were taken.
       try {
-        const res = await fetch('/api/user/upload-avatar', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            image: compressedDataUrl,
-            userId: uid,
-          }),
-        });
-        if (res.ok) {
-          const json = await res.json();
-          if (json.photoUrl) {
-            savedUrl = json.photoUrl;
-          }
-        }
-      } catch (serverErr) {
-        console.warn('Server avatar upload notice:', serverErr);
-      }
-
-      // 3. Fallback/Dual sync with Firebase Storage if available
-      try {
-        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-        const imageRef = ref(storage, `profile-photos/${uid}/${Date.now()}-${safeName}`);
-        await uploadBytes(imageRef, file, { contentType: file.type });
-        const firebaseUrl = await getDownloadURL(imageRef);
-        if (firebaseUrl) {
-          savedUrl = firebaseUrl;
-        }
+        const imageRef = ref(storage, `profile-photos/${uid}/${Date.now()}.jpg`);
+        const copy = await (await fetch(compressedDataUrl)).blob();
+        await uploadBytes(imageRef, copy, { contentType: 'image/jpeg' });
+        savedUrl = await getDownloadURL(imageRef);
       } catch (storageErr) {
-        // Handled seamlessly by savedUrl
+        console.warn('Photo storage is unavailable; keeping the small copy in the profile.', storageErr);
       }
 
       // 4. Update profile data and state immediately
       await updateProfileData({ photoUrl: savedUrl });
       setPhotoUrl(savedUrl);
-
-      // Cache locally for instant access across tabs/reloads
-      try {
-        localStorage.setItem(`alumni_photo_${uid}`, savedUrl);
-      } catch (e) {}
 
       setSuccessMsg('Your profile picture has been saved successfully!');
     } catch (err: any) {
@@ -831,11 +715,11 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
       setErrorMsg('Please enter a valid email address.');
       return;
     }
-    if (!password || password.length < 6) {
-      setErrorMsg('Password must be at least 6 characters long.');
+    if (!password || password.length < 8) {
+      setErrorMsg('Password must be at least 8 characters long.');
       return;
     }
-    if (confirmPassword && confirmPassword !== password) {
+    if (confirmPassword !== password) {
       setErrorMsg('Passwords do not match. Please verify your confirm password.');
       return;
     }
@@ -849,13 +733,9 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
     }
 
     setLoading(true);
-    setStoragePipelineStep(1); // 1: Cryptographic Salt & Hash
 
     try {
-      await new Promise((r) => setTimeout(r, 260));
-      setStoragePipelineStep(2); // 2: Persisting to Internal Database
-
-      const receipt = await registerUser({
+      await registerUser({
         name: name.trim(),
         email: email.trim(),
         password,
@@ -875,15 +755,9 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
         photoUrl: photoUrl.trim(),
         linkedin: linkedin.trim(),
       });
-
-      setStoragePipelineStep(3); // 3: Directory Sync & Network Placement
-      await new Promise((r) => setTimeout(r, 260));
-
-      setStoragePipelineStep(4); // 4: Storage Receipt Confirmed
-      if (receipt) {
-        setActiveReceipt(receipt);
-      }
-      setSuccessMsg('Account opened and data securely stored! Welcome to AlumniSphere.');
+      setPassword('');
+      setConfirmPassword('');
+      setSuccessMsg('Welcome to AlumniSphere! We sent a link to your email. Open it to confirm the address is yours.');
 
       if (isWizard) {
         setWizardStep(5); // Show digital receipt stage
@@ -891,11 +765,10 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
         setViewState('default');
       }
     } catch (err: any) {
-      setStoragePipelineStep(0);
       if (err?.code === 'auth/email-already-in-use' || err?.message?.includes('already registered')) {
         setErrorMsg('This email address is already registered. Please log in or reset your password.');
       } else if (err?.code === 'auth/weak-password') {
-        setErrorMsg('Password must be at least 6 characters long.');
+        setErrorMsg('Password must be at least 8 characters long.');
       } else {
         setErrorMsg(err.message || 'Registration failed.');
       }
@@ -1081,6 +954,25 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
             onLogout={logout}
             onNavigate={onNavigate}
           />
+
+              {!currentUser.emailVerified && (
+                <div className="p-5 rounded-2xl border border-amber-200 bg-amber-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <p className="text-sm text-amber-900">
+                    <b>Confirm your email address.</b> We sent a link to {currentUser.email}. Open it, then reload this page.
+                  </p>
+                  <button
+                    type="button"
+                    className="btn btn-secondary shrink-0"
+                    onClick={() =>
+                      sendVerificationEmail()
+                        .then(() => setSuccessMsg('We sent the link again. Look in your spam folder too.'))
+                        .catch(() => setErrorMsg('Could not send the link right now. Please wait a few minutes.'))
+                    }
+                  >
+                    Send again
+                  </button>
+                </div>
+              )}
 
               {/* Status and Institutional Affiliation Setup (if not complete) */}
               {(!userProfile.university || userProfile.university === '') && (
@@ -1720,107 +1612,6 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
               </div>
             )}
 
-          {/* ========================================================= */}
-          {/* TAB 4: DATA STORAGE RECEIPT & SECURITY PROVENANCE        */}
-          {/* ========================================================= */}
-          {profileTab === 'storage' && (
-            <div className="space-y-6">
-              <div className="card p-6 sm:p-8 shadow-xl border-soft">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-soft">
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-black shadow-xs">
-                      <Database className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <h3 className="text-lg font-black navy">Official Data Storage Receipt</h3>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        Verifiable record of your identity committed to the internal persistent database.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                      <span>PERSISTENT & ACTIVE</span>
-                    </span>
-                  </div>
-                </div>
-
-                {/* Storage Specifications Dossier */}
-                <div className="mt-6 grid sm:grid-cols-2 gap-4">
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Record Identifier</span>
-                    <span className="text-sm font-mono font-bold text-slate-800 break-all">{userProfile.id || currentUser.uid}</span>
-                  </div>
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Primary Database Engine</span>
-                    <span className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
-                      <Database className="w-4 h-4 text-blue-600" />
-                      <span>Internal Persistent Engine (admin-database.json)</span>
-                    </span>
-                  </div>
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Directory Replication</span>
-                    <span className="text-sm font-bold text-emerald-700 flex items-center gap-1.5">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                      <span>Synchronized to Cloud Firestore Directory</span>
-                    </span>
-                  </div>
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Cryptographic Protection</span>
-                    <span className="text-sm font-mono font-bold text-slate-800 flex items-center gap-1.5">
-                      <Lock className="w-4 h-4 text-indigo-600" />
-                      <span>scrypt-pbkdf2-salted (Zero Plaintext)</span>
-                    </span>
-                  </div>
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Affiliated Institution</span>
-                    <span className="text-sm font-bold text-slate-800">{userProfile.university || 'Affiliated University'}</span>
-                  </div>
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Faculty / Department</span>
-                    <span className="text-sm font-bold text-slate-800">{userProfile.department || 'Academic Department'}</span>
-                  </div>
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Registration Timestamp</span>
-                    <span className="text-xs font-mono text-slate-700">{userProfile.createdAt ? new Date(userProfile.createdAt).toLocaleString() : 'N/A'}</span>
-                  </div>
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Last Modification / Sync</span>
-                    <span className="text-xs font-mono text-slate-700">{userProfile.updatedAt ? new Date(userProfile.updatedAt).toLocaleString() : 'N/A'}</span>
-                  </div>
-                </div>
-
-                <div className="mt-6 pt-6 border-t border-soft flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-xs text-slate-500 max-w-md">
-                    Your personal information is stored securely in the internal database and mirrored to the public directory according to your profile visibility preferences.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const receiptText = JSON.stringify({
-                        recordId: userProfile.id || currentUser.uid,
-                        name: userProfile.name,
-                        email: userProfile.email,
-                        institution: userProfile.university,
-                        department: userProfile.department,
-                        storageEngine: 'Internal Persistent Database (admin-database.json)',
-                        status: 'SECURELY_COMMITTED',
-                        timestamp: userProfile.createdAt,
-                      }, null, 2);
-                      navigator.clipboard.writeText(receiptText);
-                      setCopiedReceipt(true);
-                      setTimeout(() => setCopiedReceipt(false), 2500);
-                    }}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition shadow-xs cursor-pointer"
-                  >
-                    {copiedReceipt ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4 text-slate-500" />}
-                    <span>{copiedReceipt ? 'Receipt Copied to Clipboard!' : 'Copy Storage Receipt'}</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
         </div>
       )}
 
@@ -2056,43 +1847,30 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                   <div>
                     <div className="flex items-center justify-between mb-1">
                       <label className="text-xs font-bold text-slate-600">Email Address *</label>
-                      {emailChecking && <span className="text-[10px] text-slate-400">Checking…</span>}
-                      {!emailChecking && emailAvailable === true && (
-                        <span className="text-[10px] font-bold text-emerald-600 flex items-center gap-1">
-                          <Check className="w-3 h-3" /> Available
-                        </span>
-                      )}
-                      {!emailChecking && emailAvailable === false && (
-                        <span className="text-[10px] font-bold text-rose-600 flex items-center gap-1">
-                          <AlertCircle className="w-3 h-3" /> Already registered
-                        </span>
-                      )}
                     </div>
                     <input
                       type="email"
                       value={email}
                       onChange={(e) => {
                         setEmail(e.target.value);
-                        checkEmailLive(e.target.value);
                       }}
-                      onBlur={() => checkEmailLive(email)}
                       required
-                      className={`account-input ${emailAvailable === false ? 'border-rose-400 focus:border-rose-500' : ''}`}
+                      className="account-input"
                       placeholder="name@example.com"
                     />
                   </div>
 
                   <div>
-                    <label className="text-xs font-bold text-slate-600 block mb-1">Password (6+ chars) *</label>
+                    <label className="text-xs font-bold text-slate-600 block mb-1">Password (8+ characters) *</label>
                     <div className="relative">
                       <input
                         type={showPassword ? 'text' : 'password'}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         required
-                        minLength={6}
+                        minLength={8}
                         className="account-input pr-10"
-                        placeholder="At least 6 characters"
+                        placeholder="At least 8 characters"
                       />
                       <button
                         type="button"
@@ -2112,7 +1890,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         required
-                        minLength={6}
+                        minLength={8}
                         className={`account-input pr-10 ${confirmPassword && confirmPassword !== password ? 'border-rose-400' : ''}`}
                         placeholder="Re-enter password"
                       />
@@ -2136,7 +1914,6 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                       value={university}
                       onChange={(e) => {
                         setUniversity(e.target.value);
-                        if (studentId) checkStudentIdLive(studentId, e.target.value);
                       }}
                       required
                       className="account-input bg-white cursor-pointer"
@@ -2188,18 +1965,11 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                   <div>
                     <div className="flex items-center justify-between mb-1">
                       <label className="text-xs font-bold text-slate-600">Student ID / Roll Number</label>
-                      {studentIdChecking && <span className="text-[10px] text-slate-400">Checking…</span>}
-                      {!studentIdChecking && studentIdAvailable === true && (
-                        <span className="text-[10px] font-bold text-emerald-600 flex items-center gap-1">
-                          <Check className="w-3 h-3" /> Unique
-                        </span>
-                      )}
                     </div>
                     <input
                       value={studentId}
                       onChange={(e) => {
                         setStudentId(e.target.value);
-                        if (university) checkStudentIdLive(e.target.value, university);
                       }}
                       className="account-input"
                       placeholder="e.g. 230204101"
@@ -2214,7 +1984,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                       onChange={(e) => setEducationLevel(e.target.value)}
                       className="account-input bg-white cursor-pointer"
                     >
-                      {(presetsData?.educationLevels || [
+                      {([
                         'Undergraduate (Bachelor’s)',
                         'Postgraduate (Master’s)',
                         'MPhil (Master of Philosophy)',
@@ -2305,7 +2075,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                     </button>
                     <button
                       type="submit"
-                      disabled={loading || (emailAvailable === false)}
+                      disabled={loading}
                       className="w-full sm:w-auto bg-blue-600 text-white px-7 py-3 rounded-xl text-sm font-bold hover:bg-blue-700 transition disabled:opacity-50 cursor-pointer shadow-md flex items-center justify-center gap-2"
                     >
                       {loading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
@@ -2410,26 +2180,13 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                     <div>
                       <div className="flex items-center justify-between mb-1">
                         <label className="text-xs font-bold text-slate-600">Email Address (Google or University Email) *</label>
-                        {emailChecking && <span className="text-[10px] text-slate-400">Verifying…</span>}
-                        {!emailChecking && emailAvailable === true && (
-                          <span className="text-[10px] font-bold text-emerald-600 flex items-center gap-1">
-                            <Check className="w-3 h-3" /> Email Available
-                          </span>
-                        )}
-                        {!emailChecking && emailAvailable === false && (
-                          <span className="text-[10px] font-bold text-rose-600 flex items-center gap-1">
-                            <AlertCircle className="w-3 h-3" /> Already registered
-                          </span>
-                        )}
                       </div>
                       <input
                         type="email"
                         value={email}
                         onChange={(e) => {
                           setEmail(e.target.value);
-                          checkEmailLive(e.target.value);
                         }}
-                        onBlur={() => checkEmailLive(email)}
                         className="account-input"
                         placeholder="name@example.com"
                       />
@@ -2443,9 +2200,9 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                             type={showPassword ? 'text' : 'password'}
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
-                            minLength={6}
+                            minLength={8}
                             className="account-input pr-10"
-                            placeholder="At least 6 characters"
+                            placeholder="At least 8 characters"
                           />
                           <button
                             type="button"
@@ -2464,7 +2221,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                             type={showConfirmPassword ? 'text' : 'password'}
                             value={confirmPassword}
                             onChange={(e) => setConfirmPassword(e.target.value)}
-                            minLength={6}
+                            minLength={8}
                             className="account-input pr-10"
                             placeholder="Re-enter password"
                           />
@@ -2486,9 +2243,8 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                           if (!profileType) { setErrorMsg('Please say whether you are still studying or have graduated.'); return; }
                           if (!name.trim()) { setErrorMsg('Please enter your full name.'); return; }
                           if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setErrorMsg('Please enter a valid email address.'); return; }
-                          if (emailAvailable === false) { setErrorMsg('This email is already registered.'); return; }
-                          if (!password || password.length < 6) { setErrorMsg('Password must be at least 6 characters.'); return; }
-                          if (confirmPassword && confirmPassword !== password) { setErrorMsg('Passwords do not match.'); return; }
+                          if (!password || password.length < 8) { setErrorMsg('Password must be at least 8 characters.'); return; }
+                          if (confirmPassword !== password) { setErrorMsg('Passwords do not match.'); return; }
                           setErrorMsg('');
                           setWizardStep(2);
                         }}
@@ -2514,7 +2270,6 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                             type="button"
                             onClick={() => {
                               setUniversity(uniName);
-                              if (studentId) checkStudentIdLive(studentId, uniName);
                             }}
                             className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border ${
                               university === uniName
@@ -2534,7 +2289,6 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                         value={university}
                         onChange={(e) => {
                           setUniversity(e.target.value);
-                          if (studentId) checkStudentIdLive(studentId, e.target.value);
                         }}
                         className="account-input bg-white cursor-pointer"
                       >
@@ -2581,18 +2335,11 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                       <div>
                         <div className="flex items-center justify-between mb-1">
                           <label className="text-xs font-bold text-slate-600">Student ID / Roll</label>
-                          {studentIdChecking && <span className="text-[10px] text-slate-400">Verifying…</span>}
-                          {!studentIdChecking && studentIdAvailable === true && (
-                            <span className="text-[10px] font-bold text-emerald-600 flex items-center gap-1">
-                              <Check className="w-3 h-3" /> Unique ID
-                            </span>
-                          )}
                         </div>
                         <input
                           value={studentId}
                           onChange={(e) => {
                             setStudentId(e.target.value);
-                            if (university) checkStudentIdLive(e.target.value, university);
                           }}
                           className="account-input"
                           placeholder="e.g. 230204101"
@@ -2775,7 +2522,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                     <div>
                       <span className="text-xs font-bold text-slate-700 block mb-2">Choose an Instant Professional Avatar:</span>
                       <div className="flex flex-wrap gap-2.5">
-                        {(presetsData?.defaultAvatars || [
+                        {([
                           { id: 'av-grad-cap', name: 'Academic Scholar', url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=256&h=256&fit=crop&crop=faces' },
                           { id: 'av-tech-dev', name: 'Software Engineer', url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=256&h=256&fit=crop&crop=faces' },
                           { id: 'av-researcher', name: 'Research Fellow', url: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=256&h=256&fit=crop&crop=faces' },
@@ -2817,25 +2564,9 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                         className="mt-0.5 rounded text-indigo-600 cursor-pointer"
                       />
                       <label htmlFor="honorCodeCheck" className="text-xs text-slate-600 leading-relaxed cursor-pointer">
-                        <b>Honor Code & Data Protection:</b> I confirm that the academic affiliations provided are true and accurate. I agree that my profile record will be committed to the internal persistent database and mirrored to the university alumni directory.
+                        <b>Honor Code & Data Protection:</b> I confirm that the academic affiliations provided are true and accurate. I agree that my name, university, department and work are shown in the public directory. My email address and student ID are not.
                       </label>
                     </div>
-
-                    {/* Active Storage Pipeline Status */}
-                    {storagePipelineStep > 0 && (
-                      <div className="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-2">
-                        <span className="text-xs font-bold text-indigo-800 flex items-center gap-2">
-                          <RefreshCw className="w-4 h-4 animate-spin" />
-                          <span>Executing Data Storage Process…</span>
-                        </span>
-                        <div className="grid grid-cols-4 gap-1 text-[10px] text-center font-bold">
-                          <span className={storagePipelineStep >= 1 ? 'text-indigo-700' : 'text-slate-400'}>1. Key Salted</span>
-                          <span className={storagePipelineStep >= 2 ? 'text-indigo-700' : 'text-slate-400'}>2. Database Store</span>
-                          <span className={storagePipelineStep >= 3 ? 'text-indigo-700' : 'text-slate-400'}>3. Directory Sync</span>
-                          <span className={storagePipelineStep >= 4 ? 'text-emerald-700' : 'text-slate-400'}>4. Receipt Issued</span>
-                        </div>
-                      </div>
-                    )}
 
                     <div className="pt-4 flex items-center justify-between border-t border-soft">
                       <button
@@ -2887,41 +2618,9 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                         </div>
                       </div>
 
-                      <div className="mt-6 grid sm:grid-cols-2 gap-3 text-xs bg-white/5 p-4 rounded-2xl border border-white/10 font-mono">
-                        <div>
-                          <span className="text-[10px] text-indigo-300 uppercase block">Record Identifier</span>
-                          <span className="font-bold text-white break-all">{activeReceipt?.recordId || 'Stored in DB'}</span>
-                        </div>
-                        <div>
-                          <span className="text-[10px] text-indigo-300 uppercase block">Storage Engine</span>
-                          <span className="font-bold text-white">admin-database.json (Persistent)</span>
-                        </div>
-                        <div>
-                          <span className="text-[10px] text-indigo-300 uppercase block">Cryptographic Hash</span>
-                          <span className="font-bold text-white">scrypt-pbkdf2-salted</span>
-                        </div>
-                        <div>
-                          <span className="text-[10px] text-indigo-300 uppercase block">Directory Status</span>
-                          <span className="font-bold text-emerald-300">Live in University Registry</span>
-                        </div>
-                      </div>
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const receiptText = JSON.stringify(activeReceipt || { name, email, university, department }, null, 2);
-                          navigator.clipboard.writeText(receiptText);
-                          setCopiedReceipt(true);
-                          setTimeout(() => setCopiedReceipt(false), 2500);
-                        }}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer shadow-xs"
-                      >
-                        {copiedReceipt ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4 text-slate-500" />}
-                        <span>{copiedReceipt ? 'Receipt Copied!' : 'Copy Storage Receipt'}</span>
-                      </button>
-
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
@@ -2932,101 +2631,6 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                           <ExternalLink className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* ------------------------------------------------------------- */}
-          {/* TAB 4: DATA STORAGE ARCHITECTURE & STATUS                     */}
-          {/* ------------------------------------------------------------- */}
-          {authMode === 'storageStatus' && (
-            <div className="max-w-3xl mx-auto space-y-6">
-              <div className="card p-6 sm:p-8 shadow-xl border-soft">
-                <div className="flex items-center justify-between pb-4 border-b border-soft">
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-black shadow-xs">
-                      <Database className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <h3 className="text-xl font-black navy">Internal Data Storage Architecture</h3>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        Transparency into how your sign-up data is stored, hashed, and replicated across sessions.
-                      </p>
-                    </div>
-                  </div>
-                  <span className="text-xs font-bold px-3 py-1 bg-emerald-100 text-emerald-800 rounded-full">
-                    Active & Persistent
-                  </span>
-                </div>
-
-                {/* Metrics Breakdown */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 text-center">
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Total Stored</span>
-                    <b className="text-2xl font-black navy block mt-1">
-                      {serverStorageMetrics?.totalRegisteredAccounts || presetsData?.totalAccountsStored || 32}
-                    </b>
-                  </div>
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Students</span>
-                    <b className="text-2xl font-black text-indigo-600 block mt-1">
-                      {serverStorageMetrics?.breakdown?.students || 14}
-                    </b>
-                  </div>
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Alumni</span>
-                    <b className="text-2xl font-black text-emerald-600 block mt-1">
-                      {serverStorageMetrics?.breakdown?.alumni || 17}
-                    </b>
-                  </div>
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Admins</span>
-                    <b className="text-2xl font-black text-blue-600 block mt-1">
-                      {serverStorageMetrics?.breakdown?.administrators || 1}
-                    </b>
-                  </div>
-                </div>
-
-                {/* Storage Features List */}
-                <div className="mt-6 space-y-3">
-                  <div className="p-4 rounded-2xl bg-blue-50/50 border border-blue-100 flex items-start gap-3">
-                    <Lock className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
-                    <div className="text-xs leading-relaxed">
-                      <b className="navy block">Cryptographic Key Derivation (scrypt + random salt)</b>
-                      No passwords are ever saved in plaintext. Each account credential generates a 64-byte derivation with a unique 16-byte cryptographic salt.
-                    </div>
-                  </div>
-                  <div className="p-4 rounded-2xl bg-emerald-50/50 border border-emerald-100 flex items-start gap-3">
-                    <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-                    <div className="text-xs leading-relaxed">
-                      <b className="navy block">Dual-Engine Persistence Guarantee</b>
-                      Accounts are committed to the disk-backed JSON document store (`admin-database.json`) and synchronized to Cloud Firestore Enterprise for real-time live university discovery.
-                    </div>
-                  </div>
-                </div>
-
-                {/* Recent Account Openings stream */}
-                {recentSignups.length > 0 && (
-                  <div className="mt-6 pt-6 border-t border-soft">
-                    <span className="text-xs font-bold text-slate-700 uppercase tracking-wider block mb-3">
-                      Recent Account Openings Stream:
-                    </span>
-                    <div className="space-y-2 max-h-48 overflow-y-auto">
-                      {recentSignups.map((s, idx) => (
-                        <div key={idx} className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between text-xs">
-                          <div>
-                            <b className="navy">{s.name}</b>
-                            <span className="text-slate-500 ml-2">({s.profileType})</span>
-                            <div className="text-[11px] text-slate-400">{s.university} · {s.department}</div>
-                          </div>
-                          <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-full">
-                            Stored in DB
-                          </span>
-                        </div>
-                      ))}
                     </div>
                   </div>
                 )}

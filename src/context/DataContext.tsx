@@ -7,6 +7,7 @@ import {
   updateDoc,
   deleteDoc,
   addDoc,
+  getDoc,
   getDocs,
   query,
   where,
@@ -50,6 +51,7 @@ import {
   getUniversityLogo,
   setCustomLogo,
 } from '../data/initialData';
+import { webLink } from '../utils/webLink';
 import { LISTED_DEPARTMENT_SEEDS, VERIFIED_DEPARTMENT_SEEDS } from '../data/verifiedDepartments';
 
 interface DataContextType {
@@ -116,6 +118,7 @@ interface DataContextType {
   auditLogs: AuditLog[];
   adminAssignments: AdminAssignment[];
   platformSettings: PlatformSetting;
+  updatePlatformSettings: (changes: Partial<Pick<PlatformSetting, 'maintenanceMode' | 'allowRegistrations'>>) => Promise<void>;
   allUsers: UserProfile[];
   loadingData: boolean;
 
@@ -205,6 +208,24 @@ interface DataContextType {
 }
 
 const DataContext = createContext<DataContextType | undefined>(undefined);
+
+/** The news search costs money, so the server runs it only for a signed-in administrator. */
+const adminHeaders = () => ({
+  'Content-Type': 'application/json',
+  Authorization: `Bearer ${sessionStorage.getItem('alumniSphereAdminToken') || ''}`,
+});
+
+/** The parts of a university or department that a change request may touch. */
+const REQUESTABLE_FIELDS = ['overview', 'location', 'website', 'shortName', 'achievements', 'description'];
+function requestedChanges(newValue: string): Record<string, string> {
+  const parsed = JSON.parse(newValue) as Record<string, unknown>;
+  return Object.fromEntries(
+    REQUESTABLE_FIELDS.filter((key) => typeof parsed[key] === 'string').map((key) => [
+      key,
+      key === 'website' ? webLink(parsed[key] as string) : (parsed[key] as string).slice(0, 5000),
+    ])
+  );
+}
 
 export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { currentUser, userProfile, isSuperAdmin, updateProfileData } = useAuth();
@@ -324,6 +345,8 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       metadata?: Record<string, any>;
     }
   ) => {
+    // The audit log only accepts entries from the site owner.
+    if (!isSuperAdmin) return;
     try {
       // Determine automatic severity if not specified
       let computedSeverity: 'INFO' | 'SUCCESS' | 'WARNING' | 'DANGER' = options?.severity || 'INFO';
@@ -595,21 +618,6 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     );
 
-    const unsubStudents = onSnapshot(
-      collection(db, 'students'),
-      (snap) => {
-        const list: StudentRecord[] = [];
-        snap.forEach((d) => {
-          const item = d.data() as StudentRecord;
-          list.push({ ...item, id: d.id });
-        });
-        setStudents(list);
-      },
-      (error) => {
-        console.warn('Students listener warning:', error.message);
-      }
-    );
-
     const unsubNews = onSnapshot(
       collection(db, 'news'),
       (snap) => {
@@ -637,7 +645,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       doc(db, 'platformSettings', 'global-settings'),
       (snap) => {
         if (snap.exists()) {
-          setPlatformSettings(snap.data() as PlatformSetting);
+          setPlatformSettings({ ...INITIAL_PLATFORM_SETTINGS, ...(snap.data() as Partial<PlatformSetting>) });
         }
       },
       (error) => {
@@ -863,7 +871,6 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       unsubDepartments();
       unsubAlumni();
       unsubBatches();
-      unsubStudents();
       unsubNews();
       unsubSettings();
       unsubPosts();
@@ -873,6 +880,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Set up listeners for authenticated and admin collections ONLY when user is logged in
   useEffect(() => {
     if (!currentUser) {
+      setStudents([]);
       setChangeRequests([]);
       setVerificationRequests([]);
       setProfileClaims([]);
@@ -883,6 +891,21 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setLoadingData(false);
       return;
     }
+
+    const unsubStudents = onSnapshot(
+      collection(db, 'students'),
+      (snap) => {
+        const list: StudentRecord[] = [];
+        snap.forEach((d) => {
+          const item = d.data() as StudentRecord;
+          list.push({ ...item, id: d.id });
+        });
+        setStudents(list);
+      },
+      (error) => {
+        console.warn('Students listener warning:', error.message);
+      }
+    );
 
     const changeRequestsQuery = isSuperAdmin
       ? collection(db, 'changeRequests')
@@ -1101,6 +1124,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     return () => {
+      unsubStudents();
       unsubChangeRequests();
       unsubVerificationRequests();
       unsubProfileClaims();
@@ -1139,7 +1163,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
           id: a.id,
           uid: key,
           name: a.name,
-          email: a.email || `${a.name.toLowerCase().replace(/[^a-z0-9]/g, '.')}@alumni.ac.bd`,
+          email: a.email || '',
           role: 'ALUMNI',
           status: 'APPROVED',
           profileType: 'Alumni',
@@ -1169,7 +1193,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
           id: s.id,
           uid: key,
           name: s.name,
-          email: s.email || `${s.name.toLowerCase().replace(/[^a-z0-9]/g, '.')}@campus.ac.bd`,
+          email: s.email || '',
           role: 'STUDENT',
           status: 'APPROVED',
           profileType: 'Student',
@@ -1286,6 +1310,15 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [universities, departments, alumni, students, allUsers, changeRequests, news, verificationRequests]);
 
+  const updatePlatformSettings: DataContextType['updatePlatformSettings'] = async (changes) => {
+    await setDoc(
+      doc(db, 'platformSettings', 'global-settings'),
+      { ...changes, updatedBy: currentUser?.uid || '', updatedAt: new Date().toISOString() },
+      { merge: true }
+    );
+    await logAudit('SETTINGS_UPDATED', 'SETTINGS', 'global-settings', `Changed ${Object.keys(changes).join(', ')}.`);
+  };
+
   // Action: Approve User
   const approveUser = async (userId: string, targetRole?: Role) => {
     const existingUser = allUsers.find((u) => u.uid === userId);
@@ -1329,11 +1362,10 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
           id: userId,
           userId,
           name: existingUser?.name || 'Alumni Member',
-          email: existingUser?.email || '',
           university: existingUser?.university || '',
           department: existingUser?.department || '',
-          batch: existingUser?.graduationYear || '2023',
-          graduationYear: existingUser?.graduationYear || '2023',
+          batch: existingUser?.graduationYear || '',
+          graduationYear: existingUser?.graduationYear || '',
           jobRole: existingUser?.jobRole || '',
           company: existingUser?.company || '',
           country: existingUser?.country || 'Bangladesh',
@@ -1369,10 +1401,8 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
           id: userId,
           userId,
           name: existingUser?.name || 'Student Member',
-          email: existingUser?.email || '',
           university: existingUser?.university || '',
           department: existingUser?.department || '',
-          studentId: existingUser?.studentId || '',
           educationLevel: existingUser?.educationLevel || 'Undergraduate',
           studentYear: existingUser?.studentYear || '',
           expectedGraduation: existingUser?.expectedGraduation || '',
@@ -1486,14 +1516,13 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       )
     );
     const userDocRef = doc(db, 'users', userId);
-    try {
-      await updateDoc(userDocRef, {
-        status: 'SUSPENDED',
-        updatedAt: new Date().toISOString(),
-      });
-    } catch (err) {
-      console.warn('Firestore suspendUser note:', err);
-    }
+    await updateDoc(userDocRef, { status: 'SUSPENDED', updatedAt: new Date().toISOString() });
+    // Take their row out of the public lists as well.
+    const rows = [
+      ...alumni.filter((a) => a.userId === userId || a.id === userId).map((a) => doc(db, 'alumni', a.id)),
+      ...students.filter((s) => s.userId === userId || s.id === userId).map((s) => doc(db, 'students', s.id)),
+    ];
+    await Promise.all(rows.map((row) => updateDoc(row, { status: 'SUSPENDED' }).catch(() => {})));
     await logAudit('USER_SUSPENDED', 'USER', userId, `User account suspended`);
   };
 
@@ -1525,10 +1554,9 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const ownerUid = record?.userId || (record ? record.id : alumniId);
     const now = new Date().toISOString();
     const alumniDocRef = doc(db, 'alumni', alumniDocId);
-    await updateDoc(alumniDocRef, {
-      isVerified,
-      updatedAt: now,
-    });
+    // Someone who hid their profile has no public row; the badge is still kept on their account.
+    const publicRow = await getDoc(alumniDocRef);
+    if (publicRow.exists()) await updateDoc(alumniDocRef, { isVerified, updatedAt: now });
 
     // Claimed legacy records may have a document ID different from the owner's UID.
     const userDocRef = doc(db, 'users', ownerUid);
@@ -1762,13 +1790,13 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Apply the changes to the target
     try {
       if (req.targetType === 'UNIVERSITY' && req.targetId) {
-        const parsed = JSON.parse(req.newValue);
+        const parsed = requestedChanges(req.newValue);
         await updateDoc(doc(db, 'universities', req.targetId), {
           ...parsed,
           updatedAt: new Date().toISOString(),
         });
       } else if (req.targetType === 'DEPARTMENT' && req.targetId) {
-        const parsed = JSON.parse(req.newValue);
+        const parsed = requestedChanges(req.newValue);
         await updateDoc(doc(db, 'departments', req.targetId), {
           ...parsed,
           updatedAt: new Date().toISOString(),
@@ -2005,7 +2033,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const resp = await fetch('/api/ai-news-bot/generate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: adminHeaders(),
         body: JSON.stringify(options || {}),
       });
 
@@ -2099,7 +2127,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const resp = await fetch('/api/ai-news-bot/rotate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: adminHeaders(),
       });
       if (!resp.ok) {
         throw new Error(`Rotation API status ${resp.status}`);
@@ -2157,8 +2185,9 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  // Automated 24h Rotation and 10-day TTL cleanup monitor
+  // Old temporary stories are cleared, and new ones looked for, only while the site owner is signed in.
   useEffect(() => {
+    if (!isSuperAdmin) return;
     const checkRotation = async () => {
       const nextTime = new Date(botStatus.nextRotationAt).getTime();
       if (Date.now() >= nextTime) {
@@ -2175,7 +2204,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     checkRotation();
     const interval = setInterval(checkRotation, 5 * 60 * 1000);
     return () => clearInterval(interval);
-  }, [botStatus.nextRotationAt]);
+  }, [botStatus.nextRotationAt, isSuperAdmin]);
 
   const deleteUser = async (userId: string, reason?: string) => {
     const targetUser = allUsers.find((u) => u.uid === userId || u.id === userId);
@@ -2187,6 +2216,8 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await deleteDoc(doc(db, 'users', userId));
 
     // Also remove from alumni collection if exists
+    const studentMatch = students.find((s) => s.userId === userId || s.id === userId);
+    if (studentMatch) await deleteDoc(doc(db, 'students', studentMatch.id)).catch(() => {});
     const alumniMatch = alumni.find((a) => a.userId === userId || a.id === userId);
     if (alumniMatch) {
       await deleteDoc(doc(db, 'alumni', alumniMatch.id)).catch(() => {});
@@ -2657,7 +2688,6 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const docRef = await addDoc(collection(db, 'posts'), {
         userId: newPost.userId,
         authorName: newPost.authorName,
-        authorEmail: newPost.authorEmail,
         authorRole: newPost.authorRole,
         authorUniversity: newPost.authorUniversity || '',
         authorDepartment: newPost.authorDepartment || '',
@@ -2874,7 +2904,6 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       senderCompany: userProfile?.company,
       recipientId: target.recipientId,
       recipientName: target.recipientName,
-      recipientEmail: target.recipientEmail,
       recipientRole: target.recipientRole,
       recipientPhotoUrl: target.recipientPhotoUrl,
       recipientUniversity: target.recipientUniversity,
@@ -2908,14 +2937,6 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.warn('Firestore connection request note:', err.message);
     }
 
-    // Call server API mirror if available
-    try {
-      await fetch('/api/connections/request', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-user-id': currentUser.uid },
-        body: JSON.stringify(target),
-      });
-    } catch {}
   };
 
   const respondConnectionRequest = async (requestId: string, status: 'ACCEPTED' | 'DECLINED') => {
@@ -2966,13 +2987,6 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.warn('Firestore connection response note:', err.message);
     }
 
-    try {
-      await fetch(`/api/connections/${requestId}/respond`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-user-id': currentUser.uid },
-        body: JSON.stringify({ status }),
-      });
-    } catch {}
   };
 
   const cancelConnectionRequest = async (requestId: string) => {
@@ -3001,12 +3015,6 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.warn('Firestore cancel connection note:', err.message);
     }
 
-    try {
-      await fetch(`/api/connections/${requestId}/cancel`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-user-id': currentUser.uid },
-      });
-    } catch {}
   };
 
   const disconnectConnection = async (requestId: string) => {
@@ -3035,12 +3043,6 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.warn('Firestore disconnect note:', err.message);
     }
 
-    try {
-      await fetch(`/api/connections/${requestId}/disconnect`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-user-id': currentUser.uid },
-      });
-    } catch {}
   };
 
   const sendMentorshipRequest = async (target: {
@@ -3126,13 +3128,6 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.warn('Firestore mentorship request note:', err.message);
     }
 
-    try {
-      await fetch('/api/mentorship/request', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-user-id': currentUser.uid },
-        body: JSON.stringify(target),
-      });
-    } catch {}
   };
 
   const respondMentorshipRequest = async (
@@ -3183,13 +3178,6 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.warn('Firestore mentorship response note:', err.message);
     }
 
-    try {
-      await fetch(`/api/mentorship/${requestId}/respond`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-user-id': currentUser.uid },
-        body: JSON.stringify({ status, feedback }),
-      });
-    } catch {}
   };
 
   const cancelMentorshipRequest = async (requestId: string) => {
@@ -3218,12 +3206,6 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.warn('Firestore cancel mentorship note:', err.message);
     }
 
-    try {
-      await fetch(`/api/mentorship/${requestId}/cancel`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-user-id': currentUser.uid },
-      });
-    } catch {}
   };
 
   const completeMentorshipRequest = async (requestId: string) => {
@@ -3263,6 +3245,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         auditLogs,
         adminAssignments,
         platformSettings,
+        updatePlatformSettings,
         allUsers,
         loadingData,
         stats,

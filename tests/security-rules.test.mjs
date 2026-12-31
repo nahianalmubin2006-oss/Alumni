@@ -37,8 +37,7 @@ test('API responses get baseline security headers and JSON body limits', () => {
   assert.match(server, /X-Content-Type-Options/);
   assert.match(server, /X-Frame-Options/);
   assert.match(server, /Cache-Control', 'no-store'/);
-  assert.match(server, /req\.path === '\/api\/user\/upload-avatar' \? '15mb' : '1mb'/);
-  assert.match(server, /express\.json\(\{ limit: bodyLimit \}\)/);
+  assert.match(server, /express\.json\(\{ limit: '1mb' \}\)/);
 });
 
 
@@ -51,7 +50,7 @@ test('admin portal exposes four explicit roles and enforces role matching', () =
 });
 
 test('Firebase admin session exchange recognizes approved institution roles', () => {
-  assert.match(server, /\['ADMIN', 'SUPER_ADMIN', 'CO_ADMIN', 'UNIVERSITY_ADMIN', 'DEPARTMENT_ADMIN'\]\.includes\(user\.role\)/);
+  assert.match(server, /!ADMIN_ROLES\.includes\(user\.role\) \|\| user\.status !== 'APPROVED'/);
 });
 
 
@@ -68,12 +67,21 @@ test('Super Admin login establishes Firebase auth before legacy server fallback'
 });
 
 
-test('avatar uploads require verified ownership and enforce an image-size limit', () => {
-  assert.match(server, /const \{ image, userId, idToken \} = req\.body/);
-  assert.match(server, /identity\.localId !== userId \|\| identity\.emailVerified !== true/);
-  assert.match(server, /5 \* 1024 \* 1024/);
+test('profile photos are uploaded by their owner only, and lose hidden location data', () => {
+  const storage = readFileSync(new URL('../storage.rules', import.meta.url), 'utf8');
+  const account = readFileSync(new URL('../src/views/AccountView.tsx', import.meta.url), 'utf8');
+  assert.match(storage, /request\.auth\.uid == userId/);
+  assert.match(storage, /allow get: if true;/);
+  assert.match(account, /uploadBytes\(imageRef, copy,/);
+  assert.doesNotMatch(server, /upload-avatar/);
 });
 
+test('passwords and sign-up details are never kept in the browser or written in the code', () => {
+  const auth = readFileSync(new URL('../src/context/AuthContext.tsx', import.meta.url), 'utf8');
+  const dashboard = readFileSync(new URL('../src/views/admin/AdminDashboardView.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(auth, /(local|session)Storage\.setItem/);
+  assert.doesNotMatch(dashboard, /password: '/);
+});
 
 test('institution admin request form uses database-driven university and department options', () => {
   assert.match(adminLogin, /fetch\('\/api\/admin\/request-options'\)/);
@@ -97,14 +105,12 @@ test('institution admin requests are validated against the server catalog and de
 test('institution admin request history is bound to the authenticated Firebase identity', () => {
   assert.match(adminLogin, /fetch\('\/api\/admin\/applications\/my-requests'/);
   assert.match(adminLogin, /Your admin access requests/);
-  assert.match(server, /const uid = data\.users\[0\]\.localId/);
-  assert.match(server, /app\.userId === uid \|\| app\.firebaseUid === uid \|\| app\.email\.toLowerCase\(\) === email/);
+  assert.match(server, /app\.firebaseUid === identity\.uid \|\| \(identity\.emailVerified && app\.email === identity\.email\)/);
 });
 
 test('approving institution requests assigns only the requested role and validated scope', () => {
-  assert.match(server, /existingUser\.role = role/);
-  assert.match(server, /existingUser\.assignedUniversity = validUni\.name/);
-  assert.match(server, /existingUser\.assignedDepartment = validDept \? validDept\.name : ''/);
+  assert.match(server, /assignedUniversity: validUni\?\.name \|\| ''/);
+  assert.match(server, /assignedDepartment: validDept\?\.name \|\| ''/);
   assert.match(server, /d\.id === normalizedDepartmentId && d\.universityId === validUni\.id/);
   assert.match(server, /You cannot review your own administrator request/);
 });

@@ -5,7 +5,6 @@ import { fileURLToPath } from 'url';
 import crypto from 'crypto';
 import fs from 'fs';
 import { GoogleGenAI } from '@google/genai';
-import { INITIAL_ALUMNI } from './src/data/initialData';
 import { getHeadlines } from './newsFeed';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -13,107 +12,127 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
+// Production is `npm start`. Only `npm run dev` serves source files through Vite.
+const IS_PRODUCTION = process.env.NODE_ENV === 'production' || process.argv.includes('--production');
 
-// Baseline HTTP hardening without changing the existing auth/session flow.
 app.disable('x-powered-by');
+// How many proxies sit in front of the server. Without this, anyone could fake their IP address
+// with an X-Forwarded-For header and walk around the login and rate limits.
+const TRUST_PROXY = Number(process.env.TRUST_PROXY ?? (IS_PRODUCTION ? 1 : 0));
+app.set('trust proxy', Number.isInteger(TRUST_PROXY) && TRUST_PROXY >= 0 ? TRUST_PROXY : 0);
+
+const FIREBASE_CONFIG = (() => {
+  try {
+    return JSON.parse(fs.readFileSync(path.resolve(__dirname, 'firebase-applet-config.json'), 'utf8')) as {
+      apiKey?: string;
+      authDomain?: string;
+    };
+  } catch {
+    return {};
+  }
+})();
+
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' https://apis.google.com",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self' data:",
+  "connect-src 'self' https://*.googleapis.com https://apis.google.com",
+  `frame-src https://${process.env.FIREBASE_AUTH_DOMAIN || FIREBASE_CONFIG.authDomain || 'accounts.google.com'} https://accounts.google.com`,
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join('; ');
+
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  // Google sign-in opens a popup that must be able to talk back to the page.
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+  if (IS_PRODUCTION) {
+    res.setHeader('Content-Security-Policy', CONTENT_SECURITY_POLICY);
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  }
   if (req.path.startsWith('/api/')) {
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Cache-Control', 'no-store');
   }
   next();
 });
-app.use((req, res, next) => {
-  const bodyLimit = req.path === '/api/user/upload-avatar' ? '15mb' : '1mb';
-  express.json({ limit: bodyLimit })(req, res, next);
-});
-app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
-// Ensure public/uploads/avatars directory exists
-const UPLOADS_DIR = path.resolve(__dirname, 'public/uploads/avatars');
-try {
-  if (!fs.existsSync(UPLOADS_DIR)) {
-    fs.mkdirSync(UPLOADS_DIR, { recursive: true });
-  }
-} catch (e) {
-  console.warn('Notice: Failed to initialize uploads directory:', e);
+/** Fixed-window request limit per client address. */
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+function rateLimit(name: string, max: number, windowMs: number): express.RequestHandler {
+  return (req, res, next) => {
+    const key = `${name}:${getClientIp(req)}`;
+    const now = Date.now();
+    const bucket = rateBuckets.get(key);
+    if (!bucket || now > bucket.resetAt) {
+      rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
+      return next();
+    }
+    bucket.count += 1;
+    if (bucket.count > max) {
+      res.setHeader('Retry-After', String(Math.ceil((bucket.resetAt - now) / 1000)));
+      return res.status(429).json({ error: 'Too many requests. Please wait a little and try again.' });
+    }
+    return next();
+  };
 }
 
-// Serve public uploads statically.
-app.use('/uploads', express.static(path.resolve(__dirname, 'public/uploads')));
+app.use('/api/', rateLimit('api', 300, 60 * 1000));
+app.use(express.json({ limit: '1mb' }));
 
-// Avatar uploads must be tied to the verified Firebase identity. A caller cannot
-// write files under another user's ID or anonymously consume server disk space.
-app.post('/api/user/upload-avatar', async (req, res) => {
-  const { image, userId, idToken } = req.body || {};
-  if (typeof image !== 'string' || typeof userId !== 'string' || typeof idToken !== 'string') {
-    return res.status(400).json({ error: 'Image data, user ID, and Firebase ID token are required.' });
-  }
+interface FirebaseIdentity {
+  uid: string;
+  email: string;
+  name: string;
+  emailVerified: boolean;
+}
 
-  const firebaseApiKey = process.env.FIREBASE_API_KEY;
-  if (!firebaseApiKey) {
-    return res.status(503).json({ error: 'Firebase server authentication is not configured.' });
-  }
-
-  let verifiedUid = '';
-  try {
-    const identityResponse = await fetch(
-      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(firebaseApiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken }),
-      }
-    );
-    const identityData = await identityResponse.json();
-    const identity = Array.isArray(identityData.users) ? identityData.users[0] : null;
-    if (!identityResponse.ok || !identity?.localId) {
-      return res.status(401).json({ error: 'Firebase authentication token is invalid or expired.' });
+/**
+ * Asks Google who owns an ID token. Returns null when the token is not valid for this project.
+ * Throws when Google cannot be reached, so callers never mistake an outage for a sign-in.
+ */
+async function verifyFirebaseToken(idToken: unknown): Promise<FirebaseIdentity | null> {
+  if (typeof idToken !== 'string' || idToken.length < 20 || idToken.length > 5000) return null;
+  const apiKey = getFirebaseApiKey();
+  if (!apiKey) throw new Error('Firebase is not configured.');
+  const response = await fetch(
+    `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken }),
+      signal: AbortSignal.timeout(10_000),
     }
-    if (identity.localId !== userId || identity.emailVerified !== true) {
-      return res.status(403).json({ error: 'You may upload a profile picture only for your own verified account.' });
-    }
-    verifiedUid = String(identity.localId);
-  } catch (error) {
-    console.error('Avatar identity verification failed:', error);
-    return res.status(503).json({ error: 'Unable to verify Firebase authentication at this time.' });
-  }
+  );
+  if (response.status >= 500) throw new Error('Firebase is unavailable.');
+  const data = (await response.json()) as { users?: Array<Record<string, unknown>> };
+  const user = Array.isArray(data.users) ? data.users[0] : undefined;
+  if (!response.ok || !user?.localId || user.disabled === true) return null;
+  return {
+    uid: String(user.localId),
+    email: String(user.email || '').trim().toLowerCase(),
+    name: String(user.displayName || '').trim().slice(0, 120),
+    emailVerified: user.emailVerified === true,
+  };
+}
 
-  const matches = image.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/);
-  if (!matches) {
-    return res.status(400).json({ error: 'Use a valid JPEG, PNG, or WebP image.' });
-  }
-  const imageBuffer = Buffer.from(matches[2], 'base64');
-  if (imageBuffer.length === 0) {
-    return res.status(400).json({ error: 'The uploaded image is empty or invalid.' });
-  }
-  if (imageBuffer.length > 5 * 1024 * 1024) {
-    return res.status(413).json({ error: 'Profile pictures must be 5 MB or smaller.' });
-  }
+function bearerToken(req: express.Request): string {
+  const header = req.headers.authorization;
+  return header?.startsWith('Bearer ') ? header.slice(7).trim() : '';
+}
 
-  try {
-    const safeUid = verifiedUid.replace(/[^a-zA-Z0-9_-]/g, '');
-    const extension = matches[1] === 'jpeg' ? 'jpg' : matches[1];
-    const filename = `avatar-${safeUid}-${Date.now()}.${extension}`;
-    const filePath = path.join(UPLOADS_DIR, filename);
-    await fs.promises.writeFile(filePath, imageBuffer, { flag: 'wx' });
-    const publicUrl = `/uploads/avatars/${filename}`;
-
-    const userInAdmin = adminStore.users.find((user) => user.firebaseUid === verifiedUid || user.id === verifiedUid);
-    if (userInAdmin) {
-      (userInAdmin as any).photoUrl = publicUrl;
-      persistAdminStore();
-    }
-
-    return res.json({ success: true, photoUrl: publicUrl, message: 'Profile picture saved successfully.' });
-  } catch (error: any) {
-    console.error('Failed to save profile picture on server:', error);
-    return res.status(500).json({ error: 'Failed to save avatar image.' });
-  }
-});
+const isText = (value: unknown, max: number): value is string => typeof value === 'string' && value.length <= max;
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+/** Pictures may come from the site itself, an HTTPS address, or an embedded image. */
+const isSafeImageUrl = (value: string) =>
+  /^(https:\/\/|\/(?!\/)|data:image\/(png|jpe?g|webp|gif|svg\+xml);base64,)/i.test(value);
 
 // In-memory bot metadata tracker (persisted between requests)
 let botState = {
@@ -249,6 +268,8 @@ Return ONLY a JSON array using the existing schema. Do not fabricate fallback co
       if (jsonMatch) {
         const parsed = JSON.parse(jsonMatch[0]);
         for (const item of parsed) {
+          // Without a real web source the claim cannot be checked, so the story is dropped.
+          if (!item || !isText(item.title, 300) || !/^https:\/\//i.test(String(item.sourceUrl || ''))) continue;
           generatedArticles.push({
             id: `ai-news-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
             title: item.title,
@@ -264,7 +285,7 @@ Return ONLY a JSON array using the existing schema. Do not fabricate fallback co
             status: 'PUBLISHED',
             featured: !!item.isHotTopic,
             trending: !!item.isHotTopic,
-            views: Math.floor(Math.random() * 200) + 50,
+            views: 0,
             isHotTopic: !!item.isHotTopic,
             hotTopicReason: item.hotTopicReason || (item.isHotTopic ? 'Breaking alumni achievement' : ''),
             alumniPrizeName: item.alumniPrizeName || '',
@@ -307,9 +328,15 @@ Return ONLY a JSON array using the existing schema. Do not fabricate fallback co
 }
 
 // Route 1: Trigger AI Bot Live Web Scan & Generation
-app.post('/api/ai-news-bot/generate', async (req, res) => {
+app.post('/api/ai-news-bot/generate', requireAdminAuth, rateLimit('ai', 10, 60 * 60 * 1000), async (req, res) => {
   try {
-    const { focusType, university, department, forceHotTopic, count = 2 } = req.body || {};
+    const body = req.body || {};
+    const short = (value: unknown) => (isText(value, 200) ? value : undefined);
+    const focusType = short(body.focusType);
+    const university = short(body.university);
+    const department = short(body.department);
+    const forceHotTopic = body.forceHotTopic === true;
+    const count = Math.min(5, Math.max(1, Number(body.count) || 2));
     const articles = await generateArticlesWithAi({
       focusType,
       university,
@@ -326,12 +353,12 @@ app.post('/api/ai-news-bot/generate', async (req, res) => {
     });
   } catch (err: any) {
     console.error('Error in /api/ai-news-bot/generate:', err);
-    res.status(500).json({ error: err.message || 'Failed to generate news' });
+    res.status(500).json({ error: 'Could not search for news right now.' });
   }
 });
 
 // Route 2: 24-Hour Automated Rotation Cycle Trigger
-app.post('/api/ai-news-bot/rotate', async (req, res) => {
+app.post('/api/ai-news-bot/rotate', requireAdminAuth, rateLimit('ai', 10, 60 * 60 * 1000), async (req, res) => {
   try {
     const now = new Date();
     botState.cycleCount += 1;
@@ -367,7 +394,7 @@ app.post('/api/ai-news-bot/rotate', async (req, res) => {
     });
   } catch (err: any) {
     console.error('Error during 24h rotation cycle:', err);
-    res.status(500).json({ error: err.message || 'Failed to rotate news cycle' });
+    res.status(500).json({ error: 'Could not search for news right now.' });
   }
 });
 
@@ -383,27 +410,6 @@ app.get('/api/ai-news-bot/status', (_req, res) => {
     timestamp: new Date().toISOString(),
   });
 });
-
-// Background 24-Hour Cycle Watcher (checks every 10 minutes)
-setInterval(async () => {
-  const now = Date.now();
-  const nextTime = new Date(botState.nextRotationAt).getTime();
-  if (now >= nextTime) {
-    console.log(`[AI News Bot] 24-hour cycle elapsed. Commencing Cycle #${botState.cycleCount + 1} rotation...`);
-    try {
-      botState.cycleCount += 1;
-      botState.lastScanAt = new Date().toISOString();
-      botState.nextRotationAt = new Date(now + 24 * 60 * 60 * 1000).toISOString();
-      await generateArticlesWithAi({
-        forceHotTopic: true,
-        count: 2,
-      });
-      console.log(`[AI News Bot] 24h rotation cycle #${botState.cycleCount} completed successfully.`);
-    } catch (err) {
-      console.warn('[AI News Bot] Automated background rotation encountered an error:', err);
-    }
-  }
-}, 10 * 60 * 1000);
 
 // ==========================================
 // SECURE ADMIN ROLE-BASED ACCESS CONTROL (RBAC) & SESSION ENGINE
@@ -426,21 +432,6 @@ export interface AdminUser {
   departmentId?: string;
   firebaseUid?: string;
   profileType?: string;
-  studentId?: string;
-  educationLevel?: string;
-  studentYear?: string;
-  expectedGraduation?: string;
-  graduationYear?: string;
-  batch?: string;
-  degree?: string;
-  jobRole?: string;
-  company?: string;
-  country?: string;
-  city?: string;
-  bio?: string;
-  photoUrl?: string;
-  linkedin?: string;
-  isVerifiedAlumni?: boolean;
   createdAt: string;
   updatedAt: string;
   lastLoginAt?: string;
@@ -471,42 +462,6 @@ export interface AdminAuditLog {
   ip?: string;
 }
 
-export interface VerificationItem {
-  id: string;
-  userId: string;
-  userName: string;
-  userEmail: string;
-  university: string;
-  department: string;
-  graduationYear: string;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED';
-  proofUrl?: string;
-  notes?: string;
-  createdAt: string;
-  reviewedAt?: string;
-  reviewedBy?: string;
-}
-
-export interface ChangeRequestItem {
-  id: string;
-  requesterId: string;
-  requesterName: string;
-  requesterEmail: string;
-  requesterRole: string;
-  targetType: string;
-  targetId: string;
-  targetTitle: string;
-  university: string;
-  oldValue: string;
-  newValue: string;
-  reason: string;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED';
-  reviewerNote?: string;
-  createdAt: string;
-  reviewedAt?: string;
-  reviewedBy?: string;
-}
-
 export interface AdminSettings {
   maintenanceMode: boolean;
   allowRegistrations: boolean;
@@ -523,7 +478,6 @@ interface AdminAccessApplication {
   requestedRole?: 'CO_ADMIN' | 'UNIVERSITY_ADMIN' | 'DEPARTMENT_ADMIN';
   name: string;
   email: string;
-  passwordHash?: string;
   firebaseUid?: string;
   userId?: string;
   universityId?: string;
@@ -537,78 +491,11 @@ interface AdminAccessApplication {
   reviewerNote?: string;
 }
 
-interface ServerConnectionRequest {
-  id: string;
-  senderId: string;
-  senderName: string;
-  senderEmail?: string;
-  senderRole?: string;
-  senderPhotoUrl?: string;
-  senderUniversity?: string;
-  senderDepartment?: string;
-  senderJobRole?: string;
-  senderCompany?: string;
-  senderAlumniId?: string;
-
-  recipientId: string;
-  recipientName: string;
-  recipientEmail?: string;
-  recipientRole?: string;
-  recipientPhotoUrl?: string;
-  recipientUniversity?: string;
-  recipientDepartment?: string;
-  recipientJobRole?: string;
-  recipientCompany?: string;
-  recipientAlumniId?: string;
-
-  status: 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'CANCELLED';
-  message?: string;
-  createdAt: string;
-  updatedAt: string;
-  respondedAt?: string;
-}
-
-interface ServerMentorshipRequest {
-  id: string;
-  studentId: string;
-  studentName: string;
-  studentEmail?: string;
-  studentRole?: string;
-  studentPhotoUrl?: string;
-  studentUniversity?: string;
-  studentDepartment?: string;
-  studentGraduation?: string;
-  studentBio?: string;
-
-  mentorId: string;
-  mentorName: string;
-  mentorRole?: string;
-  mentorPhotoUrl?: string;
-  mentorUniversity?: string;
-  mentorDepartment?: string;
-  mentorJobRole?: string;
-  mentorCompany?: string;
-  mentorAlumniId?: string;
-
-  topic: string;
-  message: string;
-  preferredSchedule?: string;
-  status: 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'COMPLETED' | 'CANCELLED';
-  feedback?: string;
-  createdAt: string;
-  updatedAt: string;
-  respondedAt?: string;
-}
-
 interface AdminStoreData {
   users: AdminUser[];
   auditLogs: AdminAuditLog[];
-  verifications: VerificationItem[];
-  changeRequests: ChangeRequestItem[];
   settings: AdminSettings;
-  adminApplications?: AdminAccessApplication[];
-  connectionRequests?: ServerConnectionRequest[];
-  mentorshipRequests?: ServerMentorshipRequest[];
+  adminApplications: AdminAccessApplication[];
 }
 
 // Password hashing with cryptographic salt and scrypt
@@ -633,107 +520,79 @@ function generateSessionToken(): string {
   return crypto.randomBytes(32).toString('hex');
 }
 
-// File persistence
-const ADMIN_DB_PATH = path.resolve(__dirname, 'admin-database.json');
+// Administrator accounts and server settings live outside the code, in a folder git ignores.
+// On a host, point DATA_DIR at a persistent disk.
+const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, 'data'));
+fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
+const ADMIN_DB_PATH = path.join(DATA_DIR, 'admin-database.json');
+
+/** Writes to a temporary file first, so a crash halfway cannot leave a broken database. */
+function writeJsonFile(filePath: string, data: unknown) {
+  const temporary = `${filePath}.${process.pid}.tmp`;
+  fs.writeFileSync(temporary, JSON.stringify(data, null, 2), { mode: 0o600 });
+  fs.renameSync(temporary, filePath);
+}
+
+// The site owner. Every one of these addresses must also be verified by Google before it gives access.
+const SUPER_ADMIN_EMAILS = (process.env.SUPER_ADMIN_EMAIL
+  ? process.env.SUPER_ADMIN_EMAIL.split(',')
+  : ['nahianalmubin2006@gmail.com', 'nahianalmubin212528@gmail.com', 'nahianalmubin2@gmail.com']
+)
+  .map((email) => email.trim().toLowerCase())
+  .filter(Boolean);
+
+function newSuperAdmin(email: string): AdminUser {
+  const now = new Date().toISOString();
+  return {
+    id: 'usr-' + crypto.randomBytes(12).toString('hex'),
+    email,
+    // No password: owners sign in through Firebase. A server password is optional.
+    passwordHash: email === SUPER_ADMIN_EMAILS[0] ? process.env.SUPER_ADMIN_PASSWORD_HASH || '' : '',
+    name: 'Nahian Al Mubin',
+    role: 'SUPER_ADMIN',
+    status: 'APPROVED',
+    profileType: 'Super Admin',
+    createdAt: now,
+    updatedAt: now,
+  };
+}
 
 function initDefaultAdminStore(): AdminStoreData {
-  const bootstrapPasswordHash = process.env.SUPER_ADMIN_PASSWORD_HASH;
-  if (!bootstrapPasswordHash) {
-    throw new Error(
-      'No admin database was found. Set SUPER_ADMIN_PASSWORD_HASH in the environment before starting the server.'
-    );
-  }
-
-  const email = (process.env.SUPER_ADMIN_EMAIL || 'nahianalmubin2006@gmail.com').trim().toLowerCase();
   return {
-    users: [
-      {
-        id: 'usr-superadmin-nahian',
-        email,
-        passwordHash: bootstrapPasswordHash,
-        name: 'Nahian Al Mubin',
-        role: 'SUPER_ADMIN',
-        status: 'APPROVED',
-        university: 'University of Dhaka',
-        department: 'Computer Science & Engineering',
-        profileType: 'Super Admin',
-        jobRole: 'Platform Founder & Lead Architect',
-        company: 'AlumniSphere Core Engineering',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      },
-    ],
+    users: SUPER_ADMIN_EMAILS.map(newSuperAdmin),
     auditLogs: [],
-    verifications: [],
-    changeRequests: [],
+    adminApplications: [],
     settings: {
       maintenanceMode: false,
       allowRegistrations: true,
       requireVerificationReview: true,
       allowAlumniBadges: true,
       defaultProfilePictures: [],
-      systemVersion: '2.5.0',
+      systemVersion: '3.0.0',
       lastUpdated: new Date().toISOString(),
     },
   };
 }
 
-let adminStore: AdminStoreData = (() => {
-  try {
-    if (fs.existsSync(ADMIN_DB_PATH)) {
-      const content = fs.readFileSync(ADMIN_DB_PATH, 'utf-8');
-      const parsed = JSON.parse(content) as AdminStoreData;
-      if (!Array.isArray(parsed.users) || !parsed.users.some((u) => u.role === 'SUPER_ADMIN')) {
-        throw new Error('admin-database.json does not contain a SUPER_ADMIN account.');
-      }
-      return parsed;
-    }
-  } catch (e) {
-    console.warn('Failed to load existing admin-database.json:', e);
+function loadAdminStore(): AdminStoreData {
+  if (!fs.existsSync(ADMIN_DB_PATH)) {
+    const fresh = initDefaultAdminStore();
+    writeJsonFile(ADMIN_DB_PATH, fresh);
+    return fresh;
   }
-  const defaultData = initDefaultAdminStore();
-  try {
-    fs.writeFileSync(ADMIN_DB_PATH, JSON.stringify(defaultData, null, 2));
-  } catch (e) {
-    console.error('Failed to initialize admin-database.json:', e);
-  }
-  return defaultData;
-})();
-
-// Backward-compatible schema migration for existing admin-database.json files.
-if (!Array.isArray(adminStore.adminApplications)) adminStore.adminApplications = [];
-if (!Array.isArray(adminStore.connectionRequests)) adminStore.connectionRequests = [];
-if (!Array.isArray(adminStore.mentorshipRequests)) adminStore.mentorshipRequests = [];
-
-// Ensure all platform students and alumni are populated so administrators can see all members
-const seededUserEmails = new Set(adminStore.users.map((u) => u.email.toLowerCase()));
-for (const a of INITIAL_ALUMNI) {
-  const email = a.email || `${a.name.toLowerCase().replace(/[^a-z0-9]/g, '.')}@alumni.ac.bd`;
-  if (!seededUserEmails.has(email.toLowerCase())) {
-    adminStore.users.push({
-      id: a.id,
-      email: email.toLowerCase(),
-      passwordHash: '',
-      name: a.name,
-      role: 'USER',
-      status: 'APPROVED',
-      university: a.university,
-      department: a.department,
-      profileType: 'Alumni',
-      studentId: a.studentId || '',
-      graduationYear: a.graduationYear || a.batch || '',
-      jobRole: a.jobRole || '',
-      company: a.company || '',
-      createdAt: a.createdAt || new Date().toISOString(),
-      updatedAt: a.updatedAt || new Date().toISOString(),
-    });
-    seededUserEmails.add(email.toLowerCase());
-  }
+  // A damaged file stops the server. Quietly starting over would drop every administrator.
+  const stored = JSON.parse(fs.readFileSync(ADMIN_DB_PATH, 'utf8')) as AdminStoreData;
+  if (!Array.isArray(stored.users)) throw new Error(`${ADMIN_DB_PATH} is not a valid administrator database.`);
+  if (!Array.isArray(stored.auditLogs)) stored.auditLogs = [];
+  if (!Array.isArray(stored.adminApplications)) stored.adminApplications = [];
+  return stored;
 }
+
+const adminStore: AdminStoreData = loadAdminStore();
 
 function persistAdminStore() {
   try {
-    fs.writeFileSync(ADMIN_DB_PATH, JSON.stringify(adminStore, null, 2));
+    writeJsonFile(ADMIN_DB_PATH, adminStore);
   } catch (err) {
     console.error('Failed to write admin-database.json:', err);
   }
@@ -742,7 +601,8 @@ function persistAdminStore() {
 // ------------------------------------------
 // CUSTOM UNIVERSITY & DEPARTMENT STORE
 // ------------------------------------------
-const CUSTOM_UNI_PATH = path.resolve(__dirname, 'university-custom-data.json');
+const CUSTOM_UNI_SEED_PATH = path.resolve(__dirname, 'university-custom-data.json');
+const CUSTOM_UNI_PATH = path.join(DATA_DIR, 'university-custom-data.json');
 
 interface CustomDepartmentItem {
   id: string;
@@ -776,10 +636,11 @@ interface CustomUniversityStore {
 
 let customUniStore: CustomUniversityStore = (() => {
   try {
-    if (fs.existsSync(CUSTOM_UNI_PATH)) {
-      return JSON.parse(fs.readFileSync(CUSTOM_UNI_PATH, 'utf-8'));
-    }
-  } catch (e) {}
+    const source = fs.existsSync(CUSTOM_UNI_PATH) ? CUSTOM_UNI_PATH : CUSTOM_UNI_SEED_PATH;
+    if (fs.existsSync(source)) return JSON.parse(fs.readFileSync(source, 'utf-8'));
+  } catch (e) {
+    console.error('Could not read the saved university changes:', e);
+  }
   return { logos: {}, departments: {}, customUniversities: [], customDepartments: [] };
 })();
 
@@ -794,78 +655,64 @@ if (!Array.isArray(customUniStore.customDepartments)) customUniStore.customDepar
 
 function persistCustomUniStore() {
   try {
-    fs.writeFileSync(CUSTOM_UNI_PATH, JSON.stringify(customUniStore, null, 2));
+    writeJsonFile(CUSTOM_UNI_PATH, customUniStore);
   } catch (e) {
     console.error('Failed to write university-custom-data.json:', e);
   }
 }
 
-interface PasswordResetEntry {
-  token: string;
-  code: string;
-  email: string;
-  expiresAt: number;
-}
-const adminResetTokens = new Map<string, PasswordResetEntry>();
-
 // Active session store in memory
 const activeAdminSessions = new Map<string, AdminSession>();
-const SESSION_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
+const SESSION_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours without activity
+const SESSION_MAX_MS = 12 * 60 * 60 * 1000; // sign in again at least twice a day
+const ADMIN_ROLES: AdminRole[] = ['ADMIN', 'SUPER_ADMIN', 'CO_ADMIN', 'UNIVERSITY_ADMIN', 'DEPARTMENT_ADMIN'];
+
+function endSessionsOf(userId: string, exceptToken = '') {
+  for (const [token, session] of activeAdminSessions) {
+    if (session.userId === userId && token !== exceptToken) activeAdminSessions.delete(token);
+  }
+}
 
 // Rate limiting & lockout tracker: max 5 failed attempts per IP or Email in 15 mins
 interface RateLimitRecord {
   attempts: number;
   lockedUntil: number;
+  firstAt: number;
 }
 const loginAttempts = new Map<string, RateLimitRecord>();
 
 function getClientIp(req: express.Request): string {
-  const forwarded = req.headers['x-forwarded-for'];
-  if (typeof forwarded === 'string') {
-    return forwarded.split(',')[0].trim().replace(/^::ffff:/, '');
-  }
-  return (req.socket.remoteAddress || '127.0.0.1').replace(/^::ffff:/, '');
+  return (req.ip || req.socket.remoteAddress || 'unknown').replace(/^::ffff:/, '');
 }
 
+// Guessing is limited three ways: per account from one address, per address, and per account overall.
+const LOGIN_LIMITS: Array<[(ip: string, email: string) => string, number]> = [
+  [(ip, email) => `pair:${ip}:${email}`, 5],
+  [(ip) => `ip:${ip}`, 30],
+  [(_ip, email) => `email:${email}`, 30],
+];
+const LOCKOUT_MS = 15 * 60 * 1000;
+
 function isRateLimited(ip: string, email: string): boolean {
-  const emailKey = `email:${email.toLowerCase().trim()}`;
-  const ipKey = `ip:${ip}`;
-
-  const emailRecord = loginAttempts.get(emailKey);
-  if (emailRecord && emailRecord.lockedUntil > 0) {
-    if (Date.now() < emailRecord.lockedUntil) return true;
-    loginAttempts.delete(emailKey);
-  }
-
-  const ipRecord = loginAttempts.get(ipKey);
-  if (ipRecord && ipRecord.lockedUntil > 0) {
-    if (Date.now() < ipRecord.lockedUntil) return true;
-    loginAttempts.delete(ipKey);
-  }
-
-  return false;
+  const now = Date.now();
+  return LOGIN_LIMITS.some(([key]) => (loginAttempts.get(key(ip, email))?.lockedUntil || 0) > now);
 }
 
 function recordFailedLogin(ip: string, email: string) {
-  const emailKey = `email:${email.toLowerCase().trim()}`;
-  const emailRecord = loginAttempts.get(emailKey) || { attempts: 0, lockedUntil: 0 };
-  emailRecord.attempts += 1;
-  if (emailRecord.attempts >= 5) {
-    emailRecord.lockedUntil = Date.now() + 15 * 60 * 1000; // 15 minute lockout for this account
-  }
-  loginAttempts.set(emailKey, emailRecord);
-
-  const ipKey = `ip:${ip}`;
-  const ipRecord = loginAttempts.get(ipKey) || { attempts: 0, lockedUntil: 0 };
-  ipRecord.attempts += 1;
-  if (ipRecord.attempts >= 50) {
-    ipRecord.lockedUntil = Date.now() + 15 * 60 * 1000; // DDoS lockout
-  }
-  loginAttempts.set(ipKey, ipRecord);
+  const now = Date.now();
+  LOGIN_LIMITS.forEach(([key, max]) => {
+    const id = key(ip, email);
+    const previous = loginAttempts.get(id);
+    const record =
+      previous && now - previous.firstAt < LOCKOUT_MS ? previous : { attempts: 0, lockedUntil: 0, firstAt: now };
+    record.attempts += 1;
+    if (record.attempts >= max) record.lockedUntil = now + LOCKOUT_MS;
+    loginAttempts.set(id, record);
+  });
 }
 
 function resetFailedLogin(ip: string, email: string) {
-  loginAttempts.delete(`email:${email.toLowerCase().trim()}`);
+  loginAttempts.delete(`pair:${ip}:${email}`);
 }
 
 function recordAuditLog(log: Omit<AdminAuditLog, 'id' | 'timestamp'>) {
@@ -897,7 +744,7 @@ function requireAnyAdminAuth(req: AdminRequest, res: express.Response, next: exp
   const token = authHeader.substring(7).trim();
   const session = activeAdminSessions.get(token);
   if (!session) return res.status(401).json({ error: 'Unauthorized: Session invalid or expired.' });
-  if (Date.now() > session.expiresAt) {
+  if (Date.now() > session.expiresAt || Date.now() - session.createdAt > SESSION_MAX_MS) {
     activeAdminSessions.delete(token);
     return res.status(401).json({ error: 'Unauthorized: Session has expired. Please log in again.' });
   }
@@ -962,19 +809,7 @@ function isInstitutionAdminRole(role: unknown): role is 'UNIVERSITY_ADMIN' | 'DE
 }
 
 function getFirebaseApiKey(): string {
-  if (process.env.FIREBASE_API_KEY && process.env.FIREBASE_API_KEY.trim()) {
-    return process.env.FIREBASE_API_KEY.trim();
-  }
-  try {
-    const configPath = path.resolve(__dirname, 'firebase-applet-config.json');
-    if (fs.existsSync(configPath)) {
-      const cfg = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-      if (cfg.apiKey && typeof cfg.apiKey === 'string') {
-        return cfg.apiKey.trim();
-      }
-    }
-  } catch (e) {}
-  return '';
+  return (process.env.FIREBASE_API_KEY || FIREBASE_CONFIG.apiKey || '').trim();
 }
 
 interface AuthoritativeUniversity {
@@ -1077,7 +912,7 @@ function getAuthoritativeCatalog(): { universities: AuthoritativeUniversity[]; d
 }
 
 function publicApplication(application: AdminAccessApplication) {
-  const { passwordHash, ...safe } = application;
+  const { firebaseUid, userId, ...safe } = application;
   return safe;
 }
 
@@ -1093,69 +928,53 @@ app.get('/api/admin/request-options', (_req, res) => {
 
 // GET /api/admin/applications/my-requests - Returns the authenticated user's submitted requests
 app.get('/api/admin/applications/my-requests', async (req, res) => {
-  const authHeader = req.headers.authorization;
-  const idToken = (typeof req.query.idToken === 'string' ? req.query.idToken : null) ||
-    (authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null);
-  if (!idToken) {
-    return res.status(401).json({ error: 'Authentication token required.' });
-  }
-
-  const firebaseApiKey = process.env.FIREBASE_API_KEY || getFirebaseApiKey();
-  if (!firebaseApiKey) return res.status(503).json({ error: 'Firebase authentication not configured.' });
-
   try {
-    const resp = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(firebaseApiKey)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ idToken }),
-    });
-    const data = await resp.json();
-    if (!resp.ok || !Array.isArray(data.users) || !data.users[0]?.localId) {
-      return res.status(401).json({ error: 'Invalid or expired authentication token.' });
-    }
-    const uid = data.users[0].localId;
-    const email = String(data.users[0].email || '').toLowerCase().trim();
-
-    const userRequests = (adminStore.adminApplications || []).filter(
-      (app) => app.userId === uid || app.firebaseUid === uid || app.email.toLowerCase() === email
-    ).map(publicApplication);
-
-    return res.json({ success: true, requests: userRequests });
+    const identity = await verifyFirebaseToken(bearerToken(req));
+    if (!identity) return res.status(401).json({ error: 'Please sign in again.' });
+    // The email only counts once Google has confirmed who owns it.
+    const requests = adminStore.adminApplications
+      .filter((app) => app.firebaseUid === identity.uid || (identity.emailVerified && app.email === identity.email))
+      .map(publicApplication);
+    return res.json({ success: true, requests });
   } catch (err) {
-    return res.status(503).json({ error: 'Could not verify authentication.' });
+    return res.status(503).json({ error: 'Could not check your sign-in right now.' });
   }
 });
 
-// Public Co-admin application: PENDING only; it grants no role or session.
-app.post('/api/admin/applications/co-admin', (req, res) => {
-  const { name, email, password } = req.body || {};
-  if (typeof name !== 'string' || name.trim().length < 2 ||
-      typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
-      typeof password !== 'string' || password.length < 10) {
-    return res.status(400).json({ error: 'Enter a valid name and email, and choose a password of at least 10 characters.' });
+// Co-admin application. The applicant proves they own the address by being signed in; no password is stored.
+app.post('/api/admin/applications/co-admin', rateLimit('apply', 10, 60 * 60 * 1000), async (req, res) => {
+  let identity: FirebaseIdentity | null;
+  try {
+    identity = await verifyFirebaseToken(req.body?.idToken);
+  } catch {
+    return res.status(503).json({ error: 'Could not check your sign-in right now.' });
   }
-  const normalizedEmail = email.trim().toLowerCase();
-  if (!normalizedEmail.endsWith('@gmail.com')) {
-    return res.status(400).json({ error: 'Co-admin applications must use a Gmail address.' });
+  if (!identity) return res.status(401).json({ error: 'Sign in to your AlumniSphere account first.' });
+  if (!identity.email || !identity.emailVerified) {
+    return res.status(403).json({ error: 'Confirm your email address before applying.' });
   }
-  if (adminStore.users.some((user) => user.email.toLowerCase() === normalizedEmail) ||
-      adminStore.adminApplications!.some((item) => item.email === normalizedEmail && item.status === 'PENDING')) {
-    return res.status(409).json({ error: 'An account or pending application already exists for this email.' });
+  const name = isText(req.body?.name, 120) && req.body.name.trim().length >= 2 ? req.body.name.trim() : identity.name;
+  if (!name) return res.status(400).json({ error: 'Enter your name.' });
+  if (
+    adminStore.users.some((user) => user.email === identity!.email) ||
+    adminStore.adminApplications.some((item) => item.email === identity!.email && item.type === 'CO_ADMIN' && item.status === 'PENDING')
+  ) {
+    return res.status(409).json({ error: 'You already have access or a waiting application.' });
   }
   const application: AdminAccessApplication = {
     id: 'admin-app-' + crypto.randomBytes(12).toString('hex'),
     type: 'CO_ADMIN',
     requestedRole: 'CO_ADMIN',
-    name: name.trim(),
-    email: normalizedEmail,
-    passwordHash: hashPassword(password),
+    userId: identity.uid,
+    firebaseUid: identity.uid,
+    name,
+    email: identity.email,
     status: 'PENDING',
     createdAt: new Date().toISOString(),
   };
-  adminStore.adminApplications!.unshift(application);
-  persistAdminStore();
+  adminStore.adminApplications.unshift(application);
   recordAuditLog({
-    actorId: 'anonymous', actorEmail: normalizedEmail, actorRole: 'PUBLIC',
+    actorId: identity.uid, actorEmail: identity.email, actorRole: 'PUBLIC',
     action: 'CO_ADMIN_APPLICATION_SUBMITTED', targetType: 'ADMIN_APPLICATION',
     targetId: application.id, details: 'Co-admin application submitted for Super Admin review.',
     ip: getClientIp(req),
@@ -1164,32 +983,23 @@ app.post('/api/admin/applications/co-admin', (req, res) => {
 });
 
 // Institution requests are bound to the verified identity of an existing Firebase account.
-app.post('/api/admin/applications/institution', async (req, res) => {
+app.post('/api/admin/applications/institution', rateLimit('apply', 10, 60 * 60 * 1000), async (req, res) => {
   const { idToken, requestedRole, universityId, university, departmentId, department } = req.body || {};
   if (typeof idToken !== 'string' || !['UNIVERSITY_ADMIN', 'DEPARTMENT_ADMIN'].includes(requestedRole)) {
     return res.status(400).json({ error: 'A valid Firebase ID token and institution admin role (UNIVERSITY_ADMIN or DEPARTMENT_ADMIN) are required.' });
   }
 
-  const firebaseApiKey = process.env.FIREBASE_API_KEY || getFirebaseApiKey();
-  if (!firebaseApiKey) return res.status(503).json({ error: 'Firebase server authentication is not configured.' });
-
-  let identity: any;
+  let identity: FirebaseIdentity | null;
   try {
-    const response = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + encodeURIComponent(firebaseApiKey), {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken }),
-    });
-    const data = await response.json();
-    if (!response.ok || !Array.isArray(data.users) || !data.users[0]?.localId) {
-      return res.status(401).json({ error: 'Please sign in to your existing Alumni account before requesting admin access.' });
-    }
-    identity = data.users[0];
+    identity = await verifyFirebaseToken(idToken);
   } catch {
     return res.status(503).json({ error: 'Unable to verify Firebase identity right now.' });
   }
-
-  const email = String(identity.email || '').trim().toLowerCase();
-  const firebaseUid = String(identity.localId);
-  if (!email || identity.emailVerified !== true) {
+  if (!identity) {
+    return res.status(401).json({ error: 'Please sign in to your existing Alumni account before requesting admin access.' });
+  }
+  const { email, uid: firebaseUid } = identity;
+  if (!email || !identity.emailVerified) {
     return res.status(403).json({ error: 'Verify the email on your existing Alumni account before requesting admin access.' });
   }
 
@@ -1261,7 +1071,7 @@ app.post('/api/admin/applications/institution', async (req, res) => {
     id: 'admin-app-' + crypto.randomBytes(12).toString('hex'),
     userId: firebaseUid,
     firebaseUid,
-    name: String(identity.displayName || email.split('@')[0]),
+    name: identity.name || email.split('@')[0],
     email,
     type: requestedRole,
     requestedRole,
@@ -1309,7 +1119,10 @@ app.post('/api/admin/applications/:id/review', requireAnyAdminAuth, (req: AdminR
   const reviewer = req.adminUser!;
 
   // Reviewers cannot approve or reject their own requests
-  if (application.userId === reviewer.id || application.userId === reviewer.firebaseUid || application.email.toLowerCase() === reviewer.email.toLowerCase()) {
+  if (
+    (application.firebaseUid && application.firebaseUid === reviewer.firebaseUid) ||
+    application.email.toLowerCase() === reviewer.email.toLowerCase()
+  ) {
     return res.status(403).json({ error: 'You cannot review your own administrator request.' });
   }
 
@@ -1334,69 +1147,71 @@ app.post('/api/admin/applications/:id/review', requireAnyAdminAuth, (req: AdminR
   }
 
   if (decision === 'APPROVED') {
-    const catalog = getAuthoritativeCatalog();
-    const validUni = application.universityId
-      ? catalog.universities.find((u) => u.id === application.universityId)
-      : catalog.universities.find((u) => sameInstitution(u.name, application.university));
-    if (!validUni) {
-      return res.status(404).json({ error: 'The requested university no longer exists.' });
-    }
+    const role = application.type;
+    let validUni: AuthoritativeUniversity | undefined;
     let validDept: AuthoritativeDepartment | undefined;
-    if (application.type === 'DEPARTMENT_ADMIN') {
-      validDept = application.departmentId
-        ? catalog.departments.find((d) => d.id === application.departmentId && d.universityId === validUni.id)
-        : catalog.departments.find((d) =>
-            sameInstitution(d.name, application.department) &&
-            (d.universityId === validUni.id || sameInstitution(d.universityName, validUni.name))
-          );
-      if (!validDept) {
-        return res.status(404).json({ error: 'The requested department no longer exists or does not belong to this university.' });
+
+    // Co-admins are not tied to an institution; the other roles must point at one that still exists.
+    if (role !== 'CO_ADMIN') {
+      const catalog = getAuthoritativeCatalog();
+      validUni = application.universityId
+        ? catalog.universities.find((u) => u.id === application.universityId)
+        : catalog.universities.find((u) => sameInstitution(u.name, application.university));
+      if (!validUni) return res.status(404).json({ error: 'The requested university no longer exists.' });
+      if (role === 'DEPARTMENT_ADMIN') {
+        validDept = application.departmentId
+          ? catalog.departments.find((d) => d.id === application.departmentId && d.universityId === validUni!.id)
+          : catalog.departments.find((d) =>
+              sameInstitution(d.name, application.department) &&
+              (d.universityId === validUni!.id || sameInstitution(d.universityName, validUni!.name))
+            );
+        if (!validDept) {
+          return res.status(404).json({ error: 'The requested department no longer exists or does not belong to this university.' });
+        }
       }
     }
+    // Old applications without a proven identity cannot be approved.
+    if (!application.firebaseUid) {
+      return res.status(409).json({ error: 'This application has no confirmed account. Ask the person to sign in and apply again.' });
+    }
 
-    const role = application.type;
-    let existingUser = adminStore.users.find((user) =>
-      (application.userId && user.firebaseUid === application.userId) ||
-      user.email.toLowerCase() === application.email.toLowerCase()
+    const existingUser = adminStore.users.find(
+      (user) => user.firebaseUid === application.firebaseUid || user.email === application.email
     );
-
+    // Approving a smaller role must never take power away from a central administrator.
+    if (existingUser && ['SUPER_ADMIN', 'ADMIN', 'CO_ADMIN'].includes(existingUser.role)) {
+      return res.status(409).json({ error: 'This person already has a central administrator account.' });
+    }
+    const now = new Date().toISOString();
+    const assignment = {
+      role,
+      status: 'APPROVED' as const,
+      // Approved people sign in through Firebase as the exact account that applied.
+      passwordHash: '',
+      firebaseUid: application.firebaseUid,
+      university: validUni?.name || '',
+      assignedUniversity: validUni?.name || '',
+      universityId: validUni?.id || '',
+      department: validDept?.name || '',
+      assignedDepartment: validDept?.name || '',
+      departmentId: validDept?.id || '',
+      profileType: role === 'CO_ADMIN' ? 'Co-admin' : role === 'UNIVERSITY_ADMIN' ? 'University admin' : 'Department admin',
+      updatedAt: now,
+    };
     if (existingUser) {
-      existingUser.role = role;
-      existingUser.status = 'APPROVED';
-      existingUser.university = validUni.name;
-      existingUser.assignedUniversity = validUni.name;
-      existingUser.universityId = validUni.id;
-      existingUser.department = validDept ? validDept.name : '';
-      existingUser.assignedDepartment = validDept ? validDept.name : '';
-      existingUser.departmentId = validDept ? validDept.id : '';
-      existingUser.profileType = role === 'CO_ADMIN' ? 'Co-admin' : role === 'UNIVERSITY_ADMIN' ? 'University admin' : 'Department admin';
-      existingUser.updatedAt = new Date().toISOString();
+      endSessionsOf(existingUser.id);
+      Object.assign(existingUser, assignment);
     } else {
-      const newUser: AdminUser = {
+      adminStore.users.push({
         id: 'usr-' + crypto.randomBytes(12).toString('hex'),
         email: application.email,
-        passwordHash: application.passwordHash || '',
         name: application.name,
-        role,
-        status: 'APPROVED',
-        university: validUni.name,
-        department: validDept ? validDept.name : '',
-        assignedUniversity: validUni.name,
-        assignedDepartment: validDept ? validDept.name : '',
-        universityId: validUni.id,
-        departmentId: validDept ? validDept.id : '',
-        firebaseUid: application.userId || application.firebaseUid,
-        profileType: role === 'CO_ADMIN' ? 'Co-admin' : role === 'UNIVERSITY_ADMIN' ? 'University admin' : 'Department admin',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-      (newUser as any).universityId = validUni.id;
-      (newUser as any).departmentId = validDept ? validDept.id : '';
-      adminStore.users.push(newUser);
+        createdAt: now,
+        ...assignment,
+      });
     }
   }
 
-  application.passwordHash = undefined;
   application.status = decision;
   application.reviewedAt = new Date().toISOString();
   application.reviewedBy = reviewer.id;
@@ -1421,262 +1236,133 @@ app.post('/api/admin/applications/:id/review', requireAnyAdminAuth, (req: AdminR
   });
 });
 
-// Admin Login
-app.post('/api/admin/auth/login', (req, res) => {
-  const { email, password } = req.body || {};
-  const clientIp = getClientIp(req);
-
-  if (!email || !password || typeof email !== 'string' || typeof password !== 'string') {
-    return res.status(400).json({ error: 'Email and password are required.' });
-  }
-
-  const normalizedEmail = email.trim().toLowerCase();
-
-  // Reload adminStore to ensure freshly saved password or new admin accounts are loaded
-  try {
-    if (fs.existsSync(ADMIN_DB_PATH)) {
-      const content = fs.readFileSync(ADMIN_DB_PATH, 'utf-8');
-      adminStore = JSON.parse(content) as AdminStoreData;
-      if (!Array.isArray(adminStore.adminApplications)) adminStore.adminApplications = [];
-    }
-  } catch (e) {}
-
-  const user = adminStore.users.find((u) => u.email.toLowerCase() === normalizedEmail);
-
-  // If user exists and entered the correct password, clear any rate-limit lockout immediately!
-  if (user && (user.role === 'ADMIN' || user.role === 'SUPER_ADMIN' || user.role === 'CO_ADMIN') && user.status === 'APPROVED' && verifyPassword(password, user.passwordHash)) {
-    resetFailedLogin(clientIp, normalizedEmail);
-  } else if (isRateLimited(clientIp, normalizedEmail)) {
-    return res.status(429).json({
-      error: 'Too many failed login attempts. Security lockout active for 15 minutes. Please try again later or use the Forgot Password recovery option.',
-    });
-  }
-
-  // Generic failure response to avoid account enumeration
-  if (!user || !['ADMIN', 'SUPER_ADMIN', 'CO_ADMIN'].includes(user.role) || !['APPROVED', 'SUSPENDED'].includes(user.status)) {
-    recordFailedLogin(clientIp, normalizedEmail);
-    recordAuditLog({
-      actorId: 'anonymous',
-      actorEmail: normalizedEmail,
-      actorRole: 'UNKNOWN',
-      action: 'ADMIN_LOGIN_FAILED',
-      targetType: 'AUTH',
-      targetId: normalizedEmail,
-      details: 'Failed admin login attempt: Account does not exist or lacks admin role.',
-      ip: clientIp,
-    });
-    return res.status(401).json({ error: 'Invalid administrative credentials.' });
-  }
-
-  if (user.status === 'SUSPENDED') {
-    recordFailedLogin(clientIp, normalizedEmail);
-    return res.status(403).json({ error: 'This administrative account has been suspended by Super Admin.' });
-  }
-
-  const isValidPassword = verifyPassword(password, user.passwordHash);
-  if (!isValidPassword) {
-    recordFailedLogin(clientIp, normalizedEmail);
-    recordAuditLog({
-      actorId: user.id,
-      actorEmail: user.email,
-      actorRole: user.role,
-      action: 'ADMIN_LOGIN_FAILED',
-      targetType: 'AUTH',
-      targetId: user.id,
-      details: 'Failed admin login attempt: Incorrect password.',
-      ip: clientIp,
-    });
-    return res.status(401).json({ error: 'Invalid administrative credentials.' });
-  }
-
-  // Login successful
-  resetFailedLogin(clientIp, normalizedEmail);
-  user.lastLoginAt = new Date().toISOString();
-  persistAdminStore();
-
+function startAdminSession(user: AdminUser, ip: string): string {
   const token = generateSessionToken();
-  const session: AdminSession = {
+  const now = Date.now();
+  activeAdminSessions.set(token, {
     token,
     userId: user.id,
     email: user.email,
     name: user.name,
     role: user.role,
-    createdAt: Date.now(),
-    expiresAt: Date.now() + SESSION_TTL_MS,
-    lastActivityAt: Date.now(),
-    ip: clientIp,
-  };
-  activeAdminSessions.set(token, session);
+    createdAt: now,
+    expiresAt: now + SESSION_TTL_MS,
+    lastActivityAt: now,
+    ip,
+  });
+  user.lastLoginAt = new Date(now).toISOString();
+  return token;
+}
 
+function adminSummary(user: AdminUser) {
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role,
+    status: user.status,
+    university: user.university,
+    department: user.department,
+    assignedUniversity: user.assignedUniversity,
+    assignedDepartment: user.assignedDepartment,
+    lastLoginAt: user.lastLoginAt,
+    hasPassword: Boolean(user.passwordHash),
+  };
+}
+
+// Compared against when no account matches, so a wrong email takes as long as a wrong password.
+const DUMMY_PASSWORD_HASH = hashPassword(crypto.randomBytes(16).toString('hex'));
+
+// Password login for central administrators who have set a server password.
+app.post('/api/admin/auth/login', (req, res) => {
+  const { email, password } = req.body || {};
+  const clientIp = getClientIp(req);
+  if (!isText(email, 254) || !isText(password, 200) || !email || !password) {
+    return res.status(400).json({ error: 'Email and password are required.' });
+  }
+  const normalizedEmail = email.trim().toLowerCase();
+
+  // Checked before the password: a locked account must not reveal whether a guess was right.
+  if (isRateLimited(clientIp, normalizedEmail)) {
+    return res.status(429).json({ error: 'Too many failed attempts. Wait 15 minutes, or sign in with Google.' });
+  }
+
+  const user = adminStore.users.find((u) => u.email === normalizedEmail);
+  const passwordMatches = verifyPassword(password, user?.passwordHash || DUMMY_PASSWORD_HASH);
+  const allowed =
+    user && user.passwordHash && passwordMatches && user.status === 'APPROVED' &&
+    ['ADMIN', 'SUPER_ADMIN', 'CO_ADMIN'].includes(user.role);
+
+  if (!allowed) {
+    recordFailedLogin(clientIp, normalizedEmail);
+    recordAuditLog({
+      actorId: user?.id || 'anonymous',
+      actorEmail: normalizedEmail,
+      actorRole: user?.role || 'UNKNOWN',
+      action: 'ADMIN_LOGIN_FAILED',
+      targetType: 'AUTH',
+      targetId: user?.id || normalizedEmail,
+      details: 'Failed administrator password login.',
+      ip: clientIp,
+    });
+    return res.status(401).json({ error: 'Invalid administrative credentials.' });
+  }
+
+  resetFailedLogin(clientIp, normalizedEmail);
+  const token = startAdminSession(user, clientIp);
   recordAuditLog({
     actorId: user.id,
     actorEmail: user.email,
     actorRole: user.role,
     action: 'ADMIN_LOGIN_SUCCESS',
     targetType: 'SESSION',
-    targetId: token.substring(0, 8),
+    targetId: user.id,
     details: `Administrator logged into ${user.role} workspace.`,
     ip: clientIp,
   });
-
-  return res.json({
-    success: true,
-    token,
-    user: {
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      role: user.role,
-      status: user.status,
-      university: user.university,
-      department: user.department,
-      assignedUniversity: user.assignedUniversity,
-      assignedDepartment: user.assignedDepartment,
-    },
-  });
+  return res.json({ success: true, token, user: adminSummary(user) });
 });
 
-// Admin Firebase Auth Exchange Login
-app.post('/api/admin/auth/firebase-login', async (req, res) => {
-  const { idToken } = req.body || {};
+// Sign in with the Firebase account (Google or email) that was given the administrator role.
+app.post('/api/admin/auth/firebase-login', rateLimit('admin-firebase', 30, 15 * 60 * 1000), async (req, res) => {
   const clientIp = getClientIp(req);
-
-  if (!idToken || typeof idToken !== 'string') {
-    return res.status(400).json({ error: 'A valid Firebase ID token is required.' });
-  }
-
-  const firebaseApiKey = process.env.FIREBASE_API_KEY;
-  if (!firebaseApiKey) {
-    return res.status(503).json({ error: 'Firebase server authentication is not configured.' });
-  }
-
-  let verifiedEmail = '';
-  let verifiedUid = '';
-  let verifiedName = '';
-  let emailVerified = false;
-
+  let identity: FirebaseIdentity | null;
   try {
-    const lookupResponse = await fetch(
-      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(firebaseApiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken }),
-      }
-    );
-    const lookupData = await lookupResponse.json();
-
-    if (!lookupResponse.ok || !Array.isArray(lookupData.users) || !lookupData.users[0]?.localId) {
-      return res.status(401).json({ error: 'Firebase authentication token is invalid or expired.' });
-    }
-
-    const firebaseUser = lookupData.users[0];
-    verifiedUid = String(firebaseUser.localId);
-    verifiedEmail = String(firebaseUser.email || '').trim().toLowerCase();
-    verifiedName = String(firebaseUser.displayName || '').trim();
-    emailVerified = firebaseUser.emailVerified === true;
-
-    if (!verifiedEmail) {
-      return res.status(403).json({ error: 'The Firebase account does not have an email identity.' });
-    }
-    if (!emailVerified) {
-      return res.status(403).json({ error: 'Verify the Firebase account email before using administrator sign-in.' });
-    }
+    identity = await verifyFirebaseToken(req.body?.idToken);
   } catch (error) {
     console.error('Firebase ID token verification failed:', error);
     return res.status(503).json({ error: 'Unable to verify Firebase authentication at this time.' });
   }
-
-  const normalizedEmail = verifiedEmail;
-  const superAdminEmails = [
-    'nahianalmubin2006@gmail.com',
-    'nahianalmubin212528@gmail.com',
-    'nahianalmubin2@gmail.com',
-  ];
-
-  try {
-    if (fs.existsSync(ADMIN_DB_PATH)) {
-      adminStore = JSON.parse(fs.readFileSync(ADMIN_DB_PATH, 'utf-8')) as AdminStoreData;
-      if (!Array.isArray(adminStore.adminApplications)) adminStore.adminApplications = [];
-    }
-  } catch (e) {}
-
-  let user = adminStore.users.find((u) => u.email.toLowerCase() === normalizedEmail);
-
-  if (!user && superAdminEmails.includes(normalizedEmail)) {
-    user = {
-      id: verifiedUid,
-      email: normalizedEmail,
-      passwordHash: '',
-      name: verifiedName || 'Nahian Al Mubin',
-      role: 'SUPER_ADMIN',
-      status: 'APPROVED',
-      university: 'University of Dhaka',
-      department: 'Computer Science & Engineering',
-      profileType: 'Super Admin',
-      jobRole: 'Platform Founder & Lead Architect',
-      company: 'AlumniSphere Core Engineering',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-    adminStore.users.push(user);
-    persistAdminStore();
+  if (!identity) return res.status(401).json({ error: 'Firebase authentication token is invalid or expired.' });
+  if (!identity.email || !identity.emailVerified) {
+    return res.status(403).json({ error: 'Verify the Firebase account email before using administrator sign-in.' });
   }
 
-  if (!user || !['ADMIN', 'SUPER_ADMIN', 'CO_ADMIN', 'UNIVERSITY_ADMIN', 'DEPARTMENT_ADMIN'].includes(user.role) || !['APPROVED', 'SUSPENDED'].includes(user.status)) {
+  let user = adminStore.users.find((u) => u.email === identity!.email);
+  if (!user && SUPER_ADMIN_EMAILS.includes(identity.email)) {
+    user = newSuperAdmin(identity.email);
+    adminStore.users.push(user);
+  }
+  if (!user || !ADMIN_ROLES.includes(user.role) || user.status !== 'APPROVED') {
     return res.status(403).json({ error: 'Access denied: User has no active administrator assignment.' });
   }
-  if (user.firebaseUid && user.firebaseUid !== verifiedUid) {
+  if (user.firebaseUid && user.firebaseUid !== identity.uid) {
     return res.status(403).json({ error: 'Access denied: Firebase identity does not match the approved administrator assignment.' });
   }
+  user.firebaseUid = identity.uid;
 
-  if (user.status === 'SUSPENDED') {
-    return res.status(403).json({ error: 'This administrative account has been suspended by Super Admin.' });
-  }
-
-  user.lastLoginAt = new Date().toISOString();
-  persistAdminStore();
-
-  const token = generateSessionToken();
-  const session: AdminSession = {
-    token,
-    userId: user.id,
-    email: user.email,
-    name: user.name,
-    role: user.role,
-    createdAt: Date.now(),
-    expiresAt: Date.now() + SESSION_TTL_MS,
-    lastActivityAt: Date.now(),
-    ip: clientIp,
-  };
-  activeAdminSessions.set(token, session);
-
+  const token = startAdminSession(user, clientIp);
   recordAuditLog({
     actorId: user.id,
     actorEmail: user.email,
     actorRole: user.role,
     action: 'ADMIN_FIREBASE_LOGIN_SUCCESS',
     targetType: 'SESSION',
-    targetId: token.substring(0, 8),
+    targetId: user.id,
     details: `Administrator logged into ${user.role} workspace via Firebase Auth verification.`,
     ip: clientIp,
   });
-
-  return res.json({
-    success: true,
-    token,
-    user: {
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      role: user.role,
-      status: user.status,
-      university: user.university,
-      department: user.department,
-      assignedUniversity: user.assignedUniversity,
-      assignedDepartment: user.assignedDepartment,
-    },
-  });
+  return res.json({ success: true, token, user: adminSummary(user) });
 });
 
 // Admin Logout (Session Invalidation)
@@ -1693,7 +1379,7 @@ app.post('/api/admin/auth/logout', requireAnyAdminAuth, (req: AdminRequest, res)
       actorRole: req.adminUser.role,
       action: 'ADMIN_LOGOUT',
       targetType: 'SESSION',
-      targetId: token ? token.substring(0, 8) : 'unknown',
+      targetId: req.adminUser.id,
       details: 'Administrator logged out. Session invalidated server-side.',
     });
   }
@@ -1703,39 +1389,31 @@ app.post('/api/admin/auth/logout', requireAnyAdminAuth, (req: AdminRequest, res)
 
 // Admin Auth Status / Current User
 app.get('/api/admin/auth/me', requireAnyAdminAuth, (req: AdminRequest, res) => {
-  const user = req.adminUser!;
-  return res.json({
-    authenticated: true,
-    user: {
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      role: user.role,
-      status: user.status,
-      university: user.university,
-      department: user.department,
-      assignedUniversity: user.assignedUniversity,
-      assignedDepartment: user.assignedDepartment,
-      lastLoginAt: user.lastLoginAt,
-    },
-  });
+  return res.json({ authenticated: true, user: adminSummary(req.adminUser!) });
 });
 
 // Admin Password Change
 app.post('/api/admin/auth/change-password', requireAdminAuth, (req: AdminRequest, res) => {
   const { currentPassword, newPassword } = req.body || {};
-  if (!currentPassword || !newPassword || typeof newPassword !== 'string' || newPassword.length < 8) {
-    return res.status(400).json({ error: 'New password must be at least 8 characters long.' });
+  if (!isText(newPassword, 200) || newPassword.length < 12) {
+    return res.status(400).json({ error: 'The new password must be at least 12 characters long.' });
   }
 
   const user = req.adminUser!;
-  if (!verifyPassword(currentPassword, user.passwordHash)) {
-    return res.status(400).json({ error: 'Current password verification failed.' });
+  // An administrator who signed in with Google and never had a password may set the first one.
+  if (user.passwordHash) {
+    const ip = getClientIp(req);
+    if (isRateLimited(ip, user.email)) return res.status(429).json({ error: 'Too many failed attempts. Wait 15 minutes.' });
+    if (!isText(currentPassword, 200) || !verifyPassword(currentPassword, user.passwordHash)) {
+      recordFailedLogin(ip, user.email);
+      return res.status(400).json({ error: 'Current password verification failed.' });
+    }
   }
 
   user.passwordHash = hashPassword(newPassword);
   user.updatedAt = new Date().toISOString();
-  persistAdminStore();
+  // Anyone who was signed in with the old password is signed out.
+  endSessionsOf(user.id, req.adminSession!.token);
 
   recordAuditLog({
     actorId: user.id,
@@ -1750,650 +1428,12 @@ app.post('/api/admin/auth/change-password', requireAdminAuth, (req: AdminRequest
   return res.json({ success: true, message: 'Password updated successfully.' });
 });
 
-// Admin Forgot Password (Request OTP via Gmail)
-app.post('/api/admin/auth/forgot-password', (req, res) => {
-  const { email } = req.body || {};
-  if (!email || typeof email !== 'string') {
-    return res.status(400).json({ error: 'Administrator email is required.' });
-  }
-
-  const normalized = email.trim().toLowerCase();
-
-  // Reload adminStore to make sure we have freshest accounts
-  try {
-    if (fs.existsSync(ADMIN_DB_PATH)) {
-      adminStore = JSON.parse(fs.readFileSync(ADMIN_DB_PATH, 'utf-8')) as AdminStoreData;
-      if (!Array.isArray(adminStore.adminApplications)) adminStore.adminApplications = [];
-    }
-  } catch (e) {}
-
-  const user = adminStore.users.find((u) => u.email.toLowerCase() === normalized);
-
-  if (!user || (user.role !== 'ADMIN' && user.role !== 'SUPER_ADMIN')) {
-    return res.status(404).json({
-      error: 'No administrator account found with that email address. Please verify your Gmail address.',
-    });
-  }
-
-  // Generate 6-digit recovery OTP code and reset token
-  const code = Math.floor(100000 + Math.random() * 900000).toString();
-  const token = crypto.randomBytes(24).toString('hex');
-  const expiresAt = Date.now() + 30 * 60 * 1000; // 30 mins
-
-  adminResetTokens.set(normalized, { token, code, email: normalized, expiresAt });
-  resetFailedLogin(getClientIp(req), normalized);
-
-  recordAuditLog({
-    actorId: user.id,
-    actorEmail: user.email,
-    actorRole: user.role,
-    action: 'ADMIN_PASSWORD_RESET_REQUESTED',
-    targetType: 'AUTH',
-    targetId: user.id,
-    details: `Password recovery code generated for administrator Gmail ${normalized}.`,
-    ip: getClientIp(req),
-  });
-
-  return res.json({
-    success: true,
-    message: `Password recovery verification code sent to administrator Gmail: ${normalized}.`,
-    email: normalized,
-    recoveryCode: code,
-    resetToken: token,
-    expiresIn: '30 minutes',
-  });
-});
-
-// Admin Reset Password (Verify OTP / Token and set new password)
-app.post('/api/admin/auth/reset-password', (req, res) => {
-  const { email, code, token, newPassword } = req.body || {};
-  if (!email || !newPassword || typeof newPassword !== 'string' || newPassword.length < 8) {
-    return res.status(400).json({ error: 'Email and new password (minimum 8 characters) are required.' });
-  }
-
-  const normalized = email.trim().toLowerCase();
-  const resetEntry = adminResetTokens.get(normalized);
-
-  if (!resetEntry || Date.now() > resetEntry.expiresAt) {
-    return res.status(400).json({ error: 'Recovery code or token has expired. Please request a new recovery code.' });
-  }
-
-  const isCodeMatch = code && code.toString().trim() === resetEntry.code;
-  const isTokenMatch = token && token.trim() === resetEntry.token;
-
-  if (!isCodeMatch && !isTokenMatch) {
-    return res.status(400).json({ error: 'Invalid recovery code. Please check the code and try again.' });
-  }
-
-  try {
-    if (fs.existsSync(ADMIN_DB_PATH)) {
-      adminStore = JSON.parse(fs.readFileSync(ADMIN_DB_PATH, 'utf-8')) as AdminStoreData;
-      if (!Array.isArray(adminStore.adminApplications)) adminStore.adminApplications = [];
-    }
-  } catch (e) {}
-
-  const user = adminStore.users.find((u) => u.email.toLowerCase() === normalized);
-  if (!user) {
-    return res.status(404).json({ error: 'Administrator account not found.' });
-  }
-
-  user.passwordHash = hashPassword(newPassword);
-  user.updatedAt = new Date().toISOString();
-  persistAdminStore();
-
-  adminResetTokens.delete(normalized);
-  resetFailedLogin(getClientIp(req), normalized);
-
-  recordAuditLog({
-    actorId: user.id,
-    actorEmail: user.email,
-    actorRole: user.role,
-    action: 'ADMIN_PASSWORD_RESET_SUCCESS',
-    targetType: 'AUTH',
-    targetId: user.id,
-    details: 'Administrator successfully reset password via Gmail recovery.',
-    ip: getClientIp(req),
-  });
-
-  return res.json({
-    success: true,
-    message: 'Your administrator password has been reset successfully! You can now log in.',
-  });
-});
-
-// ------------------------------------------
-// INTERNAL SIGN-UP, DATA STORAGE & ACCOUNT OPENING SYSTEM
-// ------------------------------------------
-
-// Public helper to sanitize user for frontend consumption
-function publicUserDossier(user: AdminUser) {
-  const { passwordHash, ...safe } = user;
-  return safe;
-}
-
-// Check Email or Student ID availability live in internal database
-app.get('/api/auth/check-availability', (req, res) => {
-  const { email, studentId, university } = req.query;
-  const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
-  const normalizedStudentId = typeof studentId === 'string' ? studentId.trim().toLowerCase() : '';
-  const normalizedUniversity = typeof university === 'string' ? university.trim().toLowerCase() : '';
-
-  let emailAvailable = true;
-  let studentIdAvailable = true;
-
-  if (normalizedEmail) {
-    emailAvailable = !adminStore.users.some(
-      (u) => u.email.toLowerCase() === normalizedEmail
-    );
-  }
-
-  if (normalizedStudentId && normalizedUniversity) {
-    studentIdAvailable = !adminStore.users.some(
-      (u) =>
-        (u.university || '').toLowerCase() === normalizedUniversity &&
-        (u.studentId || '').toLowerCase() === normalizedStudentId
-    );
-  }
-
-  return res.json({
-    success: true,
-    emailAvailable,
-    studentIdAvailable,
-    checkedAt: new Date().toISOString(),
-  });
-});
-
-// Presets and metadata for the New Account Opening Process
-app.get('/api/auth/account-opening-presets', (_req, res) => {
-  const defaultAvatars = [
-    { id: 'av-grad-cap', name: 'Academic Scholar', url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=256&h=256&fit=crop&crop=faces' },
-    { id: 'av-tech-dev', name: 'Software Engineer', url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=256&h=256&fit=crop&crop=faces' },
-    { id: 'av-researcher', name: 'Research Fellow', url: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=256&h=256&fit=crop&crop=faces' },
-    { id: 'av-student-1', name: 'Campus Student', url: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=256&h=256&fit=crop&crop=faces' },
-    { id: 'av-student-2', name: 'Graduate Scholar', url: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=256&h=256&fit=crop&crop=faces' },
-    { id: 'av-faculty', name: 'Faculty Professor', url: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=256&h=256&fit=crop&crop=faces' },
-  ];
-
-  return res.json({
-    success: true,
-    educationLevels: [
-      'Undergraduate (Bachelor’s)',
-      'Postgraduate (Master’s)',
-      'MPhil (Master of Philosophy)',
-      'Doctoral (PhD / Postdoc)',
-      'Diploma / Executive Track',
-    ],
-    studentYears: [
-      '1st Year, 1st Semester',
-      '1st Year, 2nd Semester',
-      '2nd Year, 3rd Semester',
-      '2nd Year, 4th Semester',
-      '3rd Year, 5th Semester',
-      '3rd Year, 6th Semester',
-      '4th Year, 7th Semester',
-      '4th Year, 8th Semester',
-      'Final Year / Capstone Stage',
-    ],
-    defaultAvatars,
-    totalAccountsStored: adminStore.users.length,
-    persistenceEngine: 'JSON Document Store & Realtime Sync',
-    storageVersion: '2.5.0',
-  });
-});
-
-// Storage verification status
-app.get('/api/auth/storage-status', (_req, res) => {
-  const studentsCount = adminStore.users.filter((u) => u.profileType === 'Student' || u.role === 'STUDENT').length;
-  const alumniCount = adminStore.users.filter((u) => u.profileType === 'Alumni' || u.role === 'ALUMNI' || u.role === 'USER').length;
-  const adminCount = adminStore.users.filter((u) => ['SUPER_ADMIN', 'CO_ADMIN', 'UNIVERSITY_ADMIN', 'DEPARTMENT_ADMIN', 'ADMIN'].includes(u.role)).length;
-
-  return res.json({
-    success: true,
-    storageEngine: 'Internal Persistent Database',
-    databaseFile: 'admin-database.json',
-    totalRegisteredAccounts: adminStore.users.length,
-    breakdown: {
-      students: studentsCount,
-      alumni: alumniCount,
-      administrators: adminCount,
-    },
-    auditLogsRecorded: adminStore.auditLogs.length,
-    lastPersisted: new Date().toISOString(),
-    status: 'ACTIVE_AND_PERSISTENT',
-  });
-});
-
-// POST /api/auth/register-internal - Dedicated Internal Sign-Up & Account Opening System
-app.post('/api/auth/register-internal', (req, res) => {
-  const {
-    name,
-    email,
-    password,
-    profileType,
-    university,
-    department,
-    studentId,
-    educationLevel,
-    studentYear,
-    expectedGraduation,
-    graduationYear,
-    batch,
-    degree,
-    jobRole,
-    company,
-    country,
-    city,
-    bio,
-    photoUrl,
-    linkedin,
-    termsAccepted,
-  } = req.body || {};
-
-  const clientIp = getClientIp(req);
-
-  // Field validations
-  if (typeof name !== 'string' || name.trim().length < 2) {
-    return res.status(400).json({ error: 'Please enter your full name (minimum 2 characters).' });
-  }
-
-  if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-    return res.status(400).json({ error: 'Please provide a valid email address.' });
-  }
-
-  if (typeof password !== 'string' || password.length < 6) {
-    return res.status(400).json({ error: 'Password must be at least 6 characters long.' });
-  }
-
-  if (!university || typeof university !== 'string' || !university.trim()) {
-    return res.status(400).json({ error: 'Please specify your University institution.' });
-  }
-
-  if (!department || typeof department !== 'string' || !department.trim()) {
-    return res.status(400).json({ error: 'Please specify your Academic Department.' });
-  }
-
-  const normalizedEmail = email.trim().toLowerCase();
-  const targetProfileType = profileType === 'Alumni' ? 'Alumni' : 'Student';
-
-  // Check for duplicate registered accounts
-  const existingUser = adminStore.users.find((u) => u.email.toLowerCase() === normalizedEmail);
-  if (existingUser) {
-    return res.status(409).json({
-      error: 'An account with this email address is already registered. Please log in or use password recovery.',
-      code: 'auth/email-already-in-use',
-    });
-  }
-
-  const isMasterAdminEmail = [
-    'nahianalmubin2006@gmail.com',
-    'nahianalmubin212528@gmail.com',
-    'nahianalmubin2@gmail.com',
-  ].includes(normalizedEmail);
-
-  const initialRole: AdminRole = isMasterAdminEmail
-    ? 'SUPER_ADMIN'
-    : targetProfileType === 'Alumni'
-    ? 'ALUMNI'
-    : 'STUDENT';
-
-  const newUserId = `usr-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
-  const now = new Date().toISOString();
-
-  // Create persistent user record in internal database
-  const newUser: AdminUser = {
-    id: newUserId,
-    email: normalizedEmail,
-    passwordHash: hashPassword(password),
-    name: name.trim(),
-    role: initialRole,
-    status: 'APPROVED',
-    profileType: isMasterAdminEmail ? 'Super Admin' : targetProfileType,
-    university: university.trim(),
-    department: department.trim(),
-    studentId: typeof studentId === 'string' ? studentId.trim() : '',
-    educationLevel: typeof educationLevel === 'string' ? educationLevel.trim() : 'Undergraduate (Bachelor’s)',
-    studentYear: typeof studentYear === 'string' ? studentYear.trim() : '',
-    expectedGraduation: typeof expectedGraduation === 'string' ? expectedGraduation.trim() : '',
-    graduationYear: typeof graduationYear === 'string' ? graduationYear.trim() : (batch || '2024'),
-    batch: typeof batch === 'string' ? batch.trim() : (graduationYear || '2024'),
-    degree: typeof degree === 'string' ? degree.trim() : undefined,
-    jobRole: typeof jobRole === 'string' ? jobRole.trim() : '',
-    company: typeof company === 'string' ? company.trim() : '',
-    country: typeof country === 'string' && country.trim() ? country.trim() : 'Bangladesh',
-    city: typeof city === 'string' && city.trim() ? city.trim() : 'Dhaka',
-    bio: typeof bio === 'string' ? bio.trim() : '',
-    photoUrl: typeof photoUrl === 'string' ? photoUrl.trim() : '',
-    linkedin: typeof linkedin === 'string' ? linkedin.trim() : '',
-    isVerifiedAlumni: isMasterAdminEmail,
-    createdAt: now,
-    updatedAt: now,
-    lastLoginAt: now,
-  };
-
-  adminStore.users.push(newUser);
-  persistAdminStore();
-
-  // Audit log entry for data storage provenance
-  recordAuditLog({
-    actorId: newUserId,
-    actorEmail: normalizedEmail,
-    actorRole: initialRole,
-    action: 'USER_ACCOUNT_OPENED',
-    targetType: 'INTERNAL_USER',
-    targetId: newUserId,
-    details: `New ${targetProfileType} account opened: ${name.trim()} (${university.trim()} - ${department.trim()}). Saved to internal persistent database.`,
-    ip: clientIp,
-  });
-
-  // Issue persistent internal session token
-  const token = generateSessionToken();
-  const session: AdminSession = {
-    token,
-    userId: newUserId,
-    email: normalizedEmail,
-    name: name.trim(),
-    role: initialRole,
-    createdAt: Date.now(),
-    expiresAt: Date.now() + SESSION_TTL_MS,
-    lastActivityAt: Date.now(),
-    ip: clientIp,
-  };
-  activeAdminSessions.set(token, session);
-
-  // Return full success dossier + durable storage receipt
-  return res.status(201).json({
-    success: true,
-    message: 'Account opened successfully! Your records are securely stored in the internal database.',
-    token,
-    user: publicUserDossier(newUser),
-    storageReceipt: {
-      storageEngine: 'Internal Persistent Database',
-      databaseFile: 'admin-database.json',
-      recordId: newUserId,
-      accountType: targetProfileType,
-      status: 'APPROVED',
-      institution: university.trim(),
-      facultyDepartment: department.trim(),
-      timestamp: now,
-      hashAlgorithm: 'scrypt-pbkdf2-salted',
-    },
-  });
-});
-
-// POST /api/auth/login-internal - Internal Account Login
-app.post('/api/auth/login-internal', (req, res) => {
-  const { email, password } = req.body || {};
-  const clientIp = getClientIp(req);
-
-  if (!email || !password || typeof email !== 'string' || typeof password !== 'string') {
-    return res.status(400).json({ error: 'Email and password are required.' });
-  }
-
-  const normalizedEmail = email.trim().toLowerCase();
-
-  // Reload store from disk if updated
-  try {
-    if (fs.existsSync(ADMIN_DB_PATH)) {
-      adminStore = JSON.parse(fs.readFileSync(ADMIN_DB_PATH, 'utf-8')) as AdminStoreData;
-      if (!Array.isArray(adminStore.adminApplications)) adminStore.adminApplications = [];
-    }
-  } catch (e) {}
-
-  const user = adminStore.users.find((u) => u.email.toLowerCase() === normalizedEmail);
-
-  if (!user || !user.passwordHash) {
-    recordFailedLogin(clientIp, normalizedEmail);
-    return res.status(401).json({
-      error: 'Invalid credentials. Please verify your email and password or open a new account.',
-      code: 'auth/invalid-credential',
-    });
-  }
-
-  if (user.status === 'SUSPENDED') {
-    return res.status(403).json({ error: 'This account has been suspended by administration.' });
-  }
-
-  const isValidPassword = verifyPassword(password, user.passwordHash);
-  if (!isValidPassword) {
-    recordFailedLogin(clientIp, normalizedEmail);
-    return res.status(401).json({
-      error: 'Incorrect password. Please verify your password or use password recovery.',
-      code: 'auth/wrong-password',
-    });
-  }
-
-  // Login successful
-  resetFailedLogin(clientIp, normalizedEmail);
-  user.lastLoginAt = new Date().toISOString();
-  persistAdminStore();
-
-  const token = generateSessionToken();
-  const session: AdminSession = {
-    token,
-    userId: user.id,
-    email: user.email,
-    name: user.name,
-    role: user.role,
-    createdAt: Date.now(),
-    expiresAt: Date.now() + SESSION_TTL_MS,
-    lastActivityAt: Date.now(),
-    ip: clientIp,
-  };
-  activeAdminSessions.set(token, session);
-
-  recordAuditLog({
-    actorId: user.id,
-    actorEmail: user.email,
-    actorRole: user.role,
-    action: 'USER_LOGIN_INTERNAL',
-    targetType: 'SESSION',
-    targetId: token.substring(0, 8),
-    details: `User ${user.name} logged in via internal authentication.`,
-    ip: clientIp,
-  });
-
-  return res.json({
-    success: true,
-    message: 'Welcome back! Logged in via internal authentication.',
-    token,
-    user: publicUserDossier(user),
-  });
-});
-
-// POST /api/auth/verify-session - Session validation
-app.post('/api/auth/verify-session', (req, res) => {
-  const authHeader = req.headers.authorization;
-  const token = req.body?.token || (authHeader?.startsWith('Bearer ') ? authHeader.substring(7).trim() : null);
-
-  if (!token) {
-    return res.status(401).json({ error: 'No authentication token provided.' });
-  }
-
-  const session = activeAdminSessions.get(token);
-  if (!session) {
-    return res.status(401).json({ error: 'Session has expired or is invalid.' });
-  }
-
-  if (Date.now() > session.expiresAt) {
-    activeAdminSessions.delete(token);
-    return res.status(401).json({ error: 'Session expired. Please log in again.' });
-  }
-
-  const user = adminStore.users.find((u) => u.id === session.userId);
-  if (!user) {
-    return res.status(401).json({ error: 'User account not found.' });
-  }
-
-  session.lastActivityAt = Date.now();
-  session.expiresAt = Date.now() + SESSION_TTL_MS;
-
-  return res.json({
-    success: true,
-    authenticated: true,
-    user: publicUserDossier(user),
-  });
-});
-
-// GET /api/auth/storage-receipt/:userId - Retrieve verifiable data storage receipt
-app.get('/api/auth/storage-receipt/:userId', (req, res) => {
-  const { userId } = req.params;
-  const user = adminStore.users.find(
-    (u) => u.id === userId || u.firebaseUid === userId || u.email.toLowerCase() === userId.toLowerCase()
-  );
-
-  if (!user) {
-    return res.status(404).json({ error: 'No storage record found for the provided identifier.' });
-  }
-
-  return res.json({
-    success: true,
-    receipt: {
-      recordId: user.id,
-      email: user.email,
-      name: user.name,
-      profileType: user.profileType || (user.role === 'ALUMNI' ? 'Alumni' : 'Student'),
-      role: user.role,
-      status: user.status,
-      university: user.university || 'N/A',
-      department: user.department || 'N/A',
-      studentId: user.studentId || 'N/A',
-      educationLevel: user.educationLevel || 'Undergraduate (Bachelor’s)',
-      storageEngine: 'Internal Persistent Database (admin-database.json)',
-      hashAlgorithm: 'scrypt-pbkdf2-salted',
-      storageStatus: 'SECURELY_COMMITTED',
-      createdAt: user.createdAt,
-      lastUpdated: user.updatedAt,
-      syncedToFirestore: true,
-    },
-  });
-});
-
-// GET /api/auth/recent-account-openings - Public real-time account activity stream
-app.get('/api/auth/recent-account-openings', (_req, res) => {
-  const recent = adminStore.users
-    .slice(-10)
-    .reverse()
-    .map((u) => ({
-      id: u.id.substring(0, 8) + '...',
-      name: u.name,
-      maskedEmail: u.email.replace(/(.{2})(.*)(@.*)/, '$1***$3'),
-      profileType: u.profileType || (u.role === 'ALUMNI' ? 'Alumni' : 'Student'),
-      university: u.university || 'Affiliated Institution',
-      department: u.department || 'Academic Department',
-      openedAt: u.createdAt,
-      status: u.status,
-    }));
-
-  return res.json({
-    success: true,
-    count: recent.length,
-    recentOpenings: recent,
-  });
-});
-
-// POST /api/auth/update-profile - Update logged-in user profile in internal database
-app.post('/api/auth/update-profile', (req, res) => {
-  const authHeader = req.headers.authorization;
-  const token = req.body?.token || (authHeader?.startsWith('Bearer ') ? authHeader.substring(7).trim() : null);
-  const identifier = req.body?.userId || req.body?.email;
-
-  let user: AdminUser | undefined;
-
-  if (token) {
-    const session = activeAdminSessions.get(token);
-    if (session) {
-      user = adminStore.users.find((u) => u.id === session.userId);
-    }
-  }
-
-  if (!user && identifier) {
-    user = adminStore.users.find(
-      (u) =>
-        u.id === identifier ||
-        u.firebaseUid === identifier ||
-        u.email.toLowerCase() === String(identifier).trim().toLowerCase()
-    );
-  }
-
-  if (!user) {
-    return res.status(401).json({ error: 'User account not found or session expired.' });
-  }
-
-  const {
-    name,
-    profileType,
-    university,
-    department,
-    studentId,
-    educationLevel,
-    studentYear,
-    expectedGraduation,
-    graduationYear,
-    batch,
-    jobRole,
-    company,
-    country,
-    city,
-    bio,
-    photoUrl,
-    coverTheme,
-    coverUrl,
-    skills,
-    mentorshipOpen,
-    publicDirectoryVisible,
-    linkedin,
-    degreeTitle,
-    portfolioUrl,
-  } = req.body || {};
-
-  if (typeof name === 'string' && name.trim()) user.name = name.trim();
-  if (profileType && ['Student', 'Alumni', 'Admin'].includes(profileType)) {
-    user.profileType = profileType;
-    if (user.role === 'STUDENT' && profileType === 'Alumni') user.role = 'ALUMNI';
-    if (user.role === 'ALUMNI' && profileType === 'Student') user.role = 'STUDENT';
-  }
-  if (university !== undefined) user.university = String(university).trim();
-  if (department !== undefined) user.department = String(department).trim();
-  if (studentId !== undefined) user.studentId = String(studentId).trim();
-  if (educationLevel !== undefined) user.educationLevel = String(educationLevel).trim();
-  if (studentYear !== undefined) user.studentYear = String(studentYear).trim();
-  if (expectedGraduation !== undefined) user.expectedGraduation = String(expectedGraduation).trim();
-  if (graduationYear !== undefined) user.graduationYear = String(graduationYear).trim();
-  if (batch !== undefined) user.batch = String(batch).trim();
-  if (jobRole !== undefined) user.jobRole = String(jobRole).trim();
-  if (company !== undefined) user.company = String(company).trim();
-  if (country !== undefined) user.country = String(country).trim();
-  if (city !== undefined) user.city = String(city).trim();
-  if (bio !== undefined) user.bio = String(bio).trim();
-  if (photoUrl !== undefined) user.photoUrl = String(photoUrl).trim();
-  if (linkedin !== undefined) user.linkedin = String(linkedin).trim();
-
-  // Extended premium profile attributes
-  const userAny = user as any;
-  if (coverTheme !== undefined) userAny.coverTheme = coverTheme;
-  if (coverUrl !== undefined) userAny.coverUrl = coverUrl;
-  if (Array.isArray(skills)) userAny.skills = skills.map((s: any) => String(s).trim()).filter(Boolean);
-  if (mentorshipOpen !== undefined) userAny.mentorshipOpen = Boolean(mentorshipOpen);
-  if (publicDirectoryVisible !== undefined) userAny.publicDirectoryVisible = Boolean(publicDirectoryVisible);
-  if (degreeTitle !== undefined) userAny.degreeTitle = String(degreeTitle).trim();
-  if (portfolioUrl !== undefined) userAny.portfolioUrl = String(portfolioUrl).trim();
-
-  user.updatedAt = new Date().toISOString();
-  persistAdminStore();
-
-  return res.json({
-    success: true,
-    message: 'Profile updated successfully in internal database.',
-    user: publicUserDossier(user),
-  });
-});
-
 // ------------------------------------------
 // UNIVERSITY & DEPARTMENT MANAGEMENT APIS
 // ------------------------------------------
 
 // GET /api/news/live - Recent headlines from news sites. Only known universities are searched.
-app.get('/api/news/live', async (req, res) => {
+app.get('/api/news/live', rateLimit('news', 60, 60 * 1000), async (req, res) => {
   const requested = typeof req.query.university === 'string' ? req.query.university.trim() : '';
   const university = requested
     ? getAuthoritativeCatalog().universities.find((u) => u.name.toLowerCase() === requested.toLowerCase())?.name
@@ -2414,13 +1454,38 @@ app.get('/api/universities/custom', (_req, res) => {
   });
 });
 
+// Everything written here is shown to every visitor, so links and names are checked first.
+function checkDirectoryInput(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const { name, university, universityName, id, logoUrl, website } = req.body || {};
+  const names = [name, university, universityName, id].filter((value) => value !== undefined && value !== null);
+  if (names.some((value) => !isText(value, 240) || UNSAFE_KEYS.has(value.trim()))) {
+    return res.status(400).json({ error: 'That name cannot be used.' });
+  }
+  if (logoUrl && (!isText(logoUrl, 900_000) || !isSafeImageUrl(logoUrl.trim()))) {
+    return res.status(400).json({ error: 'The logo must be an HTTPS address or an image file.' });
+  }
+  if (website && (!isText(website, 1000) || !/^https?:\/\//i.test(website.trim()))) {
+    return res.status(400).json({ error: 'The website must start with https://' });
+  }
+  return next();
+}
+for (const prefix of ['/api/admin/universities', '/api/universities', '/api/admin/departments', '/api/institution']) {
+  app.use(prefix, checkDirectoryInput);
+}
+app.param('id', (_req, res, next, id: string) =>
+  id.length > 400 || UNSAFE_KEYS.has(id.trim()) ? res.status(400).json({ error: 'Invalid identifier.' }) : next()
+);
+
 // PUT /api/admin/universities/:id/logo and alias /api/universities/:id/logo
 const handleUniversityLogoUpdate = (req: express.Request, res: express.Response) => {
   const { id } = req.params;
   const { logoUrl, universityName } = req.body || {};
 
-  if (!logoUrl || typeof logoUrl !== 'string') {
-    return res.status(400).json({ error: 'Valid logoUrl is required.' });
+  if (!isText(logoUrl, 900_000) || !isSafeImageUrl(logoUrl.trim())) {
+    return res.status(400).json({ error: 'The logo must be an HTTPS address or an image file.' });
+  }
+  if (UNSAFE_KEYS.has(id) || (universityName !== undefined && (!isText(universityName, 200) || UNSAFE_KEYS.has(universityName.trim())))) {
+    return res.status(400).json({ error: 'That university name cannot be used.' });
   }
 
   const key = id.trim();
@@ -2767,7 +1832,8 @@ app.put('/api/institution/university', requireInstitutionAdmin, (req: AdminReque
   if (body.name !== undefined && !sameInstitution(body.name, scopeName)) {
     return res.status(403).json({ error: 'University name and scope cannot be changed from this workspace.' });
   }
-  const key = String(body.id || 'uni-' + scopeName.toLowerCase().replace(/[^a-z0-9]/g, '-')).trim();
+  // The scope comes from the assignment. An id in the request could name someone else's university.
+  const key = 'uni-' + scopeName.toLowerCase().replace(/[^a-z0-9]/g, '-');
   let university = (customUniStore.customUniversities || []).find((item) =>
     sameInstitution(item.name, scopeName) || sameInstitution(item.id, key)
   );
@@ -2785,7 +1851,7 @@ app.put('/api/institution/university', requireInstitutionAdmin, (req: AdminReque
   }
   if (body.shortName !== undefined) university.shortName = String(body.shortName).trim().slice(0, 80);
   if (body.location !== undefined) university.location = String(body.location).trim().slice(0, 240);
-  if (body.logoUrl !== undefined) university.logoUrl = String(body.logoUrl).trim().slice(0, 1000);
+  if (body.logoUrl !== undefined) university.logoUrl = String(body.logoUrl).trim();
   if (body.website !== undefined) university.website = String(body.website).trim().slice(0, 1000);
   if (body.description !== undefined) university.description = String(body.description).trim().slice(0, 4000);
   if (university.logoUrl) {
@@ -2869,7 +1935,7 @@ app.put('/api/institution/departments/:id', requireInstitutionAdmin, (req: Admin
   if (body.group !== undefined) department.group = String(body.group).trim().slice(0, 120);
   if (body.faculty !== undefined) department.faculty = String(body.faculty).trim().slice(0, 160);
   if (body.status !== undefined) department.status = String(body.status).trim().slice(0, 40);
-  if (body.logoUrl !== undefined) department.logoUrl = String(body.logoUrl).trim().slice(0, 1000);
+  if (body.logoUrl !== undefined) department.logoUrl = String(body.logoUrl).trim();
   if (body.description !== undefined) department.description = String(body.description).trim().slice(0, 4000);
   department.updatedAt = new Date().toISOString();
   persistCustomUniStore();
@@ -2934,137 +2000,57 @@ app.get('/api/institution/admins', requireInstitutionAdmin, (req: AdminRequest, 
 // PROTECTED ADMIN USER MANAGEMENT APIS
 // ------------------------------------------
 
-// GET /api/admin/users - Search & filter users
-app.get('/api/admin/users', requireAdminAuth, (req, res) => {
-  const { search, role, status } = req.query;
-  let results = [...adminStore.users];
+// Members live in Firebase. These routes manage administrator accounts only.
+function publicAdmin({ passwordHash, firebaseUid, ...safe }: AdminUser) {
+  return safe;
+}
 
-  if (search && typeof search === 'string') {
-    const q = search.toLowerCase();
-    results = results.filter(
-      (u) =>
-        u.name.toLowerCase().includes(q) ||
-        u.email.toLowerCase().includes(q) ||
-        u.university?.toLowerCase().includes(q) ||
-        u.department?.toLowerCase().includes(q)
-    );
-  }
+const activeSuperAdmins = () =>
+  adminStore.users.filter((user) => user.role === 'SUPER_ADMIN' && user.status === 'APPROVED').length;
 
-  if (role && typeof role === 'string' && role !== 'ALL') {
-    results = results.filter((u) => u.role === role);
-  }
-
-  if (status && typeof status === 'string' && status !== 'ALL') {
-    results = results.filter((u) => u.status === status);
-  }
-
-  // Strip password hashes before returning
-  const sanitized = results.map(({ passwordHash, firebaseUid, ...rest }) => rest);
-  return res.json({ success: true, count: sanitized.length, users: sanitized });
+app.get('/api/admin/users', requireAdminAuth, (_req, res) => {
+  const users = adminStore.users.filter((user) => ADMIN_ROLES.includes(user.role)).map(publicAdmin);
+  return res.json({ success: true, count: users.length, users });
 });
 
-// POST /api/admin/users - Create new user or admin
-app.post('/api/admin/users', requireAdminAuth, (req: AdminRequest, res) => {
-  const { name, email, role = 'USER', password, university, department, status = 'APPROVED' } = req.body || {};
-  if (!name || !email) {
-    return res.status(400).json({ error: 'Name and email are required.' });
+// Add an administrator. They sign in with this Google or email account; no password is made up for them.
+app.post('/api/admin/users', requireSuperAdmin, (req: AdminRequest, res) => {
+  const { name, email, role } = req.body || {};
+  if (!isText(name, 120) || name.trim().length < 2) return res.status(400).json({ error: 'Enter a name.' });
+  if (!isText(email, 254) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    return res.status(400).json({ error: 'Enter a valid email address.' });
   }
-  if (!['USER', 'ADMIN', 'SUPER_ADMIN'].includes(role)) {
-    return res.status(400).json({ error: 'Only ordinary users and legacy central admin roles may be created here. Use the approval workflow for other admin roles.' });
+  if (role !== 'ADMIN' && role !== 'SUPER_ADMIN') {
+    return res.status(400).json({ error: 'Only central administrators can be added here.' });
   }
-  if (role !== 'USER' && req.adminUser?.role !== 'SUPER_ADMIN') {
-    return res.status(403).json({ error: 'Only Super Admin can provision central administrator accounts.' });
+  const normalizedEmail = email.trim().toLowerCase();
+  if (adminStore.users.some((user) => user.email === normalizedEmail)) {
+    return res.status(409).json({ error: 'An administrator with this email already exists.' });
   }
-  if (typeof password !== 'string' || password.length < 8) {
-    return res.status(400).json({ error: 'A password of at least 8 characters is required.' });
-  }
-
-  // Only Super Admin can create ADMIN or SUPER_ADMIN
-  if ((role === 'ADMIN' || role === 'SUPER_ADMIN') && req.adminUser?.role !== 'SUPER_ADMIN') {
-    return res.status(403).json({ error: 'Only Super Admin can provision administrative accounts.' });
-  }
-
-  const existing = adminStore.users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
-  if (existing) {
-    return res.status(400).json({ error: 'A user with this email already exists.' });
-  }
-
+  const now = new Date().toISOString();
   const newUser: AdminUser = {
-    id: `usr-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-    email: email.trim().toLowerCase(),
-    passwordHash: hashPassword(password),
+    id: 'usr-' + crypto.randomBytes(12).toString('hex'),
+    email: normalizedEmail,
+    passwordHash: '',
     name: name.trim(),
-    role: role as AdminRole,
-    status: status || 'APPROVED',
-    university: university || '',
-    department: department || '',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    role,
+    status: 'APPROVED',
+    profileType: 'Admin',
+    createdAt: now,
+    updatedAt: now,
   };
-
   adminStore.users.push(newUser);
-  persistAdminStore();
-
   recordAuditLog({
     actorId: req.adminUser!.id,
     actorEmail: req.adminUser!.email,
     actorRole: req.adminUser!.role,
-    action: 'USER_CREATED',
+    action: 'ADMIN_CREATED',
     targetType: 'USER',
     targetId: newUser.id,
-    details: `Created new user ${newUser.name} with role ${newUser.role} (${newUser.email}).`,
+    details: `Added ${newUser.name} (${newUser.email}) as ${newUser.role}.`,
+    ip: getClientIp(req),
   });
-
-  const { passwordHash, ...sanitized } = newUser;
-  return res.json({ success: true, user: sanitized });
-});
-
-// GET /api/admin/users/:id - Get dossier
-app.get('/api/admin/users/:id', requireAdminAuth, (req, res) => {
-  const user = adminStore.users.find((u) => u.id === req.params.id);
-  if (!user) {
-    return res.status(404).json({ error: 'User not found.' });
-  }
-  const { passwordHash, firebaseUid, ...sanitized } = user;
-  return res.json({ success: true, user: sanitized });
-});
-
-// PUT /api/admin/users/:id - Update user details
-app.put('/api/admin/users/:id', requireAdminAuth, (req: AdminRequest, res) => {
-  const target = adminStore.users.find((u) => u.id === req.params.id);
-  if (!target) {
-    return res.status(404).json({ error: 'User not found.' });
-  }
-
-  // Admin cannot edit Super Admin
-  if (target.role === 'SUPER_ADMIN' && req.adminUser?.role !== 'SUPER_ADMIN' && req.adminUser?.id !== target.id) {
-    return res.status(403).json({ error: 'You do not have permission to modify Super Admin accounts.' });
-  }
-
-  const { name, university, department, jobRole, company, graduationYear, status } = req.body || {};
-  if (name) target.name = name;
-  if (university !== undefined) target.university = university;
-  if (department !== undefined) target.department = department;
-  if (jobRole !== undefined) target.jobRole = jobRole;
-  if (company !== undefined) target.company = company;
-  if (graduationYear !== undefined) target.graduationYear = graduationYear;
-  if (status !== undefined) target.status = status;
-  target.updatedAt = new Date().toISOString();
-
-  persistAdminStore();
-
-  recordAuditLog({
-    actorId: req.adminUser!.id,
-    actorEmail: req.adminUser!.email,
-    actorRole: req.adminUser!.role,
-    action: 'USER_UPDATED',
-    targetType: 'USER',
-    targetId: target.id,
-    details: `Updated dossier information for ${target.name}.`,
-  });
-
-  const { passwordHash, firebaseUid, ...sanitized } = target;
-  return res.json({ success: true, user: sanitized });
+  return res.status(201).json({ success: true, user: publicAdmin(newUser) });
 });
 
 // POST /api/admin/users/:id/role - Role change (Super Admin only)
@@ -3086,17 +2072,17 @@ app.post('/api/admin/users/:id/role', requireSuperAdmin, (req: AdminRequest, res
   }
 
   // Protect system creator account from demotion
-  if (target.email.toLowerCase() === 'nahianalmubin2006@gmail.com' && role !== 'SUPER_ADMIN') {
+  if (target.email === SUPER_ADMIN_EMAILS[0] && role !== 'SUPER_ADMIN') {
     return res.status(400).json({ error: 'Root creator account role cannot be changed from SUPER_ADMIN.' });
   }
   if (target.role === 'SUPER_ADMIN' && role !== 'SUPER_ADMIN') {
-    const activeSuperAdmins = adminStore.users.filter((user) => user.role === 'SUPER_ADMIN' && user.status === 'APPROVED').length;
-    if (activeSuperAdmins <= 1) return res.status(409).json({ error: 'The last active Super Admin cannot be demoted.' });
+    if (activeSuperAdmins() <= 1) return res.status(409).json({ error: 'The last active Super Admin cannot be demoted.' });
   }
 
   const oldRole = target.role;
   const oldProfileType = target.profileType || 'Student';
   target.role = role as AdminRole;
+  endSessionsOf(target.id);
   if (profileType) target.profileType = profileType;
   else if (role === 'USER' && !['Student', 'Alumni'].includes(target.profileType || '')) target.profileType = 'Student';
   else if (role !== 'USER') target.profileType = 'Admin';
@@ -3113,8 +2099,7 @@ app.post('/api/admin/users/:id/role', requireSuperAdmin, (req: AdminRequest, res
     details: `Changed account type of ${target.name} from ${oldProfileType}/${oldRole} to ${target.profileType || 'Student'}/${role}.`,
   });
 
-  const { passwordHash, firebaseUid, ...sanitized } = target;
-  return res.json({ success: true, user: sanitized });
+  return res.json({ success: true, user: publicAdmin(target) });
 });
 
 // POST /api/admin/users/:id/status - Status change (Approve, Reject, Suspend)
@@ -3135,13 +2120,16 @@ app.post('/api/admin/users/:id/status', requireAdminAuth, (req: AdminRequest, re
   if (['ADMIN', 'CO_ADMIN'].includes(target.role) && req.adminUser?.role !== 'SUPER_ADMIN') {
     return res.status(403).json({ error: 'Only Super Admin can modify a central administrator account.' });
   }
+  if (target.id === req.adminUser!.id && status !== 'APPROVED') {
+    return res.status(409).json({ error: 'You cannot suspend your own account.' });
+  }
   if (target.role === 'SUPER_ADMIN' && status !== 'APPROVED') {
-    const activeSuperAdmins = adminStore.users.filter((user) => user.role === 'SUPER_ADMIN' && user.status === 'APPROVED').length;
-    if (activeSuperAdmins <= 1) return res.status(409).json({ error: 'The last active Super Admin cannot be suspended or deactivated.' });
+    if (activeSuperAdmins() <= 1) return res.status(409).json({ error: 'The last active Super Admin cannot be suspended or deactivated.' });
   }
 
   const oldStatus = target.status;
   target.status = status;
+  if (status !== 'APPROVED') endSessionsOf(target.id);
   target.updatedAt = new Date().toISOString();
   persistAdminStore();
 
@@ -3152,11 +2140,10 @@ app.post('/api/admin/users/:id/status', requireAdminAuth, (req: AdminRequest, re
     action: `USER_STATUS_${status}`,
     targetType: 'USER',
     targetId: target.id,
-    details: `Status changed from ${oldStatus} to ${status}. Reason: ${reason || 'Administrative action'}`,
+    details: `Status changed from ${oldStatus} to ${status}. Reason: ${isText(reason, 500) && reason ? reason : 'Administrative action'}`,
   });
 
-  const { passwordHash, firebaseUid, ...sanitized } = target;
-  return res.json({ success: true, user: sanitized });
+  return res.json({ success: true, user: publicAdmin(target) });
 });
 
 // DELETE /api/admin/users/:id - Delete user account
@@ -3177,8 +2164,9 @@ app.delete('/api/admin/users/:id', requireAdminAuth, (req: AdminRequest, res) =>
     return res.status(403).json({ error: 'Only Super Admin can delete central administrator accounts.' });
   }
 
-  const reason = (req.body && req.body.reason) || req.query.reason || 'Manual deletion by Admin';
+  const reason = isText(req.body?.reason, 500) && req.body.reason ? req.body.reason : 'Manual deletion by Admin';
   adminStore.users.splice(index, 1);
+  endSessionsOf(target.id);
   persistAdminStore();
 
   recordAuditLog({
@@ -3192,159 +2180,6 @@ app.delete('/api/admin/users/:id', requireAdminAuth, (req: AdminRequest, res) =>
   });
 
   return res.json({ success: true, message: `User account ${target.name} deleted successfully.` });
-});
-
-// ------------------------------------------
-// PROTECTED APPROVALS & VERIFICATIONS APIS
-// ------------------------------------------
-
-// GET /api/admin/verifications
-app.get('/api/admin/verifications', requireAdminAuth, (_req, res) => {
-  return res.json({ success: true, verifications: adminStore.verifications });
-});
-
-// POST /api/admin/verifications/submit - Client degree verification submission
-app.post('/api/admin/verifications/submit', (req, res) => {
-  const { id, userId, userName, userEmail, university, department, batch, proofUrl, notes } = req.body || {};
-  if (!userName || !university) {
-    return res.status(400).json({ error: 'User name and university are required.' });
-  }
-  const item: VerificationItem = {
-    id: id || `verif-${Date.now()}`,
-    userId: userId || `usr-${Date.now()}`,
-    userName,
-    userEmail: userEmail || '',
-    university,
-    department: department || '',
-    graduationYear: batch || '2023',
-    proofUrl: proofUrl || '',
-    notes: notes || '',
-    status: 'PENDING',
-    createdAt: new Date().toISOString(),
-  };
-
-  const existingIdx = adminStore.verifications.findIndex((v) => v.id === item.id || (v.userId === item.userId && v.status === 'PENDING'));
-  if (existingIdx >= 0) {
-    adminStore.verifications[existingIdx] = item;
-  } else {
-    adminStore.verifications.unshift(item);
-  }
-  persistAdminStore();
-
-  return res.json({ success: true, verification: item });
-});
-
-// POST /api/admin/verifications/:id/approve
-app.post('/api/admin/verifications/:id/approve', requireAdminAuth, (req: AdminRequest, res) => {
-  const item = adminStore.verifications.find((v) => v.id === req.params.id);
-  if (!item) {
-    return res.status(404).json({ error: 'Verification request not found.' });
-  }
-
-  item.status = 'APPROVED';
-  item.reviewedAt = new Date().toISOString();
-  item.reviewedBy = req.adminUser!.name;
-
-  // Upgrade user in store
-  const user = adminStore.users.find((u) => u.id === item.userId);
-  if (user) {
-    user.status = 'APPROVED';
-  }
-  persistAdminStore();
-
-  recordAuditLog({
-    actorId: req.adminUser!.id,
-    actorEmail: req.adminUser!.email,
-    actorRole: req.adminUser!.role,
-    action: 'VERIFICATION_APPROVED',
-    targetType: 'VERIFICATION',
-    targetId: item.id,
-    details: `Approved alumni verification for ${item.userName} (${item.university}).`,
-  });
-
-  return res.json({ success: true, verification: item });
-});
-
-// POST /api/admin/verifications/:id/reject
-app.post('/api/admin/verifications/:id/reject', requireAdminAuth, (req: AdminRequest, res) => {
-  const item = adminStore.verifications.find((v) => v.id === req.params.id);
-  if (!item) {
-    return res.status(404).json({ error: 'Verification request not found.' });
-  }
-
-  item.status = 'REJECTED';
-  item.reviewedAt = new Date().toISOString();
-  item.reviewedBy = req.adminUser!.name;
-  persistAdminStore();
-
-  recordAuditLog({
-    actorId: req.adminUser!.id,
-    actorEmail: req.adminUser!.email,
-    actorRole: req.adminUser!.role,
-    action: 'VERIFICATION_REJECTED',
-    targetType: 'VERIFICATION',
-    targetId: item.id,
-    details: `Rejected alumni verification request for ${item.userName}.`,
-  });
-
-  return res.json({ success: true, verification: item });
-});
-
-// GET /api/admin/change-requests
-app.get('/api/admin/change-requests', requireAdminAuth, (_req, res) => {
-  return res.json({ success: true, changeRequests: adminStore.changeRequests });
-});
-
-// POST /api/admin/change-requests/:id/approve
-app.post('/api/admin/change-requests/:id/approve', requireAdminAuth, (req: AdminRequest, res) => {
-  const item = adminStore.changeRequests.find((cr) => cr.id === req.params.id);
-  if (!item) {
-    return res.status(404).json({ error: 'Change request not found.' });
-  }
-
-  item.status = 'APPROVED';
-  item.reviewedAt = new Date().toISOString();
-  item.reviewedBy = req.adminUser!.name;
-  persistAdminStore();
-
-  recordAuditLog({
-    actorId: req.adminUser!.id,
-    actorEmail: req.adminUser!.email,
-    actorRole: req.adminUser!.role,
-    action: 'CHANGE_REQUEST_APPROVED',
-    targetType: 'CHANGE_REQUEST',
-    targetId: item.id,
-    details: `Approved institutional modification for ${item.targetTitle}.`,
-  });
-
-  return res.json({ success: true, changeRequest: item });
-});
-
-// POST /api/admin/change-requests/:id/reject
-app.post('/api/admin/change-requests/:id/reject', requireAdminAuth, (req: AdminRequest, res) => {
-  const item = adminStore.changeRequests.find((cr) => cr.id === req.params.id);
-  if (!item) {
-    return res.status(404).json({ error: 'Change request not found.' });
-  }
-
-  const { note } = req.body || {};
-  item.status = 'REJECTED';
-  item.reviewerNote = note || 'Did not meet verification criteria';
-  item.reviewedAt = new Date().toISOString();
-  item.reviewedBy = req.adminUser!.name;
-  persistAdminStore();
-
-  recordAuditLog({
-    actorId: req.adminUser!.id,
-    actorEmail: req.adminUser!.email,
-    actorRole: req.adminUser!.role,
-    action: 'CHANGE_REQUEST_REJECTED',
-    targetType: 'CHANGE_REQUEST',
-    targetId: item.id,
-    details: `Declined institutional modification for ${item.targetTitle}. Note: ${item.reviewerNote}`,
-  });
-
-  return res.json({ success: true, changeRequest: item });
 });
 
 // ------------------------------------------
@@ -3367,7 +2202,11 @@ app.get('/api/admin/settings', requireAdminAuth, (_req, res) => {
 // POST /api/admin/settings (Super Admin only)
 app.post('/api/admin/settings', requireSuperAdmin, (req: AdminRequest, res) => {
   const updates = req.body || {};
-  const safeUpdates: Partial<AdminSettings> = { ...updates };
+  // Only known switches are accepted; anything else in the request is ignored.
+  const safeUpdates: Partial<AdminSettings> = {};
+  for (const key of ['maintenanceMode', 'allowRegistrations', 'requireVerificationReview', 'allowAlumniBadges'] as const) {
+    if (typeof updates[key] === 'boolean') safeUpdates[key] = updates[key];
+  }
 
   if (updates.defaultProfilePictures !== undefined) {
     if (!Array.isArray(updates.defaultProfilePictures) || updates.defaultProfilePictures.length > 12) {
@@ -3419,534 +2258,30 @@ app.get('/api/admin/audit-logs', requireAdminAuth, (_req, res) => {
 
 // GET /api/admin/stats
 app.get('/api/admin/stats', requireAdminAuth, (_req, res) => {
-  const totalUsers = adminStore.users.length;
-  const pendingUsers = adminStore.users.filter((u) => u.status === 'PENDING').length;
-  const activeAdmins = adminStore.users.filter((u) => u.role === 'ADMIN' || u.role === 'SUPER_ADMIN').length;
-  const pendingVerifications = adminStore.verifications.filter((v) => v.status === 'PENDING').length;
-  const pendingChangeRequests = adminStore.changeRequests.filter((c) => c.status === 'PENDING').length;
-
   return res.json({
     success: true,
     stats: {
-      totalUsers,
-      pendingUsers,
-      activeAdmins,
-      pendingVerifications,
-      pendingChangeRequests,
+      activeAdmins: adminStore.users.filter((u) => ADMIN_ROLES.includes(u.role) && u.status === 'APPROVED').length,
+      pendingAdminApplications: adminStore.adminApplications.filter((item) => item.status === 'PENDING').length,
       totalAuditLogs: adminStore.auditLogs.length,
       activeSessionsCount: activeAdminSessions.size,
     },
   });
 });
 
-// ============================================================================
-// Real Alumni Networking & Mentorship API Routes
-// ============================================================================
-
-const networkRateLimitMap = new Map<string, number[]>();
-function checkNetworkingRateLimit(userId: string, limitCount = 25, windowMs = 3600000): boolean {
-  const now = Date.now();
-  const timestamps = (networkRateLimitMap.get(userId) || []).filter((t) => now - t < windowMs);
-  if (timestamps.length >= limitCount) return false;
-  timestamps.push(now);
-  networkRateLimitMap.set(userId, timestamps);
-  return true;
-}
-
-function resolveNetworkingUser(req: express.Request): AdminUser | null {
-  const authHeader = req.headers.authorization;
-  const token = req.body?.token || (authHeader?.startsWith('Bearer ') ? authHeader.substring(7).trim() : null);
-  const identifier = req.body?.userId || req.headers['x-user-id'] || req.query?.userId;
-
-  let user: AdminUser | undefined;
-  if (token) {
-    const session = activeAdminSessions.get(token);
-    if (session) {
-      user = adminStore.users.find((u) => u.id === session.userId);
-    }
-  }
-  if (!user && identifier) {
-    const cleanId = String(identifier).trim().toLowerCase();
-    user = adminStore.users.find(
-      (u) =>
-        u.id.toLowerCase() === cleanId ||
-        (u.firebaseUid && u.firebaseUid.toLowerCase() === cleanId) ||
-        u.email.toLowerCase() === cleanId
-    );
-  }
-  return user || null;
-}
-
-// GET /api/connections/my - Get connections and requests for authenticated user
-app.get('/api/connections/my', (req, res) => {
-  const user = resolveNetworkingUser(req);
-  if (!user) {
-    return res.status(401).json({ error: 'Authentication required to view your professional network.' });
-  }
-
-  const userId = user.id.toLowerCase();
-  const userEmail = user.email.toLowerCase();
-
-  const allReqs = (adminStore.connectionRequests || []).filter(
-    (r) =>
-      r.senderId.toLowerCase() === userId ||
-      r.recipientId.toLowerCase() === userId ||
-      (r.senderEmail && r.senderEmail.toLowerCase() === userEmail) ||
-      (r.recipientEmail && r.recipientEmail.toLowerCase() === userEmail)
-  );
-
-  const incoming = allReqs.filter(
-    (r) =>
-      (r.recipientId.toLowerCase() === userId || (r.recipientEmail && r.recipientEmail.toLowerCase() === userEmail)) &&
-      r.status === 'PENDING'
-  );
-
-  const outgoing = allReqs.filter(
-    (r) =>
-      (r.senderId.toLowerCase() === userId || (r.senderEmail && r.senderEmail.toLowerCase() === userEmail)) &&
-      r.status !== 'CANCELLED'
-  );
-
-  const accepted = allReqs.filter((r) => r.status === 'ACCEPTED');
-
-  return res.json({
-    success: true,
-    totalConnections: accepted.length,
-    incoming,
-    outgoing,
-    accepted,
-  });
-});
-
-// POST /api/connections/request - Send a new connection request
-app.post('/api/connections/request', (req, res) => {
-  const user = resolveNetworkingUser(req);
-  if (!user) {
-    return res.status(401).json({ error: 'You must be signed in to send a connection request.' });
-  }
-
-  const {
-    recipientId,
-    recipientName,
-    recipientEmail,
-    recipientRole,
-    recipientPhotoUrl,
-    recipientUniversity,
-    recipientDepartment,
-    recipientJobRole,
-    recipientCompany,
-    recipientAlumniId,
-    message,
-  } = req.body || {};
-
-  if (!recipientId || !recipientName) {
-    return res.status(400).json({ error: 'Recipient ID and name are required.' });
-  }
-
-  // Prevent connecting with oneself
-  if (
-    recipientId.toLowerCase() === user.id.toLowerCase() ||
-    (user.firebaseUid && recipientId.toLowerCase() === user.firebaseUid.toLowerCase()) ||
-    (recipientEmail && recipientEmail.toLowerCase() === user.email.toLowerCase())
-  ) {
-    return res.status(400).json({ error: 'You cannot send a connection request to yourself.' });
-  }
-
-  // Rate limiting & abuse prevention
-  if (!checkNetworkingRateLimit(user.id)) {
-    return res.status(429).json({ error: 'Too many requests. Please wait a while before sending more invitations.' });
-  }
-
-  // Duplicate active request check
-  const existing = (adminStore.connectionRequests || []).find(
-    (r) =>
-      ((r.senderId.toLowerCase() === user.id.toLowerCase() && r.recipientId.toLowerCase() === String(recipientId).toLowerCase()) ||
-        (r.recipientId.toLowerCase() === user.id.toLowerCase() && r.senderId.toLowerCase() === String(recipientId).toLowerCase())) &&
-      (r.status === 'PENDING' || r.status === 'ACCEPTED')
-  );
-
-  if (existing) {
-    return res.status(409).json({
-      error:
-        existing.status === 'ACCEPTED'
-          ? 'You are already connected with this member.'
-          : 'A connection request between you and this member is already pending.',
-    });
-  }
-
-  const safeMessage = typeof message === 'string' ? message.slice(0, 300).trim() : '';
-  const now = new Date().toISOString();
-  const newRequest: ServerConnectionRequest = {
-    id: `conn-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`,
-    senderId: user.id,
-    senderName: user.name,
-    senderEmail: user.email,
-    senderRole: user.role,
-    senderUniversity: user.university,
-    senderDepartment: user.department,
-    senderJobRole: user.jobRole,
-    senderCompany: user.company,
-    recipientId: String(recipientId).trim(),
-    recipientName: String(recipientName).trim(),
-    recipientEmail: recipientEmail ? String(recipientEmail).trim() : undefined,
-    recipientRole: recipientRole,
-    recipientPhotoUrl: recipientPhotoUrl,
-    recipientUniversity: recipientUniversity,
-    recipientDepartment: recipientDepartment,
-    recipientJobRole: recipientJobRole,
-    recipientCompany: recipientCompany,
-    recipientAlumniId: recipientAlumniId,
-    message: safeMessage,
-    status: 'PENDING',
-    createdAt: now,
-    updatedAt: now,
-  };
-
-  adminStore.connectionRequests!.push(newRequest);
-  persistAdminStore();
-
-  return res.status(201).json({ success: true, request: newRequest });
-});
-
-// POST /api/connections/:id/respond - Accept or Decline request (Recipient only)
-app.post('/api/connections/:id/respond', (req, res) => {
-  const user = resolveNetworkingUser(req);
-  if (!user) {
-    return res.status(401).json({ error: 'Authentication required.' });
-  }
-
-  const { id } = req.params;
-  const { status } = req.body || {};
-
-  if (status !== 'ACCEPTED' && status !== 'DECLINED') {
-    return res.status(400).json({ error: 'Valid status must be either ACCEPTED or DECLINED.' });
-  }
-
-  const request = (adminStore.connectionRequests || []).find((r) => r.id === id);
-  if (!request) {
-    return res.status(404).json({ error: 'Connection request not found.' });
-  }
-
-  // Authorization: Only the recipient can accept or decline
-  const isRecipient =
-    request.recipientId.toLowerCase() === user.id.toLowerCase() ||
-    (user.firebaseUid && request.recipientId.toLowerCase() === user.firebaseUid.toLowerCase()) ||
-    (request.recipientEmail && request.recipientEmail.toLowerCase() === user.email.toLowerCase()) ||
-    user.role === 'SUPER_ADMIN';
-
-  if (!isRecipient) {
-    return res.status(403).json({ error: 'Unauthorized: only the recipient may accept or decline this request.' });
-  }
-
-  if (request.status !== 'PENDING') {
-    return res.status(400).json({ error: `Cannot respond to a request with status ${request.status}.` });
-  }
-
-  const now = new Date().toISOString();
-  request.status = status;
-  request.updatedAt = now;
-  request.respondedAt = now;
-
-  persistAdminStore();
-  return res.json({ success: true, request });
-});
-
-// POST /api/connections/:id/cancel - Cancel an outgoing pending request (Sender only)
-app.post('/api/connections/:id/cancel', (req, res) => {
-  const user = resolveNetworkingUser(req);
-  if (!user) {
-    return res.status(401).json({ error: 'Authentication required.' });
-  }
-
-  const { id } = req.params;
-  const request = (adminStore.connectionRequests || []).find((r) => r.id === id);
-  if (!request) {
-    return res.status(404).json({ error: 'Connection request not found.' });
-  }
-
-  // Authorization: Only the sender can cancel
-  const isSender =
-    request.senderId.toLowerCase() === user.id.toLowerCase() ||
-    (user.firebaseUid && request.senderId.toLowerCase() === user.firebaseUid.toLowerCase()) ||
-    (request.senderEmail && request.senderEmail.toLowerCase() === user.email.toLowerCase()) ||
-    user.role === 'SUPER_ADMIN';
-
-  if (!isSender) {
-    return res.status(403).json({ error: 'Unauthorized: only the sender may cancel this request.' });
-  }
-
-  request.status = 'CANCELLED';
-  request.updatedAt = new Date().toISOString();
-
-  persistAdminStore();
-  return res.json({ success: true, request });
-});
-
-// POST /api/connections/:id/disconnect - Remove an existing connection
-app.post('/api/connections/:id/disconnect', (req, res) => {
-  const user = resolveNetworkingUser(req);
-  if (!user) {
-    return res.status(401).json({ error: 'Authentication required.' });
-  }
-
-  const { id } = req.params;
-  const request = (adminStore.connectionRequests || []).find((r) => r.id === id);
-  if (!request) {
-    return res.status(404).json({ error: 'Connection not found.' });
-  }
-
-  const isParty =
-    request.senderId.toLowerCase() === user.id.toLowerCase() ||
-    request.recipientId.toLowerCase() === user.id.toLowerCase() ||
-    (user.firebaseUid && (request.senderId.toLowerCase() === user.firebaseUid.toLowerCase() || request.recipientId.toLowerCase() === user.firebaseUid.toLowerCase())) ||
-    user.role === 'SUPER_ADMIN';
-
-  if (!isParty) {
-    return res.status(403).json({ error: 'Unauthorized: you are not a party to this connection.' });
-  }
-
-  request.status = 'CANCELLED';
-  request.updatedAt = new Date().toISOString();
-
-  persistAdminStore();
-  return res.json({ success: true, message: 'Connection removed.' });
-});
-
-// GET /api/mentorship/my - Get student and mentor requests
-app.get('/api/mentorship/my', (req, res) => {
-  const user = resolveNetworkingUser(req);
-  if (!user) {
-    return res.status(401).json({ error: 'Authentication required.' });
-  }
-
-  const userId = user.id.toLowerCase();
-  const userEmail = user.email.toLowerCase();
-
-  const allReqs = (adminStore.mentorshipRequests || []).filter(
-    (r) =>
-      r.studentId.toLowerCase() === userId ||
-      r.mentorId.toLowerCase() === userId ||
-      (r.studentEmail && r.studentEmail.toLowerCase() === userEmail)
-  );
-
-  const incoming = allReqs.filter(
-    (r) => r.mentorId.toLowerCase() === userId && r.status !== 'CANCELLED'
-  );
-
-  const outgoing = allReqs.filter(
-    (r) => (r.studentId.toLowerCase() === userId || (r.studentEmail && r.studentEmail.toLowerCase() === userEmail)) && r.status !== 'CANCELLED'
-  );
-
-  return res.json({
-    success: true,
-    incoming,
-    outgoing,
-  });
-});
-
-// POST /api/mentorship/request - Submit a new student mentorship request
-app.post('/api/mentorship/request', (req, res) => {
-  const user = resolveNetworkingUser(req);
-  if (!user) {
-    return res.status(401).json({ error: 'You must be signed in to request mentorship.' });
-  }
-
-  const {
-    mentorId,
-    mentorName,
-    mentorRole,
-    mentorPhotoUrl,
-    mentorUniversity,
-    mentorDepartment,
-    mentorJobRole,
-    mentorCompany,
-    mentorAlumniId,
-    topic,
-    message,
-    preferredSchedule,
-  } = req.body || {};
-
-  if (!mentorId || !mentorName) {
-    return res.status(400).json({ error: 'Mentor ID and name are required.' });
-  }
-
-  if (
-    mentorId.toLowerCase() === user.id.toLowerCase() ||
-    (user.firebaseUid && mentorId.toLowerCase() === user.firebaseUid.toLowerCase())
-  ) {
-    return res.status(400).json({ error: 'You cannot request mentorship from yourself.' });
-  }
-
-  if (!message || typeof message !== 'string' || message.trim().length < 20) {
-    return res.status(400).json({ error: 'Please provide a clear purpose or message of at least 20 characters.' });
-  }
-
-  if (message.length > 1000) {
-    return res.status(400).json({ error: 'Message cannot exceed 1000 characters.' });
-  }
-
-  if (!checkNetworkingRateLimit(user.id)) {
-    return res.status(429).json({ error: 'Too many mentorship requests. Please wait before submitting more.' });
-  }
-
-  // Prevent duplicate pending mentorship request to the same mentor
-  const existingPending = (adminStore.mentorshipRequests || []).find(
-    (r) =>
-      r.studentId.toLowerCase() === user.id.toLowerCase() &&
-      r.mentorId.toLowerCase() === String(mentorId).toLowerCase() &&
-      r.status === 'PENDING'
-  );
-
-  if (existingPending) {
-    return res.status(409).json({
-      error: 'You already have a pending mentorship request to this mentor. Please wait for their response.',
-    });
-  }
-
-  const now = new Date().toISOString();
-  const newRequest: ServerMentorshipRequest = {
-    id: `mentor-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`,
-    studentId: user.id,
-    studentName: user.name,
-    studentEmail: user.email,
-    studentRole: user.role,
-    studentUniversity: user.university,
-    studentDepartment: user.department,
-    mentorId: String(mentorId).trim(),
-    mentorName: String(mentorName).trim(),
-    mentorRole,
-    mentorPhotoUrl,
-    mentorUniversity,
-    mentorDepartment,
-    mentorJobRole,
-    mentorCompany,
-    mentorAlumniId,
-    topic: String(topic || 'General Mentorship').trim(),
-    message: message.trim(),
-    preferredSchedule: typeof preferredSchedule === 'string' ? preferredSchedule.trim() : undefined,
-    status: 'PENDING',
-    createdAt: now,
-    updatedAt: now,
-  };
-
-  adminStore.mentorshipRequests!.push(newRequest);
-  persistAdminStore();
-
-  return res.status(201).json({ success: true, request: newRequest });
-});
-
-// POST /api/mentorship/:id/respond - Mentor responds (ACCEPTED / DECLINED) with feedback
-app.post('/api/mentorship/:id/respond', (req, res) => {
-  const user = resolveNetworkingUser(req);
-  if (!user) {
-    return res.status(401).json({ error: 'Authentication required.' });
-  }
-
-  const { id } = req.params;
-  const { status, feedback } = req.body || {};
-
-  if (status !== 'ACCEPTED' && status !== 'DECLINED') {
-    return res.status(400).json({ error: 'Status must be ACCEPTED or DECLINED.' });
-  }
-
-  const request = (adminStore.mentorshipRequests || []).find((r) => r.id === id);
-  if (!request) {
-    return res.status(404).json({ error: 'Mentorship request not found.' });
-  }
-
-  const isMentor =
-    request.mentorId.toLowerCase() === user.id.toLowerCase() ||
-    (user.firebaseUid && request.mentorId.toLowerCase() === user.firebaseUid.toLowerCase()) ||
-    user.role === 'SUPER_ADMIN';
-
-  if (!isMentor) {
-    return res.status(403).json({ error: 'Unauthorized: only the mentor may respond to this request.' });
-  }
-
-  if (request.status !== 'PENDING') {
-    return res.status(400).json({ error: `Cannot respond to a mentorship request with status ${request.status}.` });
-  }
-
-  const now = new Date().toISOString();
-  request.status = status;
-  if (typeof feedback === 'string') {
-    request.feedback = feedback.slice(0, 1000).trim();
-  }
-  request.updatedAt = now;
-  request.respondedAt = now;
-
-  persistAdminStore();
-  return res.json({ success: true, request });
-});
-
-// POST /api/mentorship/:id/cancel - Student cancels pending request
-app.post('/api/mentorship/:id/cancel', (req, res) => {
-  const user = resolveNetworkingUser(req);
-  if (!user) {
-    return res.status(401).json({ error: 'Authentication required.' });
-  }
-
-  const { id } = req.params;
-  const request = (adminStore.mentorshipRequests || []).find((r) => r.id === id);
-  if (!request) {
-    return res.status(404).json({ error: 'Mentorship request not found.' });
-  }
-
-  const isStudent =
-    request.studentId.toLowerCase() === user.id.toLowerCase() ||
-    (user.firebaseUid && request.studentId.toLowerCase() === user.firebaseUid.toLowerCase()) ||
-    (request.studentEmail && request.studentEmail.toLowerCase() === user.email.toLowerCase()) ||
-    user.role === 'SUPER_ADMIN';
-
-  if (!isStudent) {
-    return res.status(403).json({ error: 'Unauthorized: only the student may cancel this request.' });
-  }
-
-  request.status = 'CANCELLED';
-  request.updatedAt = new Date().toISOString();
-
-  persistAdminStore();
-  return res.json({ success: true, request });
-});
-
-// POST /api/mentorship/:id/complete - Mark mentorship completed
-app.post('/api/mentorship/:id/complete', (req, res) => {
-  const user = resolveNetworkingUser(req);
-  if (!user) {
-    return res.status(401).json({ error: 'Authentication required.' });
-  }
-
-  const { id } = req.params;
-  const request = (adminStore.mentorshipRequests || []).find((r) => r.id === id);
-  if (!request) {
-    return res.status(404).json({ error: 'Mentorship request not found.' });
-  }
-
-  const isParty =
-    request.mentorId.toLowerCase() === user.id.toLowerCase() ||
-    request.studentId.toLowerCase() === user.id.toLowerCase() ||
-    user.role === 'SUPER_ADMIN';
-
-  if (!isParty) {
-    return res.status(403).json({ error: 'Unauthorized: you are not a party to this mentorship relationship.' });
-  }
-
-  request.status = 'COMPLETED';
-  request.updatedAt = new Date().toISOString();
-
-  persistAdminStore();
-  return res.json({ success: true, request });
-});
-
 // Background session cleaner (every 15 minutes)
 setInterval(() => {
   const now = Date.now();
   for (const [token, session] of activeAdminSessions.entries()) {
-    if (now > session.expiresAt) {
-      activeAdminSessions.delete(token);
-    }
+    if (now > session.expiresAt || now - session.createdAt > SESSION_MAX_MS) activeAdminSessions.delete(token);
   }
-}, 15 * 60 * 1000);
+  for (const [key, bucket] of rateBuckets) if (now > bucket.resetAt) rateBuckets.delete(key);
+  for (const [key, record] of loginAttempts) {
+    if (now > record.lockedUntil && now - record.firstAt > LOCKOUT_MS) loginAttempts.delete(key);
+  }
+}, 5 * 60 * 1000).unref();
+
+app.use('/api/', (_req, res) => res.status(404).json({ error: 'Not found.' }));
 
 // Return safe JSON errors for malformed or oversized API request bodies.
 app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
@@ -3957,29 +2292,41 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
   if (err instanceof SyntaxError && 'body' in err) {
     return res.status(400).json({ error: 'Request body must be valid JSON.' });
   }
-  return next(err);
+  // Details stay in the server log; visitors only learn that something went wrong.
+  console.error('Unhandled error:', err);
+  return res.status(typeof err?.status === 'number' && err.status < 500 ? err.status : 500).json({ error: 'Something went wrong.' });
 });
 
 // Setup Vite middleware in dev or static files in production
 async function startServer() {
-  const isProd = process.env.NODE_ENV === 'production';
-
-  if (!isProd) {
+  if (!IS_PRODUCTION) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        // The development server can hand out any project file. These must never leave the machine.
+        fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', 'data/**', '**/data/**/*.json.tmp', 'admin-database.json', '**/admin-database.json'] },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
   } else {
-    app.use(express.static(path.resolve(__dirname, 'dist')));
+    const dist = path.resolve(__dirname, 'dist');
+    if (!fs.existsSync(path.join(dist, 'index.html'))) {
+      throw new Error('The site has not been built yet. Run "npm run build" first.');
+    }
+    app.use('/assets', express.static(path.join(dist, 'assets'), { immutable: true, maxAge: '1y' }));
+    app.use(express.static(dist, { index: false, maxAge: '1h' }));
     app.get('*', (_req, res) => {
-      res.sendFile(path.resolve(__dirname, 'dist', 'index.html'));
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile(path.join(dist, 'index.html'));
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`🚀 AlumniSphere server running on http://0.0.0.0:${PORT}`);
+  // On your own computer the development server is not opened to the rest of the network.
+  const host = process.env.HOST || (IS_PRODUCTION || process.env.DISABLE_HMR ? '0.0.0.0' : '127.0.0.1');
+  app.listen(PORT, host, () => {
+    console.log(`🚀 AlumniSphere is running at http://${host === '0.0.0.0' ? 'localhost' : host}:${PORT}`);
   });
 }
 

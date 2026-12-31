@@ -5,11 +5,12 @@ service firebase.storage {
     // Profile pictures are public profile assets. Only the signed-in owner may upload,
     // replace, or remove files inside their own UID folder.
     match /profile-photos/{userId}/{fileName} {
-      allow read: if true;
+      // Single pictures are public; listing everyone's files is not.
+      allow get: if true;
       allow create, update: if request.auth != null
         && request.auth.uid == userId
-        && request.resource.size < 5 * 1024 * 1024
-        && request.resource.contentType.matches('image/(jpeg|png|webp|gif)');
+        && request.resource.size < 2 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
       allow delete: if request.auth != null && request.auth.uid == userId;
     }
 

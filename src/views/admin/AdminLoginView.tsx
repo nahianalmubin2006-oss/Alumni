@@ -40,7 +40,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
   onNavigatePublic,
   onLoginSuccess,
 }) => {
-  const { loginAdmin, logoutAdmin, sendAdminPasswordReset } = useAdmin();
+  const { loginAdmin, loginAdminWithGoogle, logoutAdmin, sendAdminPasswordReset } = useAdmin();
   const getInitialPortalMode = (): 'choice' | 'central-login' | 'co-admin-signup' | 'institution-request' => {
     if (typeof window === 'undefined') return 'choice';
     const search = window.location.search.toLowerCase();
@@ -167,7 +167,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
         );
       } catch (err: any) {
         if (err?.code === 'auth/user-not-found') {
-          setErrorMessage('No administrator account found with that email address.');
+          setSuccessMessage('If that address has an account, a reset link is on its way.');
         } else if (err?.code === 'auth/invalid-email') {
           setErrorMessage('Please enter a valid email address.');
         } else {
@@ -186,14 +186,21 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
 
     setLoading(true);
 
+    await finishLogin(() => loginAdmin(email.trim(), password, selectedLoginRole));
+  };
+
+  const finishLogin = async (signIn: () => ReturnType<typeof loginAdmin>) => {
+    setErrorMessage('');
+    setLoading(true);
     try {
-      const authenticatedUser = await loginAdmin(email.trim(), password, selectedLoginRole);
+      const authenticatedUser = await signIn();
       if (authenticatedUser.role !== selectedLoginRole) {
         await logoutAdmin();
         throw new Error(`This account is assigned to ${roleLabels[authenticatedUser.role as keyof typeof roleLabels] || authenticatedUser.role}, not ${roleLabels[selectedLoginRole]}. Choose the matching admin login option.`);
       }
       onLoginSuccess();
     } catch (err: any) {
+      if (err?.code === 'auth/popup-closed-by-user' || err?.code === 'auth/cancelled-popup-request') return;
       setErrorMessage(err.message || 'Authentication failed. Please verify credentials.');
     } finally {
       setLoading(false);
@@ -204,17 +211,21 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
     e.preventDefault();
     setErrorMessage('');
     setSuccessMessage('');
+    if (!auth.currentUser) {
+      setErrorMessage('Sign in to your AlumniSphere account on the public website first, then come back here to apply.');
+      return;
+    }
     setLoading(true);
     try {
+      const idToken = await auth.currentUser.getIdToken(true);
       const response = await fetch('/api/admin/applications/co-admin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: applicantName, email, password }),
+        body: JSON.stringify({ name: applicantName, idToken }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Unable to submit the application.');
       setSuccessMessage(data.message || 'Application submitted for Super Admin review.');
-      setPassword('');
     } catch (error: any) {
       setErrorMessage(error.message || 'Unable to submit the application.');
     } finally {
@@ -320,13 +331,11 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
         <div className="w-full max-w-md rounded-3xl border border-slate-800 bg-slate-900 p-6 sm:p-8">
           <button onClick={() => setPortalMode('choice')} className="text-xs text-slate-400 hover:text-white mb-5">← Back to portal options</button>
           <h1 className="text-2xl font-black">Co-admin application</h1>
-          <p className="text-xs text-slate-400 mt-2">Your credentials are stored as a pending application. You cannot log in until the Super Admin approves it.</p>
+          <p className="text-xs text-slate-400 mt-2">You apply with the AlumniSphere account you are signed in to. You get access only after the Super Admin approves it.</p>
           {successMessage && <div className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-200">{successMessage}</div>}
           {errorMessage && <div className="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200">{errorMessage}</div>}
           <form onSubmit={handleCoAdminApplication} className="mt-5 space-y-4">
             <div><label className="block text-xs font-bold mb-1.5">Full name</label><input value={applicantName} onChange={e => setApplicantName(e.target.value)} required minLength={2} autoComplete="name" className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm" /></div>
-            <div><label className="block text-xs font-bold mb-1.5">Email</label><input type="email" value={email} onChange={e => setEmail(e.target.value)} required autoComplete="email" className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm" /></div>
-            <div><label className="block text-xs font-bold mb-1.5">Password (minimum 10 characters)</label><input type="password" value={password} onChange={e => setPassword(e.target.value)} required minLength={10} autoComplete="new-password" className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-3 text-sm" /></div>
             <button disabled={loading} className="w-full rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 py-3 text-sm font-bold">{loading ? 'Submitting…' : 'Submit for Super Admin approval'}</button>
           </form>
         </div>
@@ -792,7 +801,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="nahianalmubin2006@gmail.com"
+                  placeholder="name@example.com"
                   required
                   autoComplete="email"
                   className="w-full bg-slate-900/80 border border-slate-700 rounded-xl pl-10 pr-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition"
@@ -859,6 +868,17 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
                 </>
               )}
             </button>
+
+            {mode === 'login' && (
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => void finishLogin(loginAdminWithGoogle)}
+                className="w-full bg-white hover:bg-slate-100 disabled:opacity-60 text-slate-900 font-bold text-sm py-3 rounded-xl transition cursor-pointer"
+              >
+                Continue with Google
+              </button>
+            )}
 
             {mode === 'forgot' && (
               <div className="text-center pt-2">

@@ -89,7 +89,9 @@ interface ServerUser {
   id: string;
   email: string;
   name: string;
-  role: 'USER' | 'ADMIN' | 'SUPER_ADMIN' | 'CO_ADMIN' | 'UNIVERSITY_ADMIN' | 'DEPARTMENT_ADMIN';
+  role: 'USER' | 'STUDENT' | 'ALUMNI' | 'ADMIN' | 'SUPER_ADMIN' | 'CO_ADMIN' | 'UNIVERSITY_ADMIN' | 'DEPARTMENT_ADMIN';
+  /** True for administrator accounts kept on the server; everyone else is a member in Firestore. */
+  isServerAdmin?: boolean;
   status: 'APPROVED' | 'PENDING' | 'REJECTED' | 'SUSPENDED';
   university?: string;
   department?: string;
@@ -108,7 +110,15 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   onLogoutSuccess,
   onBack,
 }) => {
-  const { profileClaims, canReviewProfileClaims, approveProfileClaim, rejectProfileClaim } = useData();
+  const {
+    profileClaims, canReviewProfileClaims, approveProfileClaim, rejectProfileClaim,
+    allUsers, approveUser, suspendUser, deleteUser,
+    verificationRequests: verifications, approveVerificationRequest, rejectVerificationRequest,
+    changeRequests, approveChangeRequest, rejectChangeRequest,
+    platformSettings, updatePlatformSettings, triggerAINewsBotScan,
+  } = useData();
+  // Members, badges and requests live in Firestore, which only trusts the site owner's own Firebase sign-in.
+  const canManageMembers = canReviewProfileClaims;
 
   const {
     adminUser,
@@ -126,16 +136,12 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
   // Stats
   const [stats, setStats] = useState<any>({
-    totalUsers: 0,
-    pendingUsers: 0,
     activeAdmins: 0,
-    pendingVerifications: 0,
-    pendingChangeRequests: 0,
     totalAuditLogs: 0,
   });
 
   // Users management state
-  const [users, setUsers] = useState<ServerUser[]>([]);
+  const [serverAdmins, setServerAdmins] = useState<ServerUser[]>([]);
   const [userLoading, setUserLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
@@ -146,21 +152,17 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const [showCreateUserModal, setShowCreateUserModal] = useState(false);
   const [newUserName, setNewUserName] = useState('');
   const [newUserEmail, setNewUserEmail] = useState('');
-  const [newUserRole, setNewUserRole] = useState<'USER' | 'ADMIN'>('USER');
-  const [newUserUni, setNewUserUni] = useState('University of Dhaka');
-  const [newUserDept, setNewUserDept] = useState('Computer Science & Engineering');
+  const [newUserRole, setNewUserRole] = useState<'ADMIN' | 'SUPER_ADMIN'>('ADMIN');
 
   // Role modification modal
   const [roleModalUser, setRoleModalUser] = useState<ServerUser | null>(null);
-  const [newSelectedAccountType, setNewSelectedAccountType] = useState<'Student' | 'Alumni' | 'Admin' | 'Super Admin'>('Student');
+  const [newSelectedAccountType, setNewSelectedAccountType] = useState<'Admin' | 'Super Admin'>('Admin');
 
   // Delete modal
   const [userToDelete, setUserToDelete] = useState<ServerUser | null>(null);
   const [deleteReason, setDeleteReason] = useState('');
 
   // Verifications & Change Requests
-  const [verifications, setVerifications] = useState<any[]>([]);
-  const [changeRequests, setChangeRequests] = useState<any[]>([]);
   const [approvalsTab, setApprovalsTab] = useState<'verifications' | 'changes' | 'admin-applications' | 'profile-claims'>('verifications');
   const [adminApplications, setAdminApplications] = useState<any[]>([]);
 
@@ -205,39 +207,47 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const loadUsers = useCallback(async () => {
     setUserLoading(true);
     try {
-      const params = new URLSearchParams();
-      if (searchQuery) params.set('search', searchQuery);
-      if (roleFilter !== 'ALL') params.set('role', roleFilter);
-      if (statusFilter !== 'ALL') params.set('status', statusFilter);
-
-      const res = await apiFetch(`/api/admin/users?${params.toString()}`);
+      const res = await apiFetch('/api/admin/users');
       if (res.ok) {
         const data = await res.json();
-        setUsers(data.users || []);
+        setServerAdmins((data.users || []).map((user: ServerUser) => ({ ...user, isServerAdmin: true })));
       }
     } catch (e) {
       showToast('Failed to load users from admin API', 'error');
     } finally {
       setUserLoading(false);
     }
-  }, [apiFetch, searchQuery, roleFilter, statusFilter]);
+  }, [apiFetch]);
+
+  const allAccounts = useMemo<ServerUser[]>(() => {
+    const adminEmails = new Set(serverAdmins.map((user) => user.email.toLowerCase()));
+    const members = allUsers
+      .filter((user) => !adminEmails.has((user.email || '').toLowerCase()))
+      .map((user) => ({ ...user, id: user.uid || user.id }) as ServerUser);
+    return [...serverAdmins, ...members];
+  }, [serverAdmins, allUsers]);
+
+  const users = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return allAccounts.filter(
+      (user) =>
+        (roleFilter === 'ALL' ||
+          user.role === roleFilter ||
+          (roleFilter === 'STUDENT' && user.profileType === 'Student') ||
+          (roleFilter === 'ALUMNI' && user.profileType === 'Alumni') ||
+          (roleFilter === 'ADMIN' && user.isServerAdmin)) &&
+        (statusFilter === 'ALL' || user.status === statusFilter) &&
+        (!q || [user.name, user.email, user.university, user.department].join(' ').toLowerCase().includes(q))
+    );
+  }, [allAccounts, searchQuery, roleFilter, statusFilter]);
+
+  const pendingVerifications = verifications.filter((item) => item.status === 'PENDING').length;
+  const pendingChanges = changeRequests.filter((item) => item.status === 'PENDING').length;
 
   // Fetch Approvals
   const loadApprovals = useCallback(async () => {
     try {
-      const [verifRes, crRes, appRes] = await Promise.all([
-        apiFetch('/api/admin/verifications'),
-        apiFetch('/api/admin/change-requests'),
-        apiFetch('/api/admin/applications'),
-      ]);
-      if (verifRes.ok) {
-        const vData = await verifRes.json();
-        setVerifications(vData.verifications || []);
-      }
-      if (crRes.ok) {
-        const crData = await crRes.json();
-        setChangeRequests(crData.changeRequests || []);
-      }
+      const appRes = await apiFetch('/api/admin/applications');
       if (appRes.ok) {
         const appData = await appRes.json();
         setAdminApplications(appData.applications || []);
@@ -327,18 +337,23 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   };
 
   // User Actions
-  const handleSetUserStatus = async (userId: string, newStatus: string) => {
+  const handleSetUserStatus = async (user: ServerUser, newStatus: 'APPROVED' | 'SUSPENDED') => {
     try {
-      const res = await apiFetch(`/api/admin/users/${userId}/status`, {
-        method: 'POST',
-        body: JSON.stringify({ status: newStatus }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-
-      showToast(`User status updated to ${newStatus}`, 'success');
-      loadUsers();
-      loadStats();
+      if (user.isServerAdmin) {
+        const res = await apiFetch(`/api/admin/users/${encodeURIComponent(user.id)}/status`, {
+          method: 'POST',
+          body: JSON.stringify({ status: newStatus }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        loadUsers();
+        loadStats();
+      } else if (newStatus === 'SUSPENDED') {
+        await suspendUser(user.id);
+      } else {
+        await approveUser(user.id);
+      }
+      showToast(`${user.name}: ${newStatus.toLowerCase()}`, 'success');
     } catch (err: any) {
       showToast(err.message || 'Failed to update status', 'error');
     }
@@ -347,8 +362,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const handleUpdateRole = async () => {
     if (!roleModalUser) return;
     try {
-      const role = newSelectedAccountType === 'Admin' ? 'ADMIN' : newSelectedAccountType === 'Super Admin' ? 'SUPER_ADMIN' : 'USER';
-      const profileType = newSelectedAccountType === 'Super Admin' ? 'Admin' : newSelectedAccountType;
+      const role = newSelectedAccountType === 'Super Admin' ? 'SUPER_ADMIN' : 'ADMIN';
+      const profileType = 'Admin';
       const res = await apiFetch(`/api/admin/users/${roleModalUser.id}/role`, {
         method: 'POST',
         body: JSON.stringify({ role, profileType }),
@@ -368,12 +383,16 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   const handleDeleteUser = async () => {
     if (!userToDelete) return;
     try {
-      const res = await apiFetch(`/api/admin/users/${userToDelete.id}`, {
-        method: 'DELETE',
-        body: JSON.stringify({ reason: deleteReason }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      if (userToDelete.isServerAdmin) {
+        const res = await apiFetch(`/api/admin/users/${encodeURIComponent(userToDelete.id)}`, {
+          method: 'DELETE',
+          body: JSON.stringify({ reason: deleteReason }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+      } else {
+        await deleteUser(userToDelete.id, deleteReason);
+      }
 
       showToast(`User ${userToDelete.name} deleted successfully`, 'success');
       setUserToDelete(null);
@@ -395,15 +414,12 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           name: newUserName,
           email: newUserEmail,
           role: newUserRole,
-          university: newUserUni,
-          department: newUserDept,
-          password: 'Admin@2026!',
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
 
-      showToast(`User ${newUserName} created successfully`, 'success');
+      showToast(`${newUserName} can now sign in to the admin panel with that email.`, 'success');
       setShowCreateUserModal(false);
       setNewUserName('');
       setNewUserEmail('');
@@ -417,8 +433,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   // Verification approvals
   const handleApproveVerification = async (id: string) => {
     try {
-      const res = await apiFetch(`/api/admin/verifications/${id}/approve`, { method: 'POST' });
-      if (!res.ok) throw new Error('Failed to approve verification');
+      await approveVerificationRequest(id);
       showToast('Alumni verification approved!', 'success');
       loadApprovals();
       loadStats();
@@ -429,8 +444,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
   const handleRejectVerification = async (id: string) => {
     try {
-      const res = await apiFetch(`/api/admin/verifications/${id}/reject`, { method: 'POST' });
-      if (!res.ok) throw new Error('Failed to reject verification');
+      await rejectVerificationRequest(id);
       showToast('Alumni verification declined', 'info');
       loadApprovals();
       loadStats();
@@ -442,8 +456,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   // Change request approvals
   const handleApproveChangeRequest = async (id: string) => {
     try {
-      const res = await apiFetch(`/api/admin/change-requests/${id}/approve`, { method: 'POST' });
-      if (!res.ok) throw new Error('Failed to approve change request');
+      await approveChangeRequest(id);
       showToast('Institutional profile change approved!', 'success');
       loadApprovals();
     } catch (err: any) {
@@ -453,11 +466,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
   const handleRejectChangeRequest = async (id: string) => {
     try {
-      const res = await apiFetch(`/api/admin/change-requests/${id}/reject`, {
-        method: 'POST',
-        body: JSON.stringify({ note: 'Administrative rejection' }),
-      });
-      if (!res.ok) throw new Error('Failed to decline change request');
+      await rejectChangeRequest(id);
       showToast('Institutional profile change declined', 'info');
       loadApprovals();
     } catch (err: any) {
@@ -486,19 +495,12 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   };
 
   // Update Settings
-  const handleToggleSetting = async (key: string, val: boolean) => {
+  const handleToggleSetting = async (key: 'maintenanceMode' | 'allowRegistrations', val: boolean) => {
     try {
-      const updated = { ...settings, [key]: val };
-      setSettings(updated);
-      const res = await apiFetch('/api/admin/settings', {
-        method: 'POST',
-        body: JSON.stringify(updated),
-      });
-      if (!res.ok) throw new Error('Failed to update setting');
+      await updatePlatformSettings({ [key]: val });
       showToast('Platform setting updated.', 'success');
     } catch (err: any) {
-      showToast(err.message, 'error');
-      loadSettings();
+      showToast(canManageMembers ? err.message : 'Sign in with Google to change this.', 'error');
     }
   };
 
@@ -707,9 +709,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               <Users className="w-4 h-4" />
               <span>User Management</span>
             </div>
-            {stats.pendingUsers > 0 && (
+            {allAccounts.filter((u) => u.status === 'PENDING').length > 0 && (
               <span className="text-[10px] bg-amber-500 text-slate-950 px-1.5 py-0.2 rounded-full font-black">
-                {stats.pendingUsers}
+                {allAccounts.filter((u) => u.status === 'PENDING').length}
               </span>
             )}
           </button>
@@ -743,9 +745,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               <FileCheck className="w-4 h-4" />
               <span>Approvals Queue</span>
             </div>
-            {stats.pendingVerifications + stats.pendingChangeRequests > 0 && (
+            {pendingVerifications + pendingChanges > 0 && (
               <span className="text-[10px] bg-blue-500 text-white px-1.5 py-0.2 rounded-full font-black">
-                {stats.pendingVerifications + stats.pendingChangeRequests}
+                {pendingVerifications + pendingChanges}
               </span>
             )}
           </button>
@@ -813,13 +815,13 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
                 <div className="bg-slate-900 border border-slate-800 p-5 rounded-2xl">
                   <div className="text-xs text-slate-400 font-semibold">Total Registered Members</div>
-                  <div className="text-3xl font-black text-white mt-2">{stats.totalUsers}</div>
+                  <div className="text-3xl font-black text-white mt-2">{allAccounts.length}</div>
                   <div className="text-[10px] text-emerald-400 mt-1">✓ Instant Active Access for Students & Alumni</div>
                 </div>
 
                 <div className="bg-slate-900 border border-slate-800 p-5 rounded-2xl">
                   <div className="text-xs text-slate-400 font-semibold">Degree Badge Requests</div>
-                  <div className="text-3xl font-black text-amber-400 mt-2">{stats.pendingVerifications}</div>
+                  <div className="text-3xl font-black text-amber-400 mt-2">{pendingVerifications}</div>
                   <div className="text-[10px] text-slate-500 mt-1">Awaiting degree verification review</div>
                 </div>
 
@@ -853,7 +855,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       Review Pending Users →
                     </div>
                     <div className="text-[10px] text-slate-400 mt-1">
-                      {stats.pendingUsers} registrations awaiting review
+                      {allAccounts.filter((u) => u.status === 'PENDING').length} registrations awaiting review
                     </div>
                   </button>
 
@@ -865,7 +867,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       Alumni Verifications →
                     </div>
                     <div className="text-[10px] text-slate-400 mt-1">
-                      {stats.pendingVerifications} graduation badge requests
+                      {pendingVerifications} graduation badge requests
                     </div>
                   </button>
 
@@ -918,15 +920,23 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   >
                     <RefreshCw className="w-4 h-4" />
                   </button>
-                  <button
+                  {isSuperAdmin && <button
                     onClick={() => setShowCreateUserModal(true)}
                     className="bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs px-3.5 py-2.5 rounded-xl transition flex items-center gap-1.5 shadow"
                   >
                     <Plus className="w-4 h-4" />
-                    <span>Create User</span>
-                  </button>
+                    <span>Add administrator</span>
+                  </button>}
                 </div>
               </div>
+
+              {!canManageMembers && (
+                <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+                  {isSuperAdmin
+                    ? 'Sign out and choose “Continue with Google” to approve, suspend or remove members.'
+                    : 'Only the site owner can approve, suspend or remove members.'}
+                </p>
+              )}
 
               {/* Quick Member Category Tabs */}
               <div className="flex flex-wrap items-center gap-2">
@@ -939,7 +949,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white'
                   }`}
                 >
-                  All Users ({users.length})
+                  All Users ({allAccounts.length})
                 </button>
                 <button
                   type="button"
@@ -950,7 +960,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white'
                   }`}
                 >
-                  Students ({users.filter((u) => (u.role as string) === 'STUDENT' || u.profileType === 'Student').length})
+                  Students ({allAccounts.filter((u) => u.profileType === 'Student').length})
                 </button>
                 <button
                   type="button"
@@ -961,7 +971,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white'
                   }`}
                 >
-                  Alumni ({users.filter((u) => (u.role as string) === 'ALUMNI' || u.profileType === 'Alumni').length})
+                  Alumni ({allAccounts.filter((u) => u.profileType === 'Alumni').length})
                 </button>
                 <button
                   type="button"
@@ -972,7 +982,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white'
                   }`}
                 >
-                  Administrators ({users.filter((u) => u.role === 'ADMIN' || u.role === 'SUPER_ADMIN').length})
+                  Administrators ({serverAdmins.length})
                 </button>
               </div>
 
@@ -1086,41 +1096,39 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                                 Dossier
                               </button>
 
-                              {u.status === 'PENDING' && (
+                              {u.status === 'PENDING' && (u.isServerAdmin || canManageMembers) && (
                                 <button
-                                  onClick={() => handleSetUserStatus(u.id, 'APPROVED')}
+                                  onClick={() => handleSetUserStatus(u, 'APPROVED')}
                                   className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-[11px] font-bold text-white transition"
                                 >
                                   Approve
                                 </button>
                               )}
 
-                              {u.status === 'APPROVED' && (
+                              {u.status === 'APPROVED' && (u.isServerAdmin || canManageMembers) && (
                                 <button
-                                  onClick={() => handleSetUserStatus(u.id, 'SUSPENDED')}
+                                  onClick={() => handleSetUserStatus(u, 'SUSPENDED')}
                                   className="px-2 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-[11px] font-semibold transition"
                                 >
                                   Suspend
                                 </button>
                               )}
 
-                              {u.status === 'SUSPENDED' && (
+                              {u.status === 'SUSPENDED' && (u.isServerAdmin || canManageMembers) && (
                                 <button
-                                  onClick={() => handleSetUserStatus(u.id, 'APPROVED')}
+                                  onClick={() => handleSetUserStatus(u, 'APPROVED')}
                                   className="px-2 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-[11px] font-semibold transition"
                                 >
                                   Unsuspend
                                 </button>
                               )}
 
-                              {isSuperAdmin && (
+                              {isSuperAdmin && (u.role === 'ADMIN' || u.role === 'SUPER_ADMIN') && u.isServerAdmin && (
                                 <button
                                   onClick={() => {
                                     setRoleModalUser(u);
                                     setNewSelectedAccountType(
-                                      u.role === 'SUPER_ADMIN' ? 'Super Admin' :
-                                      u.role === 'ADMIN' ? 'Admin' :
-                                      u.profileType === 'Alumni' ? 'Alumni' : 'Student'
+                                      u.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Admin'
                                     );
                                   }}
                                   className="px-2 py-1 rounded bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 text-[11px] font-semibold transition"
@@ -1129,7 +1137,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                                 </button>
                               )}
 
-                              {u.role !== 'SUPER_ADMIN' && (
+                              {u.role !== 'SUPER_ADMIN' && (u.isServerAdmin || canManageMembers) && (
                                 <button
                                   onClick={() => setUserToDelete(u)}
                                   className="px-2 py-1 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-[11px] font-semibold transition"
@@ -1246,7 +1254,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                             </span>
                           </div>
                           <div className="text-xs text-slate-400 mt-1">
-                            {v.userEmail} · {v.university} ({v.department}, Batch {v.graduationYear})
+                            {v.userEmail} · {v.university} ({v.department}, Batch {v.batch})
                           </div>
                           {v.notes && (
                             <div className="text-xs text-slate-300 mt-2 bg-slate-800/80 p-2.5 rounded-xl border border-slate-700/60">
@@ -1452,14 +1460,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   onClick={async () => {
                     try {
                       showToast('Triggering AI News Bot Scan...', 'info');
-                      const res = await fetch('/api/ai-news-bot/generate', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ count: 2, forceHotTopic: true }),
-                      });
-                      if (res.ok) {
-                        showToast('AI Wire Bot scan completed! New articles generated.', 'success');
-                      }
+                      const found = await triggerAINewsBotScan({ count: 2 });
+                      showToast(found.length ? `${found.length} sourced stories saved.` : 'No story with a source was found.', 'info');
                     } catch (e) {
                       showToast('Bot scan failed', 'error');
                     }
@@ -1570,12 +1572,12 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   <div>
                     <div className="text-xs font-bold text-white">Maintenance Mode</div>
                     <div className="text-[10px] text-slate-400 mt-0.5">
-                      Restrict public platform access to maintenance notice
+                      Show visitors a short maintenance notice instead of the site
                     </div>
                   </div>
                   <input
                     type="checkbox"
-                    checked={settings.maintenanceMode}
+                    checked={platformSettings.maintenanceMode}
                     onChange={(e) => handleToggleSetting('maintenanceMode', e.target.checked)}
                     className="w-4 h-4 accent-blue-600 rounded"
                   />
@@ -1585,28 +1587,13 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   <div>
                     <div className="text-xs font-bold text-white">Allow Public Registrations</div>
                     <div className="text-[10px] text-slate-400 mt-0.5">
-                      Permit new students and alumni to submit onboarding applications
+                      Turn off to stop new accounts from being created
                     </div>
                   </div>
                   <input
                     type="checkbox"
-                    checked={settings.allowRegistrations}
+                    checked={platformSettings.allowRegistrations !== false}
                     onChange={(e) => handleToggleSetting('allowRegistrations', e.target.checked)}
-                    className="w-4 h-4 accent-blue-600 rounded"
-                  />
-                </div>
-
-                <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-800/50 border border-slate-800">
-                  <div>
-                    <div className="text-xs font-bold text-white">Enforce Administrative Review</div>
-                    <div className="text-[10px] text-slate-400 mt-0.5">
-                      Require admin approval before accounts receive verified status
-                    </div>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={settings.requireVerificationReview}
-                    onChange={(e) => handleToggleSetting('requireVerificationReview', e.target.checked)}
                     className="w-4 h-4 accent-blue-600 rounded"
                   />
                 </div>
@@ -1657,10 +1644,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               {/* Password update */}
               <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6">
                 <h3 className="text-sm font-bold text-white uppercase tracking-wider mb-2">
-                  Rotate Administrator Password
+                  {adminUser?.hasPassword ? 'Change password' : 'Set a password (optional)'}
                 </h3>
                 <p className="text-xs text-slate-400 mb-4">
-                  Update password for account <strong>{adminUser?.email}</strong>.
+                  For <strong>{adminUser?.email}</strong>. Signing in with Google works without one. Changing it signs out every other session.
                 </p>
 
                 {passMsg && (
@@ -1676,6 +1663,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                 )}
 
                 <form onSubmit={handleChangePassword} className="space-y-3 max-w-md">
+                  {adminUser?.hasPassword && (
                   <div>
                     <label className="block text-xs font-bold text-slate-300 mb-1">
                       Current Password
@@ -1689,9 +1677,10 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"
                     />
                   </div>
+                  )}
                   <div>
                     <label className="block text-xs font-bold text-slate-300 mb-1">
-                      New Password (min 8 chars)
+                      New Password (at least 12 characters)
                     </label>
                     <input
                       type="password"
@@ -1794,11 +1783,11 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               Change Account Type: {roleModalUser.name}
             </h3>
             <p className="text-xs text-slate-400">
-              Convert between Student and Alumni, or grant an administrative account type. Admin options are restricted to Super Admins.
+              Members choose Student or Alumni themselves. This changes administrator access only, and signs the person out.
             </p>
 
             <div className="space-y-2">
-              {(['Student', 'Alumni', 'Admin', 'Super Admin'] as const).map((accountType) => (
+              {(['Admin', 'Super Admin'] as const).map((accountType) => (
                 <button
                   key={accountType}
                   type="button"
@@ -1841,7 +1830,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
               Delete Account: {userToDelete.name}
             </h3>
             <p className="text-xs text-rose-300">
-              Warning: Permanently removes account {userToDelete.email}. This action is logged to the security audit trail.
+              Removes {userToDelete.email} and their profile. {userToDelete.isServerAdmin ? '' : 'They could sign up again with the same email; use Suspend to keep someone out.'}
             </p>
 
             <div>
@@ -1879,7 +1868,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
       {showCreateUserModal && (
         <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
-            <h3 className="font-black text-white text-base">Create User Account</h3>
+            <h3 className="font-black text-white text-base">Add an administrator</h3>
+            <p className="text-xs text-slate-400">They sign in with this Google or email account. There is no password to share.</p>
 
             <form onSubmit={handleCreateUser} className="space-y-3 text-xs">
               <div>
@@ -1889,7 +1879,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   value={newUserName}
                   onChange={(e) => setNewUserName(e.target.value)}
                   required
-                  placeholder="e.g. Shakib Al Hasan"
+                  placeholder="Full name"
                   className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white"
                 />
               </div>
@@ -1901,7 +1891,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   value={newUserEmail}
                   onChange={(e) => setNewUserEmail(e.target.value)}
                   required
-                  placeholder="shakib@du.ac.bd"
+                  placeholder="name@example.com"
                   className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white"
                 />
               </div>
@@ -1913,8 +1903,8 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   onChange={(e) => setNewUserRole(e.target.value as any)}
                   className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white"
                 >
-                  <option value="USER">USER (Student / Alumni)</option>
-                  {isSuperAdmin && <option value="ADMIN">ADMIN</option>}
+                  <option value="ADMIN">Admin</option>
+                  <option value="SUPER_ADMIN">Super Admin</option>
                 </select>
               </div>
 
@@ -1930,7 +1920,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                   type="submit"
                   className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold"
                 >
-                  Create
+                  Add
                 </button>
               </div>
             </form>

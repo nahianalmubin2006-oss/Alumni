@@ -59,6 +59,64 @@ service cloud.firestore {
       return isSuperAdmin() || isUniversityAdmin(uni) || isDepartmentAdmin(uni, dept);
     }
 
+    // Suspended and rejected members keep read access to public pages but cannot write anything.
+    function isActiveMember() {
+      return isSignedIn() && (
+        isSuperAdmin()
+        || (hasUserProfile() && !(getUserData().get('status', '') in ['SUSPENDED', 'REJECTED']))
+      );
+    }
+
+    // The switch in the admin panel. Open unless it has been turned off.
+    function registrationsAreOpen() {
+      return !exists(/databases/$(database)/documents/platformSettings/global-settings)
+        || get(/databases/$(database)/documents/platformSettings/global-settings).data.get('allowRegistrations', true) != false;
+    }
+
+    function shortText(data, field, max) {
+      return !(field in data) || (data[field] is string && data[field].size() <= max);
+    }
+
+    // Links are shown to other people, so only ordinary web addresses are stored.
+    function webLink(data, field) {
+      return !(field in data)
+        || (data[field] is string && data[field].size() <= 500
+          && (data[field] == '' || data[field].matches('https?://.*')));
+    }
+
+    function profileSizesAreValid(data) {
+      return shortText(data, 'name', 120) && shortText(data, 'university', 200)
+        && shortText(data, 'department', 200) && shortText(data, 'studentId', 60)
+        && shortText(data, 'jobRole', 160) && shortText(data, 'company', 160)
+        && shortText(data, 'country', 80) && shortText(data, 'city', 80)
+        && shortText(data, 'bio', 3000) && shortText(data, 'photoUrl', 400000)
+        && webLink(data, 'linkedin') && webLink(data, 'portfolioUrl');
+    }
+
+    // What an administrator looked at when giving the verified badge.
+    function verifiedFacts() {
+      return ['name', 'university', 'department', 'graduationYear', 'batch', 'profileType'];
+    }
+
+    function changedFields() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    // Members can lose their badge by changing those facts, and can never give it to themselves.
+    function badgeIsRespected(flag) {
+      return request.resource.data.get(flag, false) == false
+        || (
+          resource.data.get(flag, false) == true
+          && request.resource.data[flag] == true
+          && !changedFields().hasAny(verifiedFacts())
+        );
+    }
+
+    // The public directory is readable by everyone, so contact details stay out of it.
+    function hasNoPrivateDetails(data) {
+      return !('email' in data) && !('studentId' in data);
+    }
+
     function userProfileFields() {
       return [
         'id', 'uid', 'email', 'name', 'role', 'status', 'profileType',
@@ -77,13 +135,17 @@ service cloud.firestore {
         'company', 'country', 'city', 'bio', 'photoUrl', 'linkedin',
         'degreeTitle', 'portfolioUrl', 'coverTheme', 'skills', 'sector',
         'specialization', 'degree', 'mentorshipOpen', 'publicDirectoryVisible',
-        'followedUniversities', 'savedUniversities', 'profileType', 'role', 'updatedAt'
+        'followedUniversities', 'savedUniversities', 'profileType', 'role', 'updatedAt',
+        'isVerifiedAlumni'
       ];
     }
 
     function ownerCanEditProfile() {
       return request.resource.data.diff(resource.data).affectedKeys()
         .hasOnly(editableProfileFields())
+        && badgeIsRespected('isVerifiedAlumni')
+        && profileSizesAreValid(request.resource.data)
+        && !(resource.data.status in ['SUSPENDED', 'REJECTED'])
         && request.resource.data.uid == resource.data.uid
         && request.resource.data.id == resource.data.id
         && (
@@ -101,14 +163,11 @@ service cloud.firestore {
         && request.resource.data.createdAt == resource.data.createdAt;
     }
 
-    match /test/{testId} {
-      allow read: if true;
-    }
-
     // User roles and approval status are controlled by Super Admins only.
     match /users/{userId} {
       allow read: if isSuperAdmin() || isOwner(userId);
       allow create: if isOwner(userId)
+        && (isSuperAdmin() || registrationsAreOpen())
         && request.resource.data.keys().hasOnly(userProfileFields())
         && request.resource.data.keys().hasAll([
           'id', 'uid', 'email', 'name', 'role', 'status', 'profileType',
@@ -116,6 +175,8 @@ service cloud.firestore {
         ])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.id == request.auth.uid
+        && request.resource.data.email == request.auth.token.email
+        && profileSizesAreValid(request.resource.data)
         && (
           (
             isSuperAdmin()
@@ -130,7 +191,7 @@ service cloud.firestore {
               (request.resource.data.role == 'STUDENT' && request.resource.data.profileType == 'Student')
               || (request.resource.data.role == 'ALUMNI' && request.resource.data.profileType == 'Alumni')
             )
-            && request.resource.data.get('isVerifiedAlumni', false) in [false, true]
+            && request.resource.data.get('isVerifiedAlumni', false) == false
             && request.resource.data.get('assignedUniversity', '') == ''
             && request.resource.data.get('assignedDepartment', '') == ''
           )
@@ -191,10 +252,23 @@ service cloud.firestore {
         && alumniId == request.auth.uid
         && request.resource.data.id == request.auth.uid
         && (request.resource.data.status == 'PENDING' || request.resource.data.status == 'APPROVED')
-        && request.resource.data.get('isVerified', false) == false
+        && isActiveMember()
+        && hasNoPrivateDetails(request.resource.data)
+        && profileSizesAreValid(request.resource.data)
+        && (
+          request.resource.data.get('isVerified', false) == false
+          // Coming back to the directory keeps a badge that was already given for the same facts.
+          || (
+            getUserData().get('isVerifiedAlumni', false) == true
+            && request.resource.data.name == getUserData().name
+            && request.resource.data.university == getUserData().get('university', '')
+            && request.resource.data.department == getUserData().get('department', '')
+            && request.resource.data.graduationYear == getUserData().get('graduationYear', '')
+          )
+        )
         && request.resource.data.keys().hasOnly([
-          'id', 'userId', 'name', 'email', 'university', 'department', 'batch',
-          'studentId', 'educationLevel', 'graduationYear', 'jobRole', 'company',
+          'id', 'userId', 'name', 'university', 'department', 'batch',
+          'educationLevel', 'graduationYear', 'jobRole', 'company',
           'country', 'city', 'bio', 'photoUrl', 'linkedin', 'isVerified',
           'mentorshipOpen', 'skills', 'sector', 'specialization', 'degree',
           'publicDirectoryVisible', 'coverTheme', 'status', 'createdAt', 'updatedAt'
@@ -204,38 +278,47 @@ service cloud.firestore {
         || (
           isUniversityAdmin(resource.data.university)
           && request.resource.data.university == resource.data.university
+          && request.resource.data.get('userId', '') == resource.data.get('userId', '')
         )
         || (
           isDepartmentAdmin(resource.data.university, resource.data.department)
           && request.resource.data.university == resource.data.university
           && request.resource.data.department == resource.data.department
+          && request.resource.data.get('userId', '') == resource.data.get('userId', '')
         )
         || (
-          isOwner(resource.data.userId)
+          isOwner(resource.data.get('userId', ''))
+          && isActiveMember()
+          && hasNoPrivateDetails(request.resource.data)
+          && profileSizesAreValid(request.resource.data)
+          && badgeIsRespected('isVerified')
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'name', 'university', 'department', 'batch', 'studentId',
             'educationLevel', 'graduationYear', 'jobRole', 'company', 'photoUrl',
             'country', 'city', 'bio', 'linkedin', 'mentorshipOpen', 'skills',
             'sector', 'specialization', 'degree', 'publicDirectoryVisible',
-            'coverTheme', 'updatedAt'
+            'coverTheme', 'updatedAt', 'isVerified', 'email'
           ])
           && request.resource.data.userId == resource.data.userId
           && request.resource.data.status == resource.data.status
-          && request.resource.data.isVerified == resource.data.isVerified
         );
       // Owners may leave this list, e.g. when switching between Student and Alumni.
       allow delete: if isSuperAdmin() || isOwner(resource.data.get('userId', ''));
     }
 
     match /students/{studentId} {
-      allow read: if true;
+      // Current students are not on public pages; other members can find them after signing in.
+      allow read: if isSignedIn();
       allow create: if isSuperAdmin() || (
         isOwner(request.resource.data.userId)
         && studentId == request.auth.uid
         && request.resource.data.id == request.auth.uid
         && (request.resource.data.status == 'PENDING' || request.resource.data.status == 'APPROVED')
+        && isActiveMember()
+        && hasNoPrivateDetails(request.resource.data)
+        && profileSizesAreValid(request.resource.data)
         && request.resource.data.keys().hasOnly([
-          'id', 'userId', 'name', 'email', 'university', 'department', 'studentId',
+          'id', 'userId', 'name', 'university', 'department',
           'educationLevel', 'studentYear', 'expectedGraduation', 'bio', 'photoUrl',
           'status', 'createdAt', 'updatedAt'
         ])
@@ -251,10 +334,13 @@ service cloud.firestore {
           && request.resource.data.department == resource.data.department
         )
         || (
-          isOwner(resource.data.userId)
+          isOwner(resource.data.get('userId', ''))
+          && isActiveMember()
+          && hasNoPrivateDetails(request.resource.data)
+          && profileSizesAreValid(request.resource.data)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'name', 'university', 'department', 'studentId', 'educationLevel',
-            'studentYear', 'expectedGraduation', 'bio', 'photoUrl', 'updatedAt'
+            'studentYear', 'expectedGraduation', 'bio', 'photoUrl', 'updatedAt', 'email'
           ])
           && request.resource.data.userId == resource.data.userId
           && request.resource.data.status == resource.data.status
@@ -266,8 +352,12 @@ service cloud.firestore {
     match /news/{newsId} {
       allow read: if true;
       allow create: if isSuperAdmin() || (
-        isSignedIn()
+        isActiveMember()
         && request.resource.data.authorId == request.auth.uid
+        && shortText(request.resource.data, 'title', 300)
+        && shortText(request.resource.data, 'summary', 2000)
+        && shortText(request.resource.data, 'content', 50000)
+        && webLink(request.resource.data, 'sourceUrl')
         && (
           (
             request.resource.data.status in ['DRAFT', 'PENDING_APPROVAL']
@@ -288,9 +378,15 @@ service cloud.firestore {
           && request.resource.data.department == resource.data.department
         )
         || (
-          isSignedIn()
+          // Once a story has been approved, its author can no longer change what was approved.
+          isActiveMember()
           && resource.data.authorId == request.auth.uid
+          && resource.data.status in ['DRAFT', 'PENDING_APPROVAL']
           && request.resource.data.authorId == resource.data.authorId
+          && shortText(request.resource.data, 'title', 300)
+          && shortText(request.resource.data, 'summary', 2000)
+          && shortText(request.resource.data, 'content', 50000)
+          && webLink(request.resource.data, 'sourceUrl')
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'title', 'summary', 'content', 'imageUrl', 'sourceUrl', 'updatedAt'
           ])
@@ -310,7 +406,7 @@ service cloud.firestore {
     match /changeRequests/{requestId} {
       allow read: if isSuperAdmin()
         || (isSignedIn() && resource.data.requesterId == request.auth.uid);
-      allow create: if isSignedIn()
+      allow create: if isActiveMember()
         && hasUserProfile()
         && request.resource.data.keys().hasOnly([
           'requesterId', 'requesterName', 'requesterEmail', 'requesterRole',
@@ -341,7 +437,7 @@ service cloud.firestore {
     match /verificationRequests/{verificationId} {
       allow read: if isSuperAdmin()
         || (isSignedIn() && resource.data.userId == request.auth.uid);
-      allow create: if isSignedIn()
+      allow create: if isActiveMember()
         && request.resource.data.keys().hasOnly([
           'userId', 'userName', 'userEmail', 'university', 'department',
           'batch', 'studentId', 'proofUrl', 'notes', 'status', 'createdAt', 'updatedAt'
@@ -366,7 +462,8 @@ service cloud.firestore {
     match /profileClaims/{claimId} {
       allow read: if isSuperAdmin()
         || (isSignedIn() && resource.data.requesterId == request.auth.uid);
-      allow create: if isSignedIn()
+      allow create: if isActiveMember()
+        && request.auth.token.email_verified == true
         && request.resource.data.keys().hasOnly([
           'requesterId', 'requesterName', 'requesterEmail', 'targetAlumniId',
           'university', 'department', 'studentId', 'graduationYear',
@@ -415,7 +512,12 @@ service cloud.firestore {
         || (isSignedIn() && resource.data.recipientId == request.auth.uid)
         || (isSignedIn() && resource.data.recipientId == 'ADMIN' && isSuperAdmin());
       allow create: if isSuperAdmin() || (
-        isSignedIn()
+        isActiveMember()
+        && shortText(request.resource.data, 'title', 200)
+        && shortText(request.resource.data, 'message', 1500)
+        // Only pages of this site: a notification must not send people to someone else's address.
+        && request.resource.data.get('actionUrl', '').matches('[/a-zA-Z0-9?=&_-]{0,200}')
+        && !request.resource.data.get('actionUrl', '').matches('//.*')
         && request.resource.data.keys().hasOnly([
           'recipientId', 'recipientRole', 'title', 'message', 'type',
           'read', 'actionUrl', 'createdAt'
@@ -438,7 +540,11 @@ service cloud.firestore {
     match /connectionRequests/{requestId} {
       allow read: if isSuperAdmin()
         || (isSignedIn() && (resource.data.senderId == request.auth.uid || resource.data.recipientId == request.auth.uid));
-      allow create: if isSignedIn()
+      allow create: if isActiveMember()
+        && request.resource.data.senderName == getUserData().name
+        && request.resource.data.senderRole == getUserData().role
+        && request.resource.data.get('senderEmail', request.auth.token.email) == request.auth.token.email
+        && shortText(request.resource.data, 'recipientName', 200)
         && request.resource.data.senderId == request.auth.uid
         && request.resource.data.recipientId != request.auth.uid
         && request.resource.data.status == 'PENDING'
@@ -479,7 +585,13 @@ service cloud.firestore {
     match /mentorshipRequests/{requestId} {
       allow read: if isSuperAdmin()
         || (isSignedIn() && (resource.data.studentId == request.auth.uid || resource.data.mentorId == request.auth.uid));
-      allow create: if isSignedIn()
+      allow create: if isActiveMember()
+        && request.resource.data.studentName == getUserData().name
+        && request.resource.data.studentRole == getUserData().role
+        && request.resource.data.get('studentEmail', request.auth.token.email) == request.auth.token.email
+        && shortText(request.resource.data, 'mentorName', 200)
+        && shortText(request.resource.data, 'topic', 200)
+        && shortText(request.resource.data, 'preferredSchedule', 500)
         && request.resource.data.studentId == request.auth.uid
         && request.resource.data.mentorId != request.auth.uid
         && request.resource.data.status == 'PENDING'
@@ -499,6 +611,11 @@ service cloud.firestore {
           && resource.data.mentorId == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'feedback', 'updatedAt', 'respondedAt'])
           && request.resource.data.status in ['ACCEPTED', 'DECLINED', 'COMPLETED']
+          && (
+            resource.data.status == 'PENDING'
+            || (resource.data.status == 'ACCEPTED' && request.resource.data.status == 'COMPLETED')
+          )
+          && shortText(request.resource.data, 'feedback', 1000)
         )
         || (
           isSignedIn()
@@ -531,10 +648,13 @@ service cloud.firestore {
 
     match /posts/{postId} {
       allow read: if true;
-      allow create: if isSignedIn()
+      allow create: if isActiveMember()
         && request.resource.data.userId == request.auth.uid
+        && request.resource.data.authorName == getUserData().name
+        && request.resource.data.authorRole == getUserData().role
+        && shortText(request.resource.data, 'imageUrl', 700000)
         && request.resource.data.keys().hasOnly([
-          'userId', 'authorName', 'authorEmail', 'authorRole',
+          'userId', 'authorName', 'authorRole',
           'authorUniversity', 'authorDepartment', 'authorPhotoUrl',
           'content', 'imageUrl', 'createdAt', 'reactions'
         ])
@@ -545,15 +665,24 @@ service cloud.firestore {
         || (
           isSignedIn()
           && resource.data.userId == request.auth.uid
+          && isActiveMember()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-            'content', 'imageUrl', 'updatedAt'
+            'content', 'imageUrl', 'authorName', 'authorPhotoUrl', 'authorUniversity',
+            'authorDepartment', 'updatedAt'
           ])
+          && request.resource.data.authorName == getUserData().name
+          && request.resource.data.content is string
+          && request.resource.data.content.size() <= 5000
+          && shortText(request.resource.data, 'imageUrl', 700000)
         )
         || (
           isSignedIn()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'reactions', 'updatedAt'
           ])
+          && isActiveMember()
+          && request.resource.data.reactions is map
+          && request.resource.data.reactions.keys().hasOnly(['like', 'love', 'scholar', 'insightful', 'celebrate'])
         );
       allow delete: if isSuperAdmin()
         || (isSignedIn() && resource.data.userId == request.auth.uid);

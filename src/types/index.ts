@@ -11,6 +11,7 @@ export interface AdminSessionUser {
   assignedUniversity?: string;
   assignedDepartment?: string;
   lastLoginAt?: string;
+  hasPassword?: boolean;
 }
 
 export type Role =
@@ -395,6 +396,8 @@ export interface PlatformSetting {
   requireAlumniProof: boolean;
   allowPublicNewsSubmission: boolean;
   maintenanceMode: boolean;
+  /** False closes sign-up. Enforced by the Firestore rules. */
+  allowRegistrations?: boolean;
   updatedBy?: string;
   updatedAt?: string;
 }
@@ -489,30 +492,3 @@ export interface AlumniConnectionRecord {
   senderRole?: string;
 }
 
-export interface StorageReceipt {
-  recordId: string;
-  email: string;
-  name: string;
-  profileType: string;
-  role: string;
-  status?: string;
-  university: string;
-  department: string;
-  studentId: string;
-  educationLevel: string;
-  storageEngine: string;
-  hashAlgorithm: string;
-  storageStatus: string;
-  createdAt: string;
-  lastUpdated?: string;
-  syncedToFirestore: boolean;
-}
-
-export interface AccountOpeningPresets {
-  educationLevels: string[];
-  studentYears: string[];
-  defaultAvatars: Array<{ id: string; name: string; url: string }>;
-  totalAccountsStored: number;
-  persistenceEngine: string;
-  storageVersion: string;
-}

@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { AdminSessionUser } from '../types';
-import { auth } from '../firebase';
-import { signInWithEmailAndPassword, sendPasswordResetEmail, onAuthStateChanged } from 'firebase/auth';
+import { auth, googleProvider } from '../firebase';
+import { signInWithEmailAndPassword, signInWithPopup, sendPasswordResetEmail, onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { isSuperAdminEmail } from './AuthContext';
 
 interface AdminContextType {
@@ -14,6 +14,7 @@ interface AdminContextType {
   authChecked: boolean;
   authError: string | null;
   loginAdmin: (email: string, password: string, expectedRole?: 'SUPER_ADMIN' | 'CO_ADMIN' | 'UNIVERSITY_ADMIN' | 'DEPARTMENT_ADMIN') => Promise<AdminSessionUser>;
+  loginAdminWithGoogle: () => Promise<AdminSessionUser>;
   logoutAdmin: () => Promise<void>;
   checkAdminAuth: () => Promise<boolean>;
   sendAdminPasswordReset: (email: string) => Promise<void>;
@@ -171,6 +172,31 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return () => unsub();
   }, [checkAdminAuth]);
 
+  /** Trades a Firebase sign-in for an admin session. The server decides whether this person has a role. */
+  const exchangeFirebaseUser = async (user: User): Promise<AdminSessionUser> => {
+    const response = await fetch('/api/admin/auth/firebase-login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      // A fresh token carries the current "email confirmed" state.
+      body: JSON.stringify({ idToken: await user.getIdToken(true) }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.token || !data.user) {
+      throw new Error(data.error || 'This account has no active administrator assignment.');
+    }
+    sessionStorage.setItem(TOKEN_STORAGE_KEY, data.token);
+    setAdminToken(data.token);
+    setAdminUser(data.user);
+    setAuthError(null);
+    setAuthChecked(true);
+    return data.user;
+  };
+
+  const loginAdminWithGoogle = async (): Promise<AdminSessionUser> => {
+    const { user } = await signInWithPopup(auth, googleProvider);
+    return exchangeFirebaseUser(user);
+  };
+
   // Login handler
   const loginAdmin = async (email: string, password: string, expectedRole?: 'SUPER_ADMIN' | 'CO_ADMIN' | 'UNIVERSITY_ADMIN' | 'DEPARTMENT_ADMIN'): Promise<AdminSessionUser> => {
     setLoading(true);
@@ -209,28 +235,9 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     let exchangeError = '';
     try {
       const fbUserCred = await signInWithEmailAndPassword(auth, trimmedEmail, password);
-      const exchangeRes = await fetch('/api/admin/auth/firebase-login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          idToken: await fbUserCred.user.getIdToken(),
-        }),
-      });
-      const exchangeData = await exchangeRes.json().catch(() => ({}));
-
-      if (!exchangeRes.ok) {
-        throw new Error(exchangeData.error || 'This account has no active administrator assignment.');
-      }
-      if (exchangeData.token && exchangeData.user) {
-        sessionStorage.setItem(TOKEN_STORAGE_KEY, exchangeData.token);
-        setAdminToken(exchangeData.token);
-        setAdminUser(exchangeData.user);
-        setAuthError(null);
-        setAuthChecked(true);
-        setLoading(false);
-        return exchangeData.user;
-      }
-      throw new Error('Firebase authentication succeeded, but the secure admin session could not be established. Please try again.');
+      const signedIn = await exchangeFirebaseUser(fbUserCred.user);
+      setLoading(false);
+      return signedIn;
     } catch (fbErr: any) {
       console.warn('Firebase auth attempt error:', fbErr?.code || fbErr?.message);
       if (fbErr?.code && String(fbErr.code).startsWith('auth/')) {
@@ -291,6 +298,9 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
     }
 
+    // Without this, an owner's Google sign-in would open the admin panel again on the next visit.
+    await signOut(auth).catch(() => {});
+
     // Completely wipe administrative session state
     sessionStorage.removeItem(TOKEN_STORAGE_KEY);
     setAdminToken(null);
@@ -315,6 +325,7 @@ export const AdminProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         authChecked,
         authError,
         loginAdmin,
+        loginAdminWithGoogle,
         logoutAdmin,
         checkAdminAuth,
         sendAdminPasswordReset,

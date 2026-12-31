@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { AuthProvider } from './context/AuthContext';
-import { DataProvider } from './context/DataContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { DataProvider, useData } from './context/DataContext';
 import { AdminProvider, useAdmin } from './context/AdminContext';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
@@ -77,6 +77,21 @@ function getInitialPageFromPath(): { page: string; params: Record<string, string
   const match = Object.entries(PAGE_PATHS).find(([, path]) => path === pathname);
   return match ? { page: match[0], params } : { page: 'home', params: {} };
 }
+
+/** While maintenance mode is on, only the site owner sees the site. The account page stays open for signing in. */
+const MaintenanceGate: React.FC<{ allow: boolean; children: React.ReactNode }> = ({ allow, children }) => {
+  const { platformSettings } = useData();
+  const { isSuperAdmin } = useAuth();
+  if (!platformSettings.maintenanceMode || isSuperAdmin || allow) return <>{children}</>;
+  return (
+    <main className="min-h-screen flex items-center justify-center px-6 text-center">
+      <div>
+        <h1 className="page-title">We will be back soon</h1>
+        <p className="mt-3 text-lg text-slate-600">AlumniSphere is being updated. Please try again a little later.</p>
+      </div>
+    </main>
+  );
+};
 
 const AdminDashboardRouter: React.FC<{
   onNavigatePublic: () => void;
@@ -285,6 +300,7 @@ export default function App() {
   return (
     <AuthProvider>
       <DataProvider>
+        <MaintenanceGate allow={currentPage === 'account'}>
         <div className="min-h-screen flex flex-col justify-between">
           <div>
             <Navbar
@@ -404,6 +420,7 @@ export default function App() {
 
           <Footer onNavigate={handleNavigate} />
         </div>
+        </MaintenanceGate>
       </DataProvider>
     </AuthProvider>
   );
