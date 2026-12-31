@@ -134,7 +134,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
   const [uniSearch, setUniSearch] = useState('');
   const [deptSearch, setDeptSearch] = useState('');
 
-  const [profileType, setProfileType] = useState<ProfileType>('Student');
+  const [profileType, setProfileType] = useState<ProfileType | ''>('');
   const [photoUrl, setPhotoUrl] = useState('');
   const [defaultProfilePictures, setDefaultProfilePictures] = useState<Array<{ id: string; name: string; url: string }>>([]);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
@@ -325,7 +325,8 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
   useEffect(() => {
     if (userProfile) {
       setName(userProfile.name || '');
-      setProfileType(userProfile.profileType || 'Student');
+      // Without a university the account is not set up yet, so the type was never chosen.
+      setProfileType(userProfile.university ? userProfile.profileType || '' : '');
       if (userProfile.photoUrl) setPhotoUrl(userProfile.photoUrl);
       setStudentId(userProfile.studentId || '');
       setEducationLevel(userProfile.educationLevel || 'Undergraduate');
@@ -570,7 +571,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
       const prefilled: any = {
         name: name.trim() || fallbackPrefill.name || undefined,
         email: email.trim() || fallbackPrefill.email || undefined,
-        profileType: profileType || fallbackPrefill.profileType || 'Student',
+        profileType: profileType || fallbackPrefill.profileType || undefined,
         university: finalUniversity || undefined,
         department: finalDepartment || undefined,
         studentId: studentId.trim() || fallbackPrefill.studentId || undefined,
@@ -720,7 +721,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
     setErrorMsg('');
     setSuccessMsg('');
     setName(userProfile.name || '');
-    setProfileType(userProfile.profileType || 'Student');
+    setProfileType(userProfile.profileType || '');
     setPhotoUrl(userProfile.photoUrl || '');
     const currentUni = userProfile.university || '';
     const currentDept = userProfile.department || '';
@@ -818,6 +819,10 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
     const finalUniversity = (university === 'OTHER' ? customUniversity : university).trim();
     const finalDepartment = (department === 'OTHER' ? customDepartment : department).trim();
 
+    if (!profileType) {
+      setErrorMsg('Please say whether you are still studying or have graduated.');
+      return;
+    }
     if (!name.trim()) {
       setErrorMsg('Please enter your full name (minimum 2 characters).');
       return;
@@ -914,7 +919,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
     try {
       await updateProfileData({
         name,
-        profileType,
+        profileType: profileType || userProfile?.profileType,
         photoUrl,
         university: finalUniversity,
         department: finalDepartment,
@@ -950,6 +955,10 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
     const finalUniversity = (university === 'OTHER' ? customUniversity : university).trim();
     const finalDepartment = (department === 'OTHER' ? customDepartment : department).trim();
 
+    if (!profileType) {
+      setErrorMsg('Please say whether you are still studying or have graduated.');
+      return;
+    }
     if (!finalUniversity) {
       setErrorMsg('Please select or enter your University.');
       return;
@@ -965,12 +974,12 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
       await updateProfileData({
         university: finalUniversity,
         department: finalDepartment,
-        profileType: profileType || 'Student',
+        profileType,
         studentId: studentId.trim(),
         educationLevel: educationLevel || 'Undergraduate',
-        studentYear: studentYear.trim() || (profileType === 'Student' ? 'Active Student' : ''),
-        expectedGraduation: expectedGraduation.trim() || (profileType === 'Student' ? '2028' : ''),
-        graduationYear: graduationYear.trim() || (profileType === 'Alumni' ? '2024' : ''),
+        studentYear: studentYear.trim(),
+        expectedGraduation: expectedGraduation.trim(),
+        graduationYear: graduationYear.trim(),
       });
       setSuccessMsg('Your campus profile is now complete and active in the directory!');
     } catch (err: any) {
@@ -1100,10 +1109,12 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                         <select
                           value={profileType}
                           onChange={(e) => setProfileType(e.target.value as ProfileType)}
+                          required
                           className="account-input py-1.5 text-xs bg-white"
                         >
-                          <option value="Student">Current Student</option>
-                          <option value="Alumni">Graduated Alumni</option>
+                          <option value="" disabled>Choose one</option>
+                          <option value="Student">Still studying</option>
+                          <option value="Alumni">Graduated</option>
                         </select>
                       </div>
 
@@ -1998,34 +2009,38 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                   </div>
                 </div>
 
-                {/* Role Toggle */}
-                <div className="mt-6 p-1.5 rounded-2xl bg-slate-100 grid grid-cols-2 gap-1.5 max-w-md mx-auto">
+                {/* Student or alumni: must be answered before the form opens */}
+                <p id="member-type-question" className="mt-6 text-center text-lg font-bold navy">Are you still studying, or have you graduated?</p>
+                <div role="group" aria-labelledby="member-type-question" className="mt-4 grid grid-cols-2 gap-3 max-w-md mx-auto">
                   <button
                     type="button"
+                    aria-pressed={profileType === 'Student'}
                     onClick={() => setProfileType('Student')}
-                    className={`py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer ${
+                    className={`py-3.5 rounded-xl border-2 text-base font-bold transition flex items-center justify-center gap-2 cursor-pointer ${
                       profileType === 'Student'
-                        ? 'bg-white text-blue-700 shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'border-blue-600 bg-blue-50 text-blue-700'
+                        : 'border-slate-300 bg-white text-slate-800 hover:border-blue-400'
                     }`}
                   >
                     <GraduationCap className="w-4 h-4" />
-                    <span>I am a Student</span>
+                    <span>Still studying</span>
                   </button>
                   <button
                     type="button"
+                    aria-pressed={profileType === 'Alumni'}
                     onClick={() => setProfileType('Alumni')}
-                    className={`py-2.5 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer ${
+                    className={`py-3.5 rounded-xl border-2 text-base font-bold transition flex items-center justify-center gap-2 cursor-pointer ${
                       profileType === 'Alumni'
-                        ? 'bg-white text-emerald-700 shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'border-blue-600 bg-blue-50 text-blue-700'
+                        : 'border-slate-300 bg-white text-slate-800 hover:border-blue-400'
                     }`}
                   >
                     <Award className="w-4 h-4" />
-                    <span>I am an Alumni</span>
+                    <span>I have graduated</span>
                   </button>
                 </div>
 
+                {profileType && (
                 <form onSubmit={handleRegister} className="mt-6 grid sm:grid-cols-2 gap-4">
                   <div className="sm:col-span-2">
                     <label className="text-xs font-bold text-slate-600 block mb-1">Full Name *</label>
@@ -2298,6 +2313,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                     </button>
                   </div>
                 </form>
+                )}
               </div>
             </div>
           )}
@@ -2344,6 +2360,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                     <div className="grid sm:grid-cols-2 gap-3">
                       <button
                         type="button"
+                        aria-pressed={profileType === 'Student'}
                         onClick={() => setProfileType('Student')}
                         className={`p-4 rounded-2xl border-2 text-left transition cursor-pointer ${
                           profileType === 'Student'
@@ -2362,6 +2379,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
 
                       <button
                         type="button"
+                        aria-pressed={profileType === 'Alumni'}
                         onClick={() => setProfileType('Alumni')}
                         className={`p-4 rounded-2xl border-2 text-left transition cursor-pointer ${
                           profileType === 'Alumni'
@@ -2465,6 +2483,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                       <button
                         type="button"
                         onClick={() => {
+                          if (!profileType) { setErrorMsg('Please say whether you are still studying or have graduated.'); return; }
                           if (!name.trim()) { setErrorMsg('Please enter your full name.'); return; }
                           if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setErrorMsg('Please enter a valid email address.'); return; }
                           if (emailAvailable === false) { setErrorMsg('This email is already registered.'); return; }
@@ -2852,7 +2871,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                           </span>
                         </div>
                         <span className="text-[11px] font-bold px-3 py-1 bg-emerald-500/20 text-emerald-300 rounded-full border border-emerald-500/30">
-                          VERIFIED & ACTIVE
+                          ACTIVE
                         </span>
                       </div>
 
@@ -3329,10 +3348,11 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                     </div>
 
                     <div>
-                      <label className="text-xs font-bold text-slate-600 block mb-1">Profile Classification *</label>
+                      <label className="text-xs font-bold text-slate-600 block mb-1">Are you still studying? *</label>
                       <div className="grid grid-cols-2 gap-2">
                         <button
                           type="button"
+                          aria-pressed={profileType === 'Student'}
                           onClick={() => setProfileType('Student')}
                           className={`py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
                             profileType === 'Student'
@@ -3344,6 +3364,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                         </button>
                         <button
                           type="button"
+                          aria-pressed={profileType === 'Alumni'}
                           onClick={() => setProfileType('Alumni')}
                           className={`py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
                             profileType === 'Alumni'

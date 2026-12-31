@@ -24,9 +24,11 @@ import {
   Handshake,
   Users,
 } from 'lucide-react';
+import { MemberBadge } from '../components/MemberBadge';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { RAW_DEPARTMENT_CATALOG, ALL_DIRECTORY_UNIVERSITIES, isDepartmentMatch } from '../data/initialData';
+import { uniquePeople } from '../utils/uniquePeople';
 import { AlumniRecord } from '../types';
 
 interface AlumniViewProps {
@@ -39,7 +41,7 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate, onBack }) =>
   const { universities, alumni, stats, allUsers, loadingData } = useData();
 
   // Legacy student records may exist in the alumni collection. Never list a profile
-  const alumniOnly = useMemo(() => alumni.filter((record) => {
+  const alumniOnly = useMemo(() => uniquePeople(alumni).filter((record) => {
     if ((record as any).profileType === 'Student') return false;
     const linkedUserId = record.userId || record.id;
     const linkedProfile = allUsers.find((user) => user.uid === linkedUserId || user.id === linkedUserId);
@@ -1510,12 +1512,7 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate, onBack }) =>
                               {person.name}
                             </b>
                             <div className="flex items-center gap-1.5 mt-0.5">
-                              {person.isVerified && (
-                                <span className="text-[10px] text-emerald-600 font-bold flex items-center gap-0.5">
-                                  <Check className="w-2.5 h-2.5" />
-                                  <span>Verified</span>
-                                </span>
-                              )}
+                              <MemberBadge type="Alumni" verified={person.isVerified} />
                               {person.mentorshipOpen !== false && (
                                 <span className="text-[10px] text-blue-600 font-bold flex items-center gap-0.5" title="Available for Student Mentorship">
                                   <Handshake className="w-2.5 h-2.5" />
@@ -1678,16 +1675,7 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate, onBack }) =>
                   {/* Card Footer — Status + CTA */}
                   <div className="px-4 py-3 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      {person.isVerified ? (
-                        <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 flex items-center gap-1">
-                          <CheckCircle2 className="w-2.5 h-2.5" />
-                          <span>Verified</span>
-                        </span>
-                      ) : (
-                        <span className="text-[10px] text-slate-400 bg-white px-2 py-0.5 rounded-full border border-slate-200">
-                          Graduate
-                        </span>
-                      )}
+                      <MemberBadge type="Alumni" verified={person.isVerified} />
                       {person.mentorshipOpen !== false && (
                         <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200 flex items-center gap-1" title="Available for Student Mentorship">
                           <Handshake className="w-2.5 h-2.5 text-blue-600" />

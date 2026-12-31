@@ -73,7 +73,7 @@ export const DigitalIDCard: React.FC<DigitalIDCardProps> = ({
   }[cardTheme];
 
   const handleCopyCard = () => {
-    const cardData = `ALUMNISPHERE VERIFIED PASS
+    const cardData = `ALUMNISPHERE PASS
 Name: ${userProfile.name}
 Role: ${userProfile.profileType}
 Institution: ${userProfile.university || 'N/A'}
@@ -81,7 +81,7 @@ Department: ${userProfile.department || 'N/A'}
 Student/Roll ID: ${userProfile.studentId || 'N/A'}
 Cohort: ${isAlumni ? `Class of ${userProfile.graduationYear || '2024'}` : `Standing: ${userProfile.studentYear || 'Active Student'}`}
 Verification Hash: ${userProfile.id || 'N/A'}
-Status: ACTIVE & VERIFIED`;
+Status: ${isAlumni ? (userProfile.isVerifiedAlumni ? 'Verified' : 'Not verified yet') : 'Student'}`;
     navigator.clipboard.writeText(cardData);
     setCopiedPass(true);
     setTimeout(() => setCopiedPass(false), 2200);

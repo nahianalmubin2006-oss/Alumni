@@ -291,7 +291,7 @@ export const DynamicOmnisearch: React.FC<DynamicOmnisearchProps> = ({
             <div className="p-3">
               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-2 flex items-center gap-1.5 mb-1.5">
                 <Users className="w-3 h-3 text-indigo-500" />
-                <span>Verified Alumni ({suggestions.alumni.length})</span>
+                <span>Alumni ({suggestions.alumni.length})</span>
               </span>
               <div className="space-y-1">
                 {suggestions.alumni.map((a) => (

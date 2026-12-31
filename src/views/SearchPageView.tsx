@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { ArrowLeft } from 'lucide-react';
+import { MemberBadge } from '../components/MemberBadge';
 import { useData } from '../context/DataContext';
 import { ALL_DIRECTORY_UNIVERSITIES, RAW_DEPARTMENT_CATALOG, universityInitials } from '../data/initialData';
 
@@ -99,6 +100,7 @@ export const SearchPageView: React.FC<SearchPageViewProps> = ({
             photoUrl: st.photoUrl,
             status: 'APPROVED',
             isVerified: false,
+            memberType: 'Student',
             createdAt: st.createdAt,
             updatedAt: st.updatedAt,
           } as any);
@@ -204,7 +206,7 @@ export const SearchPageView: React.FC<SearchPageViewProps> = ({
             activeCategory === 'alumni' ? 'bg-navy text-white border-navy' : 'text-slate-600'
           }`}
         >
-          Alumni & Careers ({results.matchedAlumni.length})
+          Alumni and students ({results.matchedAlumni.length})
         </button>
         <button
           onClick={() => setActiveCategory('news')}
@@ -293,7 +295,7 @@ export const SearchPageView: React.FC<SearchPageViewProps> = ({
           results.matchedAlumni.length > 0 && (
             <div>
               <div className="flex items-center justify-between mb-3">
-                <h3 className="font-black navy text-base">Alumni & Graduates</h3>
+                <h3 className="font-black navy text-base">Alumni and students</h3>
                 <span className="text-xs text-slate-400">{results.matchedAlumni.length} matches</span>
               </div>
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -315,11 +317,7 @@ export const SearchPageView: React.FC<SearchPageViewProps> = ({
                         <p className="text-[10px] text-slate-400 truncate">{[a.country, a.university].filter(Boolean).join(' · ')}</p>
                       </div>
                     </div>
-                    {a.isVerified && (
-                      <span className="text-[9px] font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded-full shrink-0">
-                        ✓ Verified
-                      </span>
-                    )}
+                    <MemberBadge type={(a as { memberType?: string }).memberType || 'Alumni'} verified={a.isVerified} />
                   </button>
                 ))}
               </div>

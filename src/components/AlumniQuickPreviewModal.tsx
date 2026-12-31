@@ -13,6 +13,7 @@ import {
   Clock,
   Award,
 } from 'lucide-react';
+import { MemberBadge } from './MemberBadge';
 import { AlumniRecord } from '../types';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
@@ -130,12 +131,7 @@ export const AlumniQuickPreviewModal: React.FC<AlumniQuickPreviewModalProps> = (
                 <h3 id="quick-preview-title" className="text-lg sm:text-xl font-black navy dark:text-white truncate">
                   {alumnus.name}
                 </h3>
-                {alumnus.isVerified && (
-                  <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-2 py-0.5 rounded-full inline-flex items-center gap-1 shrink-0">
-                    <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                    <span>Verified</span>
-                  </span>
-                )}
+                <MemberBadge type="Alumni" verified={alumnus.isVerified} />
                 {alumnus.mentorshipOpen !== false && (
                   <span className="text-[10px] font-bold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 px-2 py-0.5 rounded-full inline-flex items-center gap-1 shrink-0">
                     <Handshake className="w-3 h-3 text-blue-600" />

@@ -38,6 +38,7 @@ import {
   AlumniConnectionRecord,
   AlumniConnectionStatus,
 } from '../types';
+import { MemberBadge } from '../components/MemberBadge';
 import { DigitalIDCard } from '../components/DigitalIDCard';
 import { getUniversityLogo, universityInitials } from '../data/initialData';
 import goldCrestMedallion from '../assets/images/academic_crest_gold_1791743732343.jpg';
@@ -96,10 +97,10 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
         userId: currentUser.uid,
         name: userProfile.name,
         email: userProfile.email,
-        university: userProfile.university || 'University of Dhaka',
-        department: userProfile.department || 'General Faculty',
-        batch: userProfile.graduationYear || userProfile.expectedGraduation || '2024',
-        graduationYear: userProfile.graduationYear || userProfile.expectedGraduation || '2024',
+        university: userProfile.university || '',
+        department: userProfile.department || '',
+        batch: userProfile.graduationYear || userProfile.expectedGraduation || '',
+        graduationYear: userProfile.graduationYear || userProfile.expectedGraduation || '',
         studentId: userProfile.studentId || '',
         educationLevel: userProfile.educationLevel || 'Undergraduate',
         jobRole: userProfile.jobRole || '',
@@ -127,10 +128,10 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
           userId: userMatch.uid || userMatch.id,
           name: userMatch.name,
           email: userMatch.email,
-          university: userMatch.university || 'University of Dhaka',
-          department: userMatch.department || 'General Faculty',
-          batch: userMatch.graduationYear || userMatch.expectedGraduation || '2024',
-          graduationYear: userMatch.graduationYear || userMatch.expectedGraduation || '2024',
+          university: userMatch.university || '',
+          department: userMatch.department || '',
+          batch: userMatch.graduationYear || userMatch.expectedGraduation || '',
+          graduationYear: userMatch.graduationYear || userMatch.expectedGraduation || '',
           studentId: userMatch.studentId || '',
           educationLevel: userMatch.educationLevel || 'Undergraduate',
           jobRole: userMatch.jobRole || '',
@@ -153,16 +154,16 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
           userId: studentMatch.userId || studentMatch.id,
           name: studentMatch.name,
           email: studentMatch.email,
-          university: studentMatch.university || 'University of Dhaka',
-          department: studentMatch.department || 'General Faculty',
-          batch: studentMatch.expectedGraduation || studentMatch.studentYear || 'Student',
-          graduationYear: studentMatch.expectedGraduation || 'Student',
+          university: studentMatch.university || '',
+          department: studentMatch.department || '',
+          batch: studentMatch.expectedGraduation || '',
+          graduationYear: studentMatch.expectedGraduation || '',
           studentId: studentMatch.studentId || '',
           educationLevel: studentMatch.educationLevel || 'Undergraduate',
-          jobRole: studentMatch.studentYear ? `Student (${studentMatch.studentYear})` : 'Enrolled Student',
-          company: studentMatch.university,
-          country: 'Bangladesh',
-          city: 'Dhaka',
+          jobRole: studentMatch.studentYear ? studentMatch.studentYear : '',
+          company: '',
+          country: '',
+          city: '',
           bio: studentMatch.bio || '',
           photoUrl: studentMatch.photoUrl || '',
           linkedin: '',
@@ -184,10 +185,10 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
           userId: userMatch.uid || userMatch.id,
           name: userMatch.name,
           email: userMatch.email,
-          university: userMatch.university || 'University of Dhaka',
-          department: userMatch.department || 'General Faculty',
-          batch: userMatch.graduationYear || userMatch.expectedGraduation || '2024',
-          graduationYear: userMatch.graduationYear || userMatch.expectedGraduation || '2024',
+          university: userMatch.university || '',
+          department: userMatch.department || '',
+          batch: userMatch.graduationYear || userMatch.expectedGraduation || '',
+          graduationYear: userMatch.graduationYear || userMatch.expectedGraduation || '',
           studentId: userMatch.studentId || '',
           educationLevel: userMatch.educationLevel || 'Undergraduate',
           jobRole: userMatch.jobRole || '',
@@ -211,16 +212,16 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
           userId: studentMatch.userId || studentMatch.id,
           name: studentMatch.name,
           email: studentMatch.email,
-          university: studentMatch.university || 'University of Dhaka',
-          department: studentMatch.department || 'General Faculty',
-          batch: studentMatch.expectedGraduation || studentMatch.studentYear || 'Student',
-          graduationYear: studentMatch.expectedGraduation || 'Student',
+          university: studentMatch.university || '',
+          department: studentMatch.department || '',
+          batch: studentMatch.expectedGraduation || '',
+          graduationYear: studentMatch.expectedGraduation || '',
           studentId: studentMatch.studentId || '',
           educationLevel: studentMatch.educationLevel || 'Undergraduate',
-          jobRole: studentMatch.studentYear ? `Student (${studentMatch.studentYear})` : 'Enrolled Student',
-          company: studentMatch.university,
-          country: 'Bangladesh',
-          city: 'Dhaka',
+          jobRole: studentMatch.studentYear ? studentMatch.studentYear : '',
+          company: '',
+          country: '',
+          city: '',
           bio: studentMatch.bio || '',
           photoUrl: studentMatch.photoUrl || '',
           linkedin: '',
@@ -245,6 +246,20 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
       updatedAt: '',
     } as AlumniRecord;
   }, [alumni, students, allUsers, currentUser, userProfile, alumniId, alumniName]);
+
+  // A record in the alumni list is a graduate; otherwise go by what the account says.
+  const isStudent = useMemo(() => {
+    const ids = [profile.id, profile.userId].filter(Boolean);
+    if (currentUser && userProfile && ids.includes(currentUser.uid)) return userProfile.profileType === 'Student';
+    const account = allUsers.find((u) => ids.includes(u.uid) || ids.includes(u.id));
+    if (account?.profileType === 'Student' || account?.profileType === 'Alumni') return account.profileType === 'Student';
+    if (alumni.some((a) => ids.includes(a.id))) return false;
+    return Boolean(students?.some((s) => ids.includes(s.id) || (s.userId && ids.includes(s.userId))));
+  }, [profile.id, profile.userId, currentUser, userProfile, allUsers, alumni, students]);
+  const memberType = isStudent ? 'Student' : 'Alumni';
+  const year = profile.graduationYear || profile.batch;
+  const work = [profile.jobRole, profile.company].filter(Boolean).join(isStudent ? ', ' : ' at ');
+  const place = [profile.city, profile.country].filter(Boolean).join(', ');
 
   const initials = profile.name
     .split(' ')
@@ -313,10 +328,10 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
     email: profile.email || '',
     university: profile.university,
     department: profile.department,
-    role: 'ALUMNI',
+    role: isStudent ? 'STUDENT' : 'ALUMNI',
     status: 'APPROVED',
-    profileType: 'Alumni',
-    graduationYear: profile.graduationYear || profile.batch || '2024',
+    profileType: memberType,
+    graduationYear: year || '',
     studentId: profile.studentId || '',
     educationLevel: profile.educationLevel || 'Undergraduate',
     jobRole: profile.jobRole || '',
@@ -329,7 +344,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
     isVerifiedAlumni: Boolean(profile.isVerified),
     createdAt: profile.createdAt || new Date().toISOString(),
     updatedAt: profile.updatedAt || new Date().toISOString(),
-  }), [profile]);
+  }), [profile, isStudent, memberType, year]);
 
   // Quick message template options for Connection Note
   const messageTemplates = [
@@ -588,7 +603,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[11px] font-bold text-white bg-black/45 backdrop-blur-md px-3.5 py-1 rounded-full border border-white/25 shadow-xs flex items-center gap-1.5">
                 <Award className="w-3.5 h-3.5 text-amber-300" />
-                <span>{profile.isVerified ? 'Verified Alumni' : 'Alumni Member'}</span>
+                <span>{memberType}</span>
               </span>
 
               {profile.university && (
@@ -643,7 +658,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
                   </div>
                 </div>
 
-                {profile.isVerified && (
+                {!isStudent && profile.isVerified && (
                   <div
                     className="absolute -top-1.5 -right-1.5 w-8 h-8 rounded-full bg-emerald-500 border-2 border-white shadow-md flex items-center justify-center text-white"
                     title="Verified Alumni Member"
@@ -659,34 +674,24 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
                   <h1 className="max-w-full break-words text-2xl sm:text-3xl font-black navy tracking-tight">{profile.name}</h1>
 
                   {/* Institutional Verification Badge */}
-                  {profile.isVerified ? (
-                    <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-black text-amber-900 bg-amber-50 border border-amber-300 shadow-xs">
-                      <BadgeCheck className="w-3.5 h-3.5 text-amber-600" />
-                      <span>Verified Alumni</span>
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium text-slate-500 bg-slate-100 border border-slate-200">
-                      Alumni Member
-                    </span>
-                  )}
+                  <MemberBadge type={memberType} verified={profile.isVerified} />
 
                 </div>
 
                 {/* Current Role & Company */}
-                <div className="flex items-center gap-2 mt-1.5 text-slate-700 font-bold text-base">
-                  <Briefcase className="w-4 h-4 text-blue-600 shrink-0" />
-                  <span>
-                    {profile.jobRole} <span className="text-slate-400 font-normal">at</span>{' '}
-                    <span className="text-navy">{profile.company}</span>
-                  </span>
-                </div>
+                {work && (
+                  <div className="flex items-center gap-2 mt-1.5 text-slate-700 font-bold text-base">
+                    <Briefcase className="w-4 h-4 text-blue-600 shrink-0" />
+                    <span>{work}</span>
+                  </div>
+                )}
 
                 {/* Academic & Geographic details */}
                 <div className="flex flex-wrap items-center gap-y-1 gap-x-3 text-xs text-slate-500 mt-2">
                   <span className="flex items-center gap-1">
                     <MapPin className="w-3.5 h-3.5 text-slate-400" />
                     <span>Residence / Location:</span>
-                    <b className="text-slate-700">{profile.city ? `${profile.city}, ` : ''}{profile.country}</b>
+                    <b className="text-slate-700">{place || 'Not added'}</b>
                   </span>
                   <span>•</span>
                   {profile.university && (
@@ -704,7 +709,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
                   <span>•</span>
                   <span className="flex items-center gap-1">
                     <GraduationCap className="w-3.5 h-3.5 text-slate-400" />
-                    {profile.degree ? `${profile.degree} · ` : ''}{profile.department} ({profile.batch || profile.graduationYear})
+                    {profile.degree ? `${profile.degree} · ` : ''}{profile.department} {(profile.batch || profile.graduationYear) && ` (${isStudent ? 'expected ' : ''}${profile.batch || profile.graduationYear})`}
                   </span>
                 </div>
 
@@ -856,7 +861,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
                 )}
 
                 {/* MENTORSHIP ACTION BUTTON */}
-                {profile.mentorshipOpen !== false && (
+                {!isStudent && profile.mentorshipOpen !== false && (
                   <div className="pt-2 border-t border-slate-100 flex flex-col gap-2">
                     {liveMentor.status === 'NONE' || liveMentor.status === 'CANCELLED' ? (
                       <button
@@ -954,30 +959,20 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
         {/* ========================================================= */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mt-8">
           <div className="metric p-3.5 bg-slate-50/70 border border-slate-200/80 rounded-xl">
-            <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Experience</div>
-            <b className="text-lg navy mt-1 block">3+ years</b>
-            <span className="text-[10px] text-slate-500">Tech Industry</span>
+            <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">{isStudent ? 'Expected to graduate' : 'Graduated'}</div>
+            <b className="text-lg navy mt-1 block">{year || 'Not added'}</b>
           </div>
 
           <div className="metric p-3.5 bg-slate-50/70 border border-slate-200/80 rounded-xl">
             <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Location</div>
-            <b className="text-lg navy mt-1 block truncate">
-              {profile.city ? `${profile.city}, ` : ''}
-              {profile.country}
-            </b>
-            <span className="text-[10px] text-slate-500">Global Chapter</span>
+            <b className="text-lg navy mt-1 block truncate">{place || 'Not added'}</b>
           </div>
 
           <div className="metric p-3.5 bg-slate-50/70 border border-slate-200/80 rounded-xl">
-            <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Verification</div>
-            <b
-              className={`text-lg mt-1 block truncate ${
-                profile.isVerified ? 'text-emerald-600' : 'text-slate-600'
-              }`}
-            >
-              {profile.isVerified ? 'Verified' : 'Member'}
+            <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">{isStudent ? 'Member type' : 'Degree check'}</div>
+            <b className={`text-lg mt-1 block ${!isStudent && profile.isVerified ? 'text-emerald-600' : 'text-slate-600'}`}>
+              {isStudent ? 'Student' : profile.isVerified ? 'Verified' : 'Not verified yet'}
             </b>
-            <span className="text-[10px] text-slate-500">Institutional record</span>
           </div>
 
           {/* DEDICATED STATUS INDICATOR TILE */}
@@ -1020,43 +1015,21 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
           </div>
         </div>
 
-        {/* Career Journey Timeline */}
         <div className="mt-10 pt-6 border-t border-slate-100">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-black navy">Career journey & Milestones</h2>
-            <span className="text-xs text-slate-400 font-medium">Verified by Alumni Network</span>
-          </div>
-
+          <h2 className="text-lg font-black navy mb-4">{isStudent ? 'Studies' : 'Work and studies'}</h2>
           <div className="border-l-2 border-blue-200 ml-3 pl-6 space-y-6">
-            <div className="relative">
-              <div className="w-2.5 h-2.5 rounded-full bg-blue-600 absolute -left-[30px] top-1.5 ring-4 ring-blue-50" />
-              <div className="text-[11px] font-bold text-blue-600 uppercase tracking-wider">2026 — PRESENT</div>
-              <b className="block mt-0.5 navy text-base">
-                {profile.jobRole} · {profile.company}
-              </b>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {profile.city ? `${profile.city}, ` : ''}
-                {profile.country} · Full-time
-              </p>
-            </div>
-
-            <div className="relative">
-              <div className="w-2.5 h-2.5 rounded-full bg-slate-300 absolute -left-[30px] top-1.5" />
-              <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">2024 — 2026</div>
-              <b className="block mt-0.5 navy text-base">Software Engineer · Technology Labs</b>
-              <p className="text-xs text-slate-500 mt-0.5">Dhaka, Bangladesh</p>
-            </div>
-
-            <div className="relative">
-              <div className="w-2.5 h-2.5 rounded-full bg-slate-300 absolute -left-[30px] top-1.5" />
-              <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                Graduated {profile.graduationYear || profile.batch || '2023'}
+            {!isStudent && work && (
+              <div className="relative">
+                <div className="w-2.5 h-2.5 rounded-full bg-blue-600 absolute -left-[30px] top-1.5 ring-4 ring-blue-50" />
+                <b className="block navy text-base">{work}</b>
+                {place && <p className="text-sm text-slate-500 mt-0.5">{place}</p>}
               </div>
-              <b className="block mt-0.5 navy text-base">
-                {profile.degree || `B.Sc. in ${profile.department}`}
-              </b>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {profile.university} {profile.academicSession ? `· Session ${profile.academicSession}` : ''}
+            )}
+            <div className="relative">
+              <div className="w-2.5 h-2.5 rounded-full bg-slate-300 absolute -left-[30px] top-1.5" />
+              <b className="block navy text-base">{profile.degree || profile.department || 'Department not added'}</b>
+              <p className="text-sm text-slate-500 mt-0.5">
+                {[profile.university, year && `${isStudent ? 'expected to graduate' : 'graduated'} ${year}`, profile.academicSession && `session ${profile.academicSession}`].filter(Boolean).join(', ')}
               </p>
             </div>
           </div>

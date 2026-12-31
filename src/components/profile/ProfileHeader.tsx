@@ -1,3 +1,4 @@
+import { MemberBadge } from '../MemberBadge';
 import React, { useState } from 'react';
 import { BadgeCheck, Camera, Check, ExternalLink, GraduationCap, LogOut, MapPin, Palette, Pencil, Share2, X } from 'lucide-react';
 import { UserProfile } from '../../types';
@@ -134,11 +135,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
           <div className="min-w-0 flex-1 pt-4 sm:pt-5">
             <h1 className="text-3xl sm:text-4xl font-black navy tracking-tight leading-tight flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="break-words min-w-0">{profile.name}</span>
-              {profile.isVerifiedAlumni && (
-                <span className="inline-flex items-center gap-1 text-sm font-bold tracking-normal text-emerald-700">
-                  <BadgeCheck className="w-5 h-5" /> Verified
-                </span>
-              )}
+              {(isAlumni || profile.profileType === 'Student') && <MemberBadge type={profile.profileType} verified={profile.isVerifiedAlumni} />}
             </h1>
             {headline ? (
               <p className="text-base sm:text-lg text-slate-700 mt-1">{headline}</p>

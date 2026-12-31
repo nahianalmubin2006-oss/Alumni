@@ -386,9 +386,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             name: pending.name || user.displayName || 'Member',
             role,
             status: 'APPROVED',
-            profileType: pending.profileType,
-            university: pending.university,
-            department: pending.department,
+            // Someone new who used the login tab has not chosen yet; the setup form asks because university is empty.
+            profileType: pending.profileType || 'Student',
+            university: pending.profileType ? pending.university || '' : '',
+            department: pending.department || '',
             studentId: pending.studentId || '',
             educationLevel: pending.educationLevel || 'Undergraduate',
             studentYear: pending.studentYear || '',

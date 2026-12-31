@@ -4,8 +4,10 @@ import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
 import { HeadlineRow, useHeadlines } from '../components/Headlines';
 import { NotableList, NotableStrip, useNotableAlumni } from '../components/NotableAlumni';
+import { MemberBadge } from '../components/MemberBadge';
 import { UniversityLogo } from '../components/UniversityLogo';
 import { getUniversityInfo } from '../data/universityInfo';
+import { uniquePeople } from '../utils/uniquePeople';
 import { University } from '../types';
 
 interface UniversityDetailViewProps {
@@ -58,7 +60,7 @@ export const UniversityDetailView: React.FC<UniversityDetailViewProps> = ({ univ
   const { items: headlines, loading: newsLoading } = useHeadlines(university.name);
 
   const graduates = useMemo(
-    () => alumni.filter((a) => key(a.university) === key(university.name) && a.status === 'APPROVED'),
+    () => uniquePeople(alumni).filter((a) => key(a.university) === key(university.name) && a.status === 'APPROVED'),
     [alumni, university.name]
   );
 
@@ -253,6 +255,7 @@ export const UniversityDetailView: React.FC<UniversityDetailViewProps> = ({ univ
                   <span className="block text-base font-bold text-slate-900">{a.name}</span>
                   <span className="block text-sm text-slate-600 mt-1">{[a.jobRole, a.company].filter(Boolean).join(', ')}</span>
                   <span className="block text-sm text-slate-500 mt-2">{[a.department, a.graduationYear].filter(Boolean).join(', ')}</span>
+                  <span className="block mt-3"><MemberBadge type="Alumni" verified={a.isVerified} /></span>
                 </button>
               </li>
             ))}
