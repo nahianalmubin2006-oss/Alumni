@@ -1,4 +1,5 @@
 import type { Department } from '../types';
+import listed from './universityDepartments.json';
 
 export type VerifiedDepartmentSeed = Pick<Department, 'name' | 'university' | 'group'> & {
   sourceUrl: string;
@@ -179,4 +180,11 @@ export const VERIFIED_DEPARTMENT_SEEDS: VerifiedDepartmentSeed[] = [
 
 export const VERIFIED_DEPARTMENT_KEYS = new Set(
   VERIFIED_DEPARTMENT_SEEDS.map((d) => `${d.university.toLowerCase()}::${d.name.toLowerCase()}`)
+);
+
+/** Departments of the remaining universities, collected from the page named in each entry's `source`. */
+export const LISTED_DEPARTMENT_SEEDS: VerifiedDepartmentSeed[] = Object.entries(
+  listed as unknown as Record<string, { source: string; departments: Array<[string, VerifiedDepartmentSeed['group']]> }>
+).flatMap(([university, { source: sourceUrl, departments }]) =>
+  departments.map(([name, group]) => ({ name, university, group, sourceUrl }))
 );

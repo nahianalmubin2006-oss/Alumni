@@ -67,7 +67,7 @@ export const DepartmentBatchView: React.FC<DepartmentBatchViewProps> = ({
   const normD = normalizeDepartmentName(departmentName || '');
 
   const isDuEee =
-    uLower.includes('dhaka') &&
+    uLower === 'university of dhaka' &&
     (normD.includes('electrical') ||
       normD.includes('eee') ||
       normD.includes('appliedphysics') ||

@@ -38,7 +38,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
           </button>
         </div>
         <div className="text-slate-400 text-center md:text-right">
-          <span>University logos belong to their universities.</span>
+          <span>University logos belong to their universities. Some descriptions are from Wikipedia (CC BY-SA).</span>
         </div>
       </div>
     </footer>

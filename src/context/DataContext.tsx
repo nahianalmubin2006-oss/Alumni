@@ -51,7 +51,7 @@ import {
   getUniversityLogo,
   setCustomLogo,
 } from '../data/initialData';
-import { VERIFIED_DEPARTMENT_SEEDS } from '../data/verifiedDepartments';
+import { LISTED_DEPARTMENT_SEEDS, VERIFIED_DEPARTMENT_SEEDS } from '../data/verifiedDepartments';
 
 interface DataContextType {
   universities: University[];
@@ -261,7 +261,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return baseline;
   });
   const [departments, setDepartments] = useState<Department[]>(() => {
-    return VERIFIED_DEPARTMENT_SEEDS.map((s, idx) => ({
+    return [...VERIFIED_DEPARTMENT_SEEDS, ...LISTED_DEPARTMENT_SEEDS].map((s, idx) => ({
       id: `dept-seed-${idx}-${s.university.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${s.name.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
       name: s.name,
       university: s.university,
@@ -809,8 +809,8 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
               studentCount: p.profileType === 'Student' ? 1 : 0,
               departmentCount: 1,
               followersCount: 1,
-              employmentRate: 85,
-              higherStudiesRate: 10,
+              employmentRate: 0,
+              higherStudiesRate: 0,
               countriesCount: 1,
               companiesCount: p.company ? 1 : 0,
               logoUrl: getUniversityLogo(uniName) || '',
@@ -839,8 +839,8 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
             studentCount: 0,
             departmentCount: 1,
             followersCount: 1,
-            employmentRate: 85,
-            higherStudiesRate: 10,
+            employmentRate: 0,
+            higherStudiesRate: 0,
             countriesCount: 1,
             companiesCount: 0,
             logoUrl: getUniversityLogo(detail.name) || '',
