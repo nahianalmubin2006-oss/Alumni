@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { DataProvider, useData } from './context/DataContext';
 import { AdminProvider, useAdmin } from './context/AdminContext';
+import { changePage, useArrivals } from './motion/motion';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 
@@ -77,6 +78,12 @@ function getInitialPageFromPath(): { page: string; params: Record<string, string
   const match = Object.entries(PAGE_PATHS).find(([, path]) => path === pathname);
   return match ? { page: match[0], params } : { page: 'home', params: {} };
 }
+
+/** Sits beside the page, inside the parts that wait for data, and starts over with every page. */
+const PageArrivals: React.FC<{ page: string }> = ({ page }) => {
+  useArrivals(page);
+  return null;
+};
 
 /** While maintenance mode is on, only the site owner sees the site. The account page stays open for signing in. */
 const MaintenanceGate: React.FC<{ allow: boolean; children: React.ReactNode }> = ({ allow, children }) => {
@@ -183,8 +190,11 @@ export default function App() {
     if (targetPage !== currentPage || JSON.stringify(targetParams) !== JSON.stringify(pageParams)) {
       setNavHistory((prev) => [...prev, { page: currentPage, params: pageParams }]);
     }
-    setCurrentPage(targetPage);
-    setPageParams(targetParams);
+    changePage(() => {
+      setCurrentPage(targetPage);
+      setPageParams(targetParams);
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }, targetPage === 'universityDetail');
 
     // Synchronize browser URL bar and history
     const newPath = getUrlForPage(targetPage, targetParams);
@@ -193,7 +203,6 @@ export default function App() {
       window.history.pushState({ page: targetPage, params: targetParams }, '', newPath);
     }
 
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleBack = () => {
@@ -201,29 +210,33 @@ export default function App() {
     if (navHistory.length > 0) {
       const prev = navHistory[navHistory.length - 1];
       setNavHistory((old) => old.slice(0, old.length - 1));
-      setCurrentPage(prev.page);
-      setPageParams(prev.params);
+      changePage(() => {
+        setCurrentPage(prev.page);
+        setPageParams(prev.params);
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }, false);
 
       const newPath = getUrlForPage(prev.page, prev.params);
 
       if (window.location.pathname + window.location.search !== newPath || window.history.state?.page !== prev.page) {
         window.history.pushState({ page: prev.page, params: prev.params }, '', newPath);
       }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
 
     // Otherwise, move to the hierarchical upper page
     const upper = getUpperPage(currentPage, pageParams);
-    setCurrentPage(upper.page);
-    setPageParams(upper.params);
+    changePage(() => {
+      setCurrentPage(upper.page);
+      setPageParams(upper.params);
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }, false);
 
     const newPath = getUrlForPage(upper.page, upper.params);
 
     if (window.location.pathname + window.location.search !== newPath || window.history.state?.page !== upper.page) {
       window.history.pushState({ page: upper.page, params: upper.params }, '', newPath);
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   // Browser back / forward button synchronization
@@ -311,6 +324,7 @@ export default function App() {
               onToggleDarkMode={handleToggleDarkMode}
             />
 
+            <PageArrivals page={`${currentPage}?${JSON.stringify(pageParams)}`} />
             <main>
               {currentPage === 'home' && (
                 <HomeView onNavigate={handleNavigate} onSearch={handleSearch} />

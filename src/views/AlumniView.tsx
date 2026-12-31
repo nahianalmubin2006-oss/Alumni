@@ -28,6 +28,7 @@ import { MemberBadge } from '../components/MemberBadge';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { RAW_DEPARTMENT_CATALOG, ALL_DIRECTORY_UNIVERSITIES, isDepartmentMatch } from '../data/initialData';
+import { useTypedExamples } from '../motion/motion';
 import { uniquePeople } from '../utils/uniquePeople';
 import { AlumniRecord } from '../types';
 
@@ -72,6 +73,7 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate, onBack }) =>
   const [directorySort, setDirectorySort] = useState('name-asc');
   const [directoryPage, setDirectoryPage] = useState(1);
   const [directoryPageSize, setDirectoryPageSize] = useState(9);
+  const searchBox = useTypedExamples(['Software Engineer', 'Rahman', 'Professor', 'Canada', '2007']);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -624,6 +626,7 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate, onBack }) =>
           <div className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
+              ref={searchBox}
               value={alumniSearch}
               onChange={(e) => {
                 setAlumniSearch(e.target.value);

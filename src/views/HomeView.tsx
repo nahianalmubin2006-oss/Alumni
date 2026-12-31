@@ -4,6 +4,8 @@ import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { BatchFinder } from '../components/BatchFinder';
 import { HeadlineRow, useHeadlines } from '../components/Headlines';
+import { CountUp } from '../motion/CountUp';
+import { useDrift, useSpotlight } from '../motion/motion';
 import { UniversityLogo } from '../components/UniversityLogo';
 import { getUniversityInfo } from '../data/universityInfo';
 import { isDepartmentMatch } from '../data/initialData';
@@ -32,6 +34,8 @@ const FEATURED_UNIVERSITIES = [
   'Daffodil International University',
 ];
 
+const HEADLINE = 'Wherever life took you, your campus is here.';
+
 const SPOTLIGHT = [
   { dept: 'Computer Science and Engineering', title: 'Computer Science and Engineering', note: 'First class graduated in 1994' },
   { dept: 'Electrical & Electronic Engineering', title: 'Electrical and Electronic Engineering', note: 'Began as Applied Physics in 1965' },
@@ -41,6 +45,9 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
   const { currentUser, userProfile } = useAuth();
   const { alumni, stats } = useData();
   const { items: headlines, loading } = useHeadlines();
+
+  const logoWall = useDrift<HTMLUListElement>();
+  useSpotlight(logoWall);
 
   const approved = useMemo(() => alumni.filter((a) => a.status === 'APPROVED'), [alumni]);
 
@@ -57,7 +64,11 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-9 pb-10 sm:py-16 grid grid-cols-1 lg:grid-cols-2 gap-10 sm:gap-12 lg:gap-16 items-center">
           <div>
             <h1 className="display text-[2.75rem] sm:text-5xl xl:text-6xl font-extrabold tracking-tight leading-[1.02] sm:leading-[1.05] text-balance">
-              Wherever life took you, your campus is here.
+              {HEADLINE.split(' ').map((word, index) => (
+                <React.Fragment key={index}>
+                  <span className="rising-word" style={{ animationDelay: `${120 + index * 75}ms` }}>{word}</span>{' '}
+                </React.Fragment>
+              ))}
             </h1>
             <p className="mt-4 sm:mt-5 text-[1.0625rem] sm:text-lg leading-relaxed text-white/85 max-w-xl">
               AlumniSphere brings together graduates of universities across Bangladesh. Find old friends, guide a junior, and see where a degree can lead.
@@ -76,7 +87,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
 
           <div>
             <h2 className="display text-2xl font-bold">Which one is yours?</h2>
-            <ul className="swipe swipe-logos mt-5 sm:grid sm:grid-cols-4 sm:gap-4">
+            <ul ref={logoWall} className="logo-wall swipe swipe-logos mt-5 sm:grid sm:grid-cols-4 sm:gap-4">
               {FEATURED_UNIVERSITIES.map((name) => (
                 <li key={name}>
                   <button
@@ -93,7 +104,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
               ))}
             </ul>
             <button type="button" onClick={() => onNavigate('universities')} className="mt-5 inline-flex items-center gap-2 text-base font-semibold hover:underline underline-offset-4 cursor-pointer">
-              See all {stats.totalUniversities} universities <ArrowRight className="w-4 h-4" />
+              <span>See all <CountUp value={stats.totalUniversities} /> universities</span> <ArrowRight className="w-4 h-4" />
             </button>
           </div>
         </div>
@@ -107,7 +118,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
             { title: 'Guide a junior', text: 'Say you are open to mentoring, and students can ask you about careers and study abroad.', action: 'Open mentoring', page: 'network', icon: Handshake, tone: 'phone-card-gold' },
             { title: 'See where a degree leads', text: 'Look at the jobs, companies and countries graduates of each department reached.', action: 'View careers', page: 'analytics', icon: TrendingUp, tone: 'phone-card-navy' },
           ].map((item) => (
-            <div key={item.page} className={`phone-card ${item.tone} md:border-t-2 md:border-blue-600 md:pt-5`}>
+            <div key={item.page} className={`phone-card ${item.tone} group md:border-t-2 md:border-blue-600 md:pt-5`}>
               <item.icon aria-hidden="true" className="phone-card-icon md:hidden" />
               <h3 className="display text-xl font-bold navy">{item.title}</h3>
               <p className="mt-2 text-base text-slate-600 leading-relaxed">{item.text}</p>
@@ -127,7 +138,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
               key={dept}
               type="button"
               onClick={() => onNavigate('departmentProfile', { dept, uni: 'University of Dhaka' })}
-              className="group rounded-3xl bg-blue-50 hover:bg-blue-100 transition-colors p-5 sm:p-8 text-left cursor-pointer flex flex-col justify-between gap-6 sm:gap-10"
+              data-arrive className="group rounded-3xl bg-blue-50 hover:bg-blue-100 transition-colors p-5 sm:p-8 text-left cursor-pointer flex flex-col justify-between gap-6 sm:gap-10"
             >
               <span className="flex items-start gap-4">
                 <UniversityLogo name="University of Dhaka" size="md" />
@@ -137,7 +148,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
                 </span>
               </span>
               <span className="flex items-center justify-between text-base font-semibold text-blue-700">
-                Meet {people.length} graduates
+                <span>Meet <CountUp value={people.length} /> graduates</span>
                 <ArrowRight className="w-5 h-5 transition-transform group-hover:translate-x-1" />
               </span>
             </button>
@@ -168,7 +179,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
                     <span className="text-slate-500">{count}</span>
                   </span>
                   <span className="block h-1.5 mt-1.5 rounded-full bg-slate-200 overflow-hidden">
-                    <span className="block h-full rounded-full bg-blue-600" style={{ width: `${Math.max(4, (count / mostInCountry) * 100)}%` }} />
+                    <span data-grow className="block h-full origin-left rounded-full bg-blue-600" style={{ width: `${Math.max(4, (count / mostInCountry) * 100)}%` }} />
                   </span>
                 </button>
               </li>

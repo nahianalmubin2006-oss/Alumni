@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, UserPlus, Users } from 'lucide-react';
+import { CountUp } from '../motion/CountUp';
 import { useData } from '../context/DataContext';
 
 interface BatchFinderProps {
@@ -110,7 +111,7 @@ export const BatchFinder: React.FC<BatchFinderProps> = ({ onNavigate }) => {
               ))}
             </div>
             <p className="text-sm text-slate-600">
-              <b className="navy">{matches.length} {matches.length === 1 ? 'graduate' : 'graduates'}</b>{' '}
+              <b className="navy"><CountUp value={matches.length} /> {matches.length === 1 ? 'graduate' : 'graduates'}</b>{' '}
               {ready ? 'from your batch' : 'found so far'}
             </p>
           </>

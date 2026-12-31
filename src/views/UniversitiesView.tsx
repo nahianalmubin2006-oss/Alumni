@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Heart, Search } from 'lucide-react';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
+import { useTypedExamples } from '../motion/motion';
 import { UniversityLogo } from '../components/UniversityLogo';
 import { getUniversityInfo, matchesUniversitySearch } from '../data/universityInfo';
 
@@ -26,6 +27,7 @@ export const UniversitiesView: React.FC<UniversitiesViewProps> = ({ onNavigate }
   const [type, setType] = useState<(typeof TYPES)[number]>('All');
   const [sortBy, setSortBy] = useState<'known' | 'name' | 'oldest' | 'departments'>('known');
   const [visible, setVisible] = useState(PAGE_SIZE);
+  const searchBox = useTypedExamples(['BUET', 'Dhaka University', 'Sylhet', 'NSU', 'Rajshahi']);
 
   const rows = useMemo(() => {
     const alumniCounts = countBy(alumni.filter((a) => a.status === 'APPROVED'), (a) => a.university);
@@ -82,6 +84,7 @@ export const UniversitiesView: React.FC<UniversitiesViewProps> = ({ onNavigate }
           <span className="sr-only">Search universities</span>
           <Search className="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
           <input
+            ref={searchBox}
             value={search}
             onChange={(e) => { setSearch(e.target.value); setVisible(PAGE_SIZE); }}
             placeholder="Name, short name or city, e.g. BUET"

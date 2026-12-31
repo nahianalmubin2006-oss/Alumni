@@ -4,6 +4,7 @@ import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
 import { HeadlineRow, useHeadlines } from '../components/Headlines';
 import { NotableList, NotableStrip, useNotableAlumni } from '../components/NotableAlumni';
+import { CountUp } from '../motion/CountUp';
 import { MemberBadge } from '../components/MemberBadge';
 import { UniversityLogo } from '../components/UniversityLogo';
 import { getUniversityInfo } from '../data/universityInfo';
@@ -94,9 +95,9 @@ export const UniversityDetailView: React.FC<UniversityDetailViewProps> = ({ univ
     ['Founded', info?.established],
     ['Type', university.type],
     ['Location', place],
-    ['Departments', departmentTotal || ''],
-    ['Graduates here', graduates.length || ''],
-    ['Batches', batchTotal || ''],
+    ['Departments', departmentTotal ? <CountUp value={departmentTotal} /> : ''],
+    ['Graduates here', graduates.length ? <CountUp value={graduates.length} /> : ''],
+    ['Batches', batchTotal ? <CountUp value={batchTotal} /> : ''],
   ];
 
   // Institutional authorization: Super Admins or assigned University Admins can propose changes
@@ -136,7 +137,7 @@ export const UniversityDetailView: React.FC<UniversityDetailViewProps> = ({ univ
       </button>
 
       <header className="mt-6 flex flex-col sm:flex-row gap-6 sm:gap-8 items-start">
-        <UniversityLogo name={university.name} logoUrl={university.logoUrl} size="xl" />
+        <span className="travelling-logo"><UniversityLogo name={university.name} logoUrl={university.logoUrl} size="xl" /></span>
         <div className="min-w-0 flex-1">
           <h1 className="page-title">
             {university.name}

@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
+import { CountUp } from '../motion/CountUp';
+import { useDrift, useTypedExamples } from '../motion/motion';
 import { getUniversityInfo, matchesUniversitySearch } from '../data/universityInfo';
 
 export interface NotablePerson {
@@ -84,15 +86,16 @@ export function pickFeatured(people: NotablePerson[], count: number): NotablePer
 }
 
 export const NotableStrip: React.FC<{ people: NotablePerson[]; onSeeAll: () => void }> = ({ people, onSeeAll }) => {
+  const row = useDrift<HTMLUListElement>(18);
   const featured = pickFeatured(people, 6);
   if (featured.length < 3) return null;
   return (
     <section className="mt-10">
       <div className="flex items-baseline justify-between gap-4">
         <h2 className="section-title">They studied here</h2>
-        <button type="button" onClick={onSeeAll} className="link-more">See all {people.length.toLocaleString()}</button>
+        <button type="button" onClick={onSeeAll} className="link-more"><span>See all <CountUp value={people.length} /></span></button>
       </div>
-      <ul className="swipe swipe-people mt-5 sm:grid sm:grid-cols-3 lg:grid-cols-6 sm:gap-x-5 sm:gap-y-7">
+      <ul ref={row} className="swipe swipe-people mt-5 sm:grid sm:grid-cols-3 lg:grid-cols-6 sm:gap-x-5 sm:gap-y-7">
         {featured.map((p) => (
           <li key={p.id}>
             <a href={p.wikipedia} target="_blank" rel="noopener noreferrer" className="group block text-center">
@@ -119,6 +122,7 @@ export const NotableList: React.FC<NotableListProps> = ({ people, loading, unive
   const [query, setQuery] = useState('');
   const [field, setField] = useState('');
   const [visible, setVisible] = useState(PAGE_SIZE);
+  const searchBox = useTypedExamples(university ? ['Economist', 'Cricketer', 'Poet'] : ['BUET', 'Scientist', 'Shakib Al Hasan', 'Poet']);
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -155,6 +159,7 @@ export const NotableList: React.FC<NotableListProps> = ({ people, loading, unive
             <span className="sr-only">Search well-known graduates</span>
             <Search className="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
             <input
+              ref={searchBox}
               value={query}
               onChange={(e) => { setQuery(e.target.value); setVisible(PAGE_SIZE); }}
               placeholder={university ? 'Name or profession' : 'Name, profession or university, e.g. BUET'}
