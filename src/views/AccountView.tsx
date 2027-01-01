@@ -880,9 +880,9 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
     <div className="max-w-5xl mx-auto px-4 sm:px-5 py-6 sm:py-10">
       {/* The signed-in profile card carries its own heading. */}
       {(!currentUser || !userProfile) && (
-        <div className="phone-band [--page-top:1.5rem]">
-          <h1 className="text-3xl sm:text-4xl font-black navy tracking-tight">Welcome to AlumniSphere</h1>
-          <p className="text-slate-500 mt-2 text-base max-w-xl">Log in, or add your profile so your batchmates can find you.</p>
+        <div className="phone-band [--page-top:1.5rem] sm:text-center">
+          <h1 className="page-title">Welcome to AlumniSphere</h1>
+          <p className="text-slate-500 mt-2 text-lg sm:mx-auto max-w-xl">Log in, or add your profile so your batchmates can find you.</p>
         </div>
       )}
 
@@ -1489,7 +1489,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                       })}
                     </div>
                     <div className="grid sm:grid-cols-2 gap-3">
-                      <label className="text-xs font-bold text-slate-600">
+                      <label className="field-label">
                         Evidence link (HTTPS) *
                         <input
                           required
@@ -1500,7 +1500,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                           className="account-input mt-1"
                         />
                       </label>
-                      <label className="text-xs font-bold text-slate-600">
+                      <label className="field-label">
                         Notes for reviewer
                         <textarea
                           value={claimNotes}
@@ -1554,55 +1554,24 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
       {!currentUser && viewState !== 'edit' && (
         <div className="mt-6 space-y-8">
           {/* Top Segmented Navigation Switcher */}
-          <div className="card p-2 shadow-md border-soft max-w-2xl mx-auto flex items-center justify-center gap-1.5 flex-wrap">
-            <button
-              onClick={() => {
-                setAuthMode('login');
-                setErrorMsg('');
-                setSuccessMsg('');
-              }}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
-                authMode === 'login'
-                  ? 'bg-navy text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-              }`}
-            >
-              <KeyRound className="w-3.5 h-3.5" />
-              <span>Log In</span>
-            </button>
-
-            <button
-              onClick={() => {
-                setAuthMode('signup');
-                setErrorMsg('');
-                setSuccessMsg('');
-              }}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
-                authMode === 'signup'
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-              }`}
-            >
-              <UserCheck className="w-3.5 h-3.5" />
-              <span>Quick Sign Up</span>
-            </button>
-
-            <button
-              onClick={() => {
-                setAuthMode('wizard');
-                setWizardStep(1);
-                setErrorMsg('');
-                setSuccessMsg('');
-              }}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
-                authMode === 'wizard'
-                  ? 'bg-indigo-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-              }`}
-            >
-              <Award className="w-3.5 h-3.5" />
-              <span>Guided Account Opening</span>
-            </button>
+          <div className="flex justify-center">
+            <div className="segmented" role="group" aria-label="Log in or join">
+              {([['login', 'Log in'], ['signup', 'Join'], ['wizard', 'Join step by step']] as const).map(([mode, label]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={authMode === mode}
+                  onClick={() => {
+                    setAuthMode(mode);
+                    if (mode === 'wizard') setWizardStep(1);
+                    setErrorMsg('');
+                    setSuccessMsg('');
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* ------------------------------------------------------------- */}
@@ -1611,17 +1580,12 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
           {authMode === 'login' && (
             <div className="max-w-md mx-auto">
               <div className="card p-7 sm:p-8 shadow-xl border-soft">
-                <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-700 flex items-center justify-center text-xl font-black mb-4 shadow-xs">
-                  <Lock className="w-6 h-6" />
-                </div>
-                <h2 className="text-2xl font-black navy">Sign In to Your Account</h2>
-                <p className="text-xs text-slate-500 mt-1">
-                  Access your verified campus profile, alumni directory, and network.
-                </p>
+                <h2 className="display text-2xl font-bold navy">Welcome back</h2>
+                <p className="text-base text-slate-500 mt-1">Log in to see your batchmates and messages.</p>
 
                 <form onSubmit={handleLogin} className="mt-6 space-y-4">
                   <div>
-                    <label className="text-xs font-bold text-slate-600 block mb-1">Email Address *</label>
+                    <label className="field-label block mb-1">Email Address *</label>
                     <input
                       type="email"
                       value={email}
@@ -1634,7 +1598,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
 
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="text-xs font-bold text-slate-600">Password *</label>
+                      <label className="field-label">Password *</label>
                       <button
                         type="button"
                         onClick={() => {
@@ -1644,7 +1608,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                         }}
                         className="text-xs text-blue-600 hover:underline font-semibold cursor-pointer"
                       >
-                        Forgot Password?
+                        Forgot password?
                       </button>
                     </div>
                     <div className="relative">
@@ -1659,7 +1623,8 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                        aria-label="Show or hide the password"
+                        className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-slate-500 hover:text-slate-700 cursor-pointer"
                       >
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
@@ -1669,10 +1634,10 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full bg-navy text-white px-5 py-3 rounded-xl text-sm font-bold hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer shadow-xs flex items-center justify-center gap-2"
+                    className="btn btn-primary w-full"
                   >
-                    {loading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <KeyRound className="w-4 h-4" />}
-                    <span>{loading ? 'Authenticating...' : 'Sign In'}</span>
+                    {loading && <RefreshCw className="w-4 h-4 animate-spin" />}
+                    <span>{loading ? 'Logging in…' : 'Log in'}</span>
                   </button>
                 </form>
 
@@ -1693,12 +1658,12 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                 </div>
 
                 <div className="mt-6 pt-4 border-t border-soft text-center text-xs text-slate-500">
-                  <span>Don't have an account yet? </span>
+                  <span>New here? </span>
                   <button
                     onClick={() => setAuthMode('signup')}
                     className="font-bold text-blue-600 hover:underline cursor-pointer"
                   >
-                    Open New Account
+                    Join now
                   </button>
                 </div>
               </div>
@@ -1716,20 +1681,10 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                     <span className="pill text-blue-600 font-bold text-xs bg-blue-50 border-blue-200">
                       Takes about a minute
                     </span>
-                    <h2 className="text-2xl sm:text-3xl font-black navy mt-2">Create New Account</h2>
+                    <h2 className="display text-2xl sm:text-3xl font-bold navy mt-2">Join your batch</h2>
                     <p className="text-xs text-slate-500 mt-1">
                       Fields marked * are required. You can add the rest later.
                     </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setAuthMode('wizard')}
-                      className="px-3.5 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-bold transition flex items-center gap-1 cursor-pointer"
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>Try Step-by-Step Wizard</span>
-                    </button>
                   </div>
                 </div>
 
@@ -1760,14 +1715,14 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                     }`}
                   >
                     <Award className="w-4 h-4" />
-                    <span>I have graduated</span>
+                    <span>I graduated</span>
                   </button>
                 </div>
 
                 {profileType && (
                 <form onSubmit={handleRegister} className="mt-6 grid sm:grid-cols-2 gap-4">
                   <div className="sm:col-span-2">
-                    <label className="text-xs font-bold text-slate-600 block mb-1">Full Name *</label>
+                    <label className="field-label block mb-1">Full Name *</label>
                     <input
                       value={name}
                       onChange={(e) => setName(e.target.value)}
@@ -1779,7 +1734,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
 
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="text-xs font-bold text-slate-600">Email Address *</label>
+                      <label className="field-label">Email Address *</label>
                     </div>
                     <input
                       type="email"
@@ -1794,7 +1749,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                   </div>
 
                   <div>
-                    <label className="text-xs font-bold text-slate-600 block mb-1">Password (8+ characters) *</label>
+                    <label className="field-label block mb-1">Password (8+ characters) *</label>
                     <div className="relative">
                       <input
                         type={showPassword ? 'text' : 'password'}
@@ -1808,7 +1763,8 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                        aria-label="Show or hide the password"
+                        className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-slate-500 hover:text-slate-700 cursor-pointer"
                       >
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
@@ -1816,7 +1772,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                   </div>
 
                   <div className="sm:col-span-2">
-                    <label className="text-xs font-bold text-slate-600 block mb-1">Confirm Password *</label>
+                    <label className="field-label block mb-1">Confirm Password *</label>
                     <div className="relative">
                       <input
                         type={showConfirmPassword ? 'text' : 'password'}
@@ -1830,7 +1786,8 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                       <button
                         type="button"
                         onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                        aria-label="Show or hide the password"
+                        className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-slate-500 hover:text-slate-700 cursor-pointer"
                       >
                         {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
@@ -1842,7 +1799,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
 
                   {/* University selection */}
                   <div>
-                    <label className="text-xs font-bold text-slate-600 block mb-1">University Institution *</label>
+                    <label className="field-label block mb-1">University Institution *</label>
                     <SearchSelect kind="university" label="University" value={university} options={UNIVERSITY_NAMES} onChange={setUniversity} onOther={(typed) => { setUniversity('OTHER'); setCustomUniversity(typed); }} required />
                     {university === 'OTHER' && (
                       <input
@@ -1857,7 +1814,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
 
                   {/* Department selection */}
                   <div>
-                    <label className="text-xs font-bold text-slate-600 block mb-1">Academic Department *</label>
+                    <label className="field-label block mb-1">Academic Department *</label>
                     <SearchSelect kind="department" label="Department" value={department} options={DEPARTMENT_NAMES} onChange={setDepartment} onOther={(typed) => { setDepartment('OTHER'); setCustomDepartment(typed); }} required />
                     {department === 'OTHER' && (
                       <input
@@ -1873,7 +1830,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                   {/* Student ID / Roll */}
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="text-xs font-bold text-slate-600">Student ID / Roll Number</label>
+                      <label className="field-label">Student ID / Roll Number</label>
                     </div>
                     <input
                       value={studentId}
@@ -1887,7 +1844,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
 
                   {/* Education Degree Level */}
                   <div>
-                    <label className="text-xs font-bold text-slate-600 block mb-1">Education Degree Level *</label>
+                    <label className="field-label block mb-1">Education Degree Level *</label>
                     <select
                       value={educationLevel}
                       onChange={(e) => setEducationLevel(e.target.value)}
@@ -1909,7 +1866,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                   {profileType === 'Student' && (
                     <>
                       <div>
-                        <label className="text-xs font-bold text-slate-600 block mb-1">Current Academic Semester *</label>
+                        <label className="field-label block mb-1">Current Academic Semester *</label>
                         <input
                           value={studentYear}
                           onChange={(e) => setStudentYear(e.target.value)}
@@ -1919,7 +1876,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                         />
                       </div>
                       <div>
-                        <label className="text-xs font-bold text-slate-600 block mb-1">Expected Graduation Year *</label>
+                        <label className="field-label block mb-1">Expected Graduation Year *</label>
                         <input
                           value={expectedGraduation}
                           onChange={(e) => setExpectedGraduation(e.target.value)}
@@ -1935,7 +1892,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                   {profileType === 'Alumni' && (
                     <>
                       <div>
-                        <label className="text-xs font-bold text-slate-600 block mb-1">Graduation Batch Year *</label>
+                        <label className="field-label block mb-1">Graduation Batch Year *</label>
                         <input
                           value={graduationYear}
                           onChange={(e) => setGraduationYear(e.target.value)}
@@ -1945,7 +1902,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                         />
                       </div>
                       <div>
-                        <label className="text-xs font-bold text-slate-600 block mb-1">Job Title / Designation</label>
+                        <label className="field-label block mb-1">Job Title / Designation</label>
                         <input
                           value={jobRole}
                           onChange={(e) => setJobRole(e.target.value)}
@@ -1954,7 +1911,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                         />
                       </div>
                       <div>
-                        <label className="text-xs font-bold text-slate-600 block mb-1">Company / Organization</label>
+                        <label className="field-label block mb-1">Company / Organization</label>
                         <input
                           value={company}
                           onChange={(e) => setCompany(e.target.value)}
@@ -1963,7 +1920,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                         />
                       </div>
                       <div>
-                        <label className="text-xs font-bold text-slate-600 block mb-1">LinkedIn Profile Link</label>
+                        <label className="field-label block mb-1">LinkedIn Profile Link</label>
                         <input
                           value={linkedin}
                           onChange={(e) => setLinkedin(e.target.value)}
@@ -1980,12 +1937,12 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                       onClick={() => setAuthMode('login')}
                       className="px-4 py-2 border border-slate-200 bg-white rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 transition cursor-pointer"
                     >
-                      Already have an account? Log In
+                      I already have an account
                     </button>
                     <button
                       type="submit"
                       disabled={loading}
-                      className="w-full sm:w-auto bg-blue-600 text-white px-7 py-3 rounded-xl text-sm font-bold hover:bg-blue-700 transition disabled:opacity-50 cursor-pointer shadow-md flex items-center justify-center gap-2"
+                      className="btn btn-join w-full sm:w-auto"
                     >
                       {loading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
                       <span>{loading ? 'Creating your account…' : 'Create my account'}</span>
@@ -2008,14 +1965,14 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                   <div className="flex items-center justify-between mb-3">
                     <div>
                       <span className="text-xs font-bold text-indigo-600 uppercase tracking-widest">
-                        New Account Opening Wizard
+                        Join step by step
                       </span>
                       <h2 className="text-2xl font-black navy mt-1">
-                        {wizardStep === 1 && 'Step 1: Identity & Security Credentials'}
-                        {wizardStep === 2 && 'Step 2: Institutional Standing & Faculty'}
-                        {wizardStep === 3 && 'Step 3: Career Ambitions & Achievements'}
-                        {wizardStep === 4 && 'Step 4: Persona, Avatar & Honor Code'}
-                        {wizardStep === 5 && 'Step 5: Account Activated & Storage Receipt'}
+                        {wizardStep === 1 && 'Who you are'}
+                        {wizardStep === 2 && 'Where you studied'}
+                        {wizardStep === 3 && 'What you do'}
+                        {wizardStep === 4 && 'Your photo'}
+                        {wizardStep === 5 && 'You are in'}
                       </h2>
                     </div>
                     <span className="text-xs font-bold px-3 py-1 bg-indigo-50 text-indigo-700 rounded-full border border-indigo-200">
@@ -2050,9 +2007,9 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                         <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 font-black flex items-center justify-center text-sm mb-2">
                           S
                         </div>
-                        <h4 className="font-bold navy text-sm">University Student</h4>
+                        <h4 className="font-bold navy text-sm">I am studying</h4>
                         <p className="text-xs text-slate-500 mt-1">
-                          Enrolled student. Track course batches, access senior alumni mentors, and explore university departments.
+                          Find seniors, ask a mentor, and see where your subject can lead.
                         </p>
                       </button>
 
@@ -2069,15 +2026,15 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                         <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 font-black flex items-center justify-center text-sm mb-2">
                           A
                         </div>
-                        <h4 className="font-bold navy text-sm">Graduated Alumni</h4>
+                        <h4 className="font-bold navy text-sm">I have graduated</h4>
                         <p className="text-xs text-slate-500 mt-1">
-                          University graduate. Connect with fellow alumni, show professional career outcomes, and mentor juniors.
+                          Find your batch again, and help someone a few years behind you.
                         </p>
                       </button>
                     </div>
 
                     <div>
-                      <label className="text-xs font-bold text-slate-600 block mb-1">Your Full Name *</label>
+                      <label className="field-label block mb-1">Your Full Name *</label>
                       <input
                         value={name}
                         onChange={(e) => setName(e.target.value)}
@@ -2088,7 +2045,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
 
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <label className="text-xs font-bold text-slate-600">Email Address (Google or University Email) *</label>
+                        <label className="field-label">Email Address (Google or University Email) *</label>
                       </div>
                       <input
                         type="email"
@@ -2103,7 +2060,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
 
                     <div className="grid sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="text-xs font-bold text-slate-600 block mb-1">Password *</label>
+                        <label className="field-label block mb-1">Password *</label>
                         <div className="relative">
                           <input
                             type={showPassword ? 'text' : 'password'}
@@ -2116,7 +2073,8 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                           <button
                             type="button"
                             onClick={() => setShowPassword(!showPassword)}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                            aria-label="Show or hide the password"
+                        className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-slate-500 hover:text-slate-700 cursor-pointer"
                           >
                             {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                           </button>
@@ -2124,7 +2082,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                       </div>
 
                       <div>
-                        <label className="text-xs font-bold text-slate-600 block mb-1">Confirm Password *</label>
+                        <label className="field-label block mb-1">Confirm Password *</label>
                         <div className="relative">
                           <input
                             type={showConfirmPassword ? 'text' : 'password'}
@@ -2137,7 +2095,8 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                           <button
                             type="button"
                             onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                            aria-label="Show or hide the password"
+                        className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-slate-500 hover:text-slate-700 cursor-pointer"
                           >
                             {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                           </button>
@@ -2159,7 +2118,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                         }}
                         className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-6 py-3 rounded-xl transition flex items-center gap-2 cursor-pointer shadow-sm"
                       >
-                        <span>Continue to Institutional Standing</span>
+                        <span>Continue</span>
                         <ArrowRight className="w-4 h-4" />
                       </button>
                     </div>
@@ -2171,7 +2130,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                   <div className="mt-6 space-y-5">
                     {/* Quick Pick Premier Universities */}
                     <div>
-                      <span className="text-xs font-bold text-slate-600 block mb-2">Quick Select Popular Institutions:</span>
+                      <span className="text-xs font-bold text-slate-600 block mb-2">Popular universities</span>
                       <div className="flex flex-wrap gap-1.5">
                         {['University of Dhaka', 'Bangladesh University of Engineering & Technology', 'North South University', 'BRAC University', 'Shahjalal University of Science & Technology'].map((uniName) => (
                           <button
@@ -2193,7 +2152,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                     </div>
 
                     <div>
-                      <label className="text-xs font-bold text-slate-600 block mb-1">Select University from Directory *</label>
+                      <label className="field-label block mb-1">University *</label>
                       <SearchSelect kind="university" label="University" value={university} options={UNIVERSITY_NAMES} onChange={setUniversity} onOther={(typed) => { setUniversity('OTHER'); setCustomUniversity(typed); }} />
                       {university === 'OTHER' && (
                         <input
@@ -2206,7 +2165,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                     </div>
 
                     <div>
-                      <label className="text-xs font-bold text-slate-600 block mb-1">Academic Department *</label>
+                      <label className="field-label block mb-1">Academic Department *</label>
                       <SearchSelect kind="department" label="Department" value={department} options={DEPARTMENT_NAMES} onChange={setDepartment} onOther={(typed) => { setDepartment('OTHER'); setCustomDepartment(typed); }} />
                       {department === 'OTHER' && (
                         <input
@@ -2221,7 +2180,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                     <div className="grid sm:grid-cols-2 gap-4">
                       <div>
                         <div className="flex items-center justify-between mb-1">
-                          <label className="text-xs font-bold text-slate-600">Student ID / Roll</label>
+                          <label className="field-label">Student ID / Roll</label>
                         </div>
                         <input
                           value={studentId}
@@ -2234,7 +2193,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                       </div>
 
                       <div>
-                        <label className="text-xs font-bold text-slate-600 block mb-1">Education Track *</label>
+                        <label className="field-label block mb-1">Education Track *</label>
                         <select
                           value={educationLevel}
                           onChange={(e) => setEducationLevel(e.target.value)}
@@ -2283,7 +2242,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                       <>
                         <div className="grid sm:grid-cols-2 gap-4">
                           <div>
-                            <label className="text-xs font-bold text-slate-600 block mb-1">Current Academic Semester *</label>
+                            <label className="field-label block mb-1">Current Academic Semester *</label>
                             <input
                               value={studentYear}
                               onChange={(e) => setStudentYear(e.target.value)}
@@ -2292,7 +2251,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                             />
                           </div>
                           <div>
-                            <label className="text-xs font-bold text-slate-600 block mb-1">Expected Graduation Year *</label>
+                            <label className="field-label block mb-1">Expected Graduation Year *</label>
                             <input
                               value={expectedGraduation}
                               onChange={(e) => setExpectedGraduation(e.target.value)}
@@ -2303,7 +2262,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                         </div>
 
                         <div>
-                          <label className="text-xs font-bold text-slate-600 block mb-1">Career Goal / Research Ambition</label>
+                          <label className="field-label block mb-1">Career Goal / Research Ambition</label>
                           <input
                             value={jobRole}
                             onChange={(e) => setJobRole(e.target.value)}
@@ -2316,7 +2275,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                       <>
                         <div className="grid sm:grid-cols-2 gap-4">
                           <div>
-                            <label className="text-xs font-bold text-slate-600 block mb-1">Graduation Batch Year *</label>
+                            <label className="field-label block mb-1">Graduation Batch Year *</label>
                             <input
                               value={graduationYear}
                               onChange={(e) => setGraduationYear(e.target.value)}
@@ -2325,7 +2284,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                             />
                           </div>
                           <div>
-                            <label className="text-xs font-bold text-slate-600 block mb-1">Current Job Title / Designation</label>
+                            <label className="field-label block mb-1">Current Job Title / Designation</label>
                             <input
                               value={jobRole}
                               onChange={(e) => setJobRole(e.target.value)}
@@ -2337,7 +2296,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
 
                         <div className="grid sm:grid-cols-2 gap-4">
                           <div>
-                            <label className="text-xs font-bold text-slate-600 block mb-1">Current Organization / Firm</label>
+                            <label className="field-label block mb-1">Current Organization / Firm</label>
                             <input
                               value={company}
                               onChange={(e) => setCompany(e.target.value)}
@@ -2346,7 +2305,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                             />
                           </div>
                           <div>
-                            <label className="text-xs font-bold text-slate-600 block mb-1">LinkedIn Profile Link</label>
+                            <label className="field-label block mb-1">LinkedIn Profile Link</label>
                             <input
                               value={linkedin}
                               onChange={(e) => setLinkedin(e.target.value)}
@@ -2358,7 +2317,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
 
                         <div className="grid sm:grid-cols-2 gap-4">
                           <div>
-                            <label className="text-xs font-bold text-slate-600 block mb-1">Country</label>
+                            <label className="field-label block mb-1">Country</label>
                             <input
                               value={country}
                               onChange={(e) => setCountry(e.target.value)}
@@ -2367,7 +2326,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                             />
                           </div>
                           <div>
-                            <label className="text-xs font-bold text-slate-600 block mb-1">City</label>
+                            <label className="field-label block mb-1">City</label>
                             <input
                               value={city}
                               onChange={(e) => setCity(e.target.value)}
@@ -2432,7 +2391,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                     </div>
 
                     <div>
-                      <label className="text-xs font-bold text-slate-600 block mb-1">Short Profile Bio</label>
+                      <label className="field-label block mb-1">Short Profile Bio</label>
                       <textarea
                         value={bio}
                         onChange={(e) => setBio(e.target.value)}
@@ -2546,7 +2505,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
 
                 <form onSubmit={handleForgotPassword} className="mt-6 space-y-4">
                   <div>
-                    <label className="text-xs font-bold text-slate-600 block mb-1">Email Address *</label>
+                    <label className="field-label block mb-1">Email Address *</label>
                     <input
                       type="email"
                       value={email}
@@ -2828,7 +2787,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                 <div className="space-y-4 animate-in fade-in duration-150">
                   <div className="grid sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="text-xs font-bold text-slate-600 block mb-1">Full Legal / Scholar Name *</label>
+                      <label className="field-label block mb-1">Full Legal / Scholar Name *</label>
                       <input
                         value={name}
                         onChange={(e) => setName(e.target.value)}
@@ -2839,7 +2798,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                     </div>
 
                     <div>
-                      <label className="text-xs font-bold text-slate-600 block mb-1">Are you still studying? *</label>
+                      <label className="field-label block mb-1">Are you still studying? *</label>
                       <div className="grid grid-cols-2 gap-2">
                         <button
                           type="button"
@@ -2871,7 +2830,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
 
                   <div className="grid sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="text-xs font-bold text-slate-600 block mb-1">University *</label>
+                      <label className="field-label block mb-1">University *</label>
                       <SearchSelect kind="university" label="University" value={university} options={UNIVERSITY_NAMES} onChange={setUniversity} onOther={(typed) => { setUniversity('OTHER'); setCustomUniversity(typed); }} required />
                       {university === 'OTHER' && (
                         <input
@@ -2885,7 +2844,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                     </div>
 
                     <div>
-                      <label className="text-xs font-bold text-slate-600 block mb-1">Faculty / Department *</label>
+                      <label className="field-label block mb-1">Faculty / Department *</label>
                       <SearchSelect kind="department" label="Department" value={department} options={DEPARTMENT_NAMES} onChange={setDepartment} onOther={(typed) => { setDepartment('OTHER'); setCustomDepartment(typed); }} required />
                       {department === 'OTHER' && (
                         <input
@@ -2901,7 +2860,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
 
                   <div className="grid sm:grid-cols-3 gap-4">
                     <div>
-                      <label className="text-xs font-bold text-slate-600 block mb-1">Degree Program Level *</label>
+                      <label className="field-label block mb-1">Degree Program Level *</label>
                       <select
                         value={educationLevel}
                         onChange={(e) => setEducationLevel(e.target.value)}
@@ -2914,7 +2873,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                     </div>
 
                     <div>
-                      <label className="text-xs font-bold text-slate-600 block mb-1">Degree Specialization Title</label>
+                      <label className="field-label block mb-1">Degree Specialization Title</label>
                       <input
                         value={degreeTitle}
                         onChange={(e) => setDegreeTitle(e.target.value)}
@@ -2924,7 +2883,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                     </div>
 
                     <div>
-                      <label className="text-xs font-bold text-slate-600 block mb-1">Student ID / Roll Registration</label>
+                      <label className="field-label block mb-1">Student ID / Roll Registration</label>
                       <input
                         value={studentId}
                         onChange={(e) => setStudentId(e.target.value)}
@@ -2937,7 +2896,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                   {profileType === 'Student' ? (
                     <div className="grid sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="text-xs font-bold text-slate-600 block mb-1">Current Year / Semester</label>
+                        <label className="field-label block mb-1">Current Year / Semester</label>
                         <input
                           value={studentYear}
                           onChange={(e) => setStudentYear(e.target.value)}
@@ -2946,7 +2905,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                         />
                       </div>
                       <div>
-                        <label className="text-xs font-bold text-slate-600 block mb-1">Expected Graduation Year</label>
+                        <label className="field-label block mb-1">Expected Graduation Year</label>
                         <input
                           value={expectedGraduation}
                           onChange={(e) => setExpectedGraduation(e.target.value)}
@@ -2958,7 +2917,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                   ) : (
                     <div className="grid sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="text-xs font-bold text-slate-600 block mb-1">Graduation Batch Year</label>
+                        <label className="field-label block mb-1">Graduation Batch Year</label>
                         <input
                           value={graduationYear}
                           onChange={(e) => setGraduationYear(e.target.value)}
@@ -2967,7 +2926,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                         />
                       </div>
                       <div>
-                        <label className="text-xs font-bold text-slate-600 block mb-1">Alumni Directory Status</label>
+                        <label className="field-label block mb-1">Alumni Directory Status</label>
                         <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold flex items-center gap-1.5">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                           <span>Active in University Alumni Archives</span>
@@ -2983,7 +2942,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                 <div className="space-y-4 animate-in fade-in duration-150">
                   <div className="grid sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="text-xs font-bold text-slate-600 block mb-1">Current Job Title / Designation</label>
+                      <label className="field-label block mb-1">Current Job Title / Designation</label>
                       <input
                         value={jobRole}
                         onChange={(e) => setJobRole(e.target.value)}
@@ -2992,7 +2951,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                       />
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-600 block mb-1">Organization / Employer / Firm</label>
+                      <label className="field-label block mb-1">Organization / Employer / Firm</label>
                       <input
                         value={company}
                         onChange={(e) => setCompany(e.target.value)}
@@ -3004,7 +2963,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
 
                   <div className="grid sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="text-xs font-bold text-slate-600 block mb-1">City / Region</label>
+                      <label className="field-label block mb-1">City / Region</label>
                       <input
                         value={city}
                         onChange={(e) => setCity(e.target.value)}
@@ -3013,7 +2972,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                       />
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-600 block mb-1">Country</label>
+                      <label className="field-label block mb-1">Country</label>
                       <input
                         value={country}
                         onChange={(e) => setCountry(e.target.value)}
@@ -3025,7 +2984,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
 
                   <div className="grid sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="text-xs font-bold text-slate-600 block mb-1">LinkedIn Profile URL</label>
+                      <label className="field-label block mb-1">LinkedIn Profile URL</label>
                       <input
                         value={linkedin}
                         onChange={(e) => setLinkedin(e.target.value)}
@@ -3034,7 +2993,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                       />
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-600 block mb-1">Portfolio or Research Website URL</label>
+                      <label className="field-label block mb-1">Portfolio or Research Website URL</label>
                       <input
                         value={portfolioUrl}
                         onChange={(e) => setPortfolioUrl(e.target.value)}
@@ -3051,7 +3010,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                 <div className="space-y-5 animate-in fade-in duration-150">
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="text-xs font-bold text-slate-600">Personal Biography & Academic Statement</label>
+                      <label className="field-label">Personal Biography & Academic Statement</label>
                       <span className="text-[10px] text-slate-400">{bio.length} characters</span>
                     </div>
                     <textarea
@@ -3216,7 +3175,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
 
             <form onSubmit={handleVerificationSubmit} className="mt-5 space-y-4">
               <div>
-                <label className="text-xs font-bold text-slate-600">
+                <label className="field-label">
                   Verification Document / Proof Link *
                 </label>
                 <input
@@ -3229,7 +3188,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-600">Additional Notes</label>
+                <label className="field-label">Additional Notes</label>
                 <textarea
                   value={verificationNotes}
                   onChange={(e) => setVerificationNotes(e.target.value)}

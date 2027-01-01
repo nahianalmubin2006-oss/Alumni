@@ -26,9 +26,13 @@ import {
 } from 'lucide-react';
 import { MemberBadge } from '../components/MemberBadge';
 import { useAuth } from '../context/AuthContext';
+import { Face } from '../components/Face';
+import { isMentor } from '../utils/hasJoined';
+import { getUniversityInfo } from '../data/universityInfo';
 import { useData } from '../context/DataContext';
 import { RAW_DEPARTMENT_CATALOG, ALL_DIRECTORY_UNIVERSITIES, isDepartmentMatch } from '../data/initialData';
 import { useTypedExamples } from '../motion/motion';
+import { AutoMore } from '../components/AutoMore';
 import { uniquePeople } from '../utils/uniquePeople';
 import { AlumniRecord } from '../types';
 
@@ -72,7 +76,7 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate, onBack }) =>
   const [mentorshipOnly, setMentorshipOnly] = useState(false);
   const [directorySort, setDirectorySort] = useState('name-asc');
   const [directoryPage, setDirectoryPage] = useState(1);
-  const [directoryPageSize, setDirectoryPageSize] = useState(9);
+  const [directoryPageSize, setDirectoryPageSize] = useState(18);
   const searchBox = useTypedExamples(['Software Engineer', 'Rahman', 'Professor', 'Canada', '2007']);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
@@ -252,7 +256,7 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate, onBack }) =>
       if (verifiedOnly && !a.isVerified) return false;
 
       // 1b. Mentorship availability filter
-      if (mentorshipOnly && a.mentorshipOpen === false) return false;
+      if (mentorshipOnly && !isMentor(a)) return false;
 
       // 2. University filter
       if (universityFilter !== 'All' && a.university?.toLowerCase() !== universityFilter.toLowerCase()) {
@@ -479,7 +483,7 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate, onBack }) =>
 
   const totalDirectoryPages = Math.max(1, Math.ceil(filteredAlumni.length / directoryPageSize));
   const safeDirectoryPage = Math.min(Math.max(1, directoryPage), totalDirectoryPages);
-  const visibleAlumni = filteredAlumni.slice((safeDirectoryPage - 1) * directoryPageSize, safeDirectoryPage * directoryPageSize);
+  const visibleAlumni = filteredAlumni.slice(0, safeDirectoryPage * directoryPageSize);
 
   useEffect(() => {
     if (directoryPage > totalDirectoryPages) {
@@ -588,23 +592,6 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate, onBack }) =>
               </button>
             </div>
 
-            {/* Page Size Selector */}
-            <div className="flex items-center gap-1 text-xs text-slate-500 bg-slate-50 border border-soft rounded-xl px-2 py-1.5">
-              <span className="text-[11px] font-medium text-slate-400">Show:</span>
-              <select
-                value={directoryPageSize}
-                onChange={(e) => {
-                  setDirectoryPageSize(Number(e.target.value));
-                  setDirectoryPage(1);
-                }}
-                className="bg-transparent font-bold text-slate-700 outline-none cursor-pointer text-xs"
-                aria-label="Profiles per page"
-              >
-                <option value={9}>9</option>
-                <option value={18}>18</option>
-                <option value={36}>36</option>
-              </select>
-            </div>
 
             {/* Reset All Filters Button */}
             {activeFiltersCount > 0 && (
@@ -649,12 +636,12 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate, onBack }) =>
           </div>
         </div>
 
-        <button type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)} className="btn btn-secondary w-full mb-4 sm:hidden">
+        <button type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)} className="btn btn-secondary max-sm:w-full mb-4">
           <SlidersHorizontal className="w-4 h-4" /> {filtersOpen ? 'Hide filters' : 'Filter by university, subject or year'}
         </button>
 
         {/* Primary Filter Control Cards: University, Department, Graduation Year */}
-        <div className={filtersOpen ? '' : 'max-sm:hidden'}>
+        <div className={filtersOpen ? '' : 'hidden'}>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 mb-4">
           {/* 1. UNIVERSITY FILTER CARD */}
           <div className="p-3.5 rounded-2xl border border-soft bg-slate-50/70 flex flex-col justify-between">
@@ -966,11 +953,11 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate, onBack }) =>
                   }`}
                 >
                   <option value="All">All Graduation Years</option>
-                  <optgroup label="Cohort Brackets">
-                    <option value="2020+">Recent Cohorts (2020 & Newer)</option>
-                    <option value="2015-2019">Mid Cohorts (2015 – 2019)</option>
-                    <option value="2010-2014">Classic Cohorts (2010 – 2014)</option>
-                    <option value="before-2010">Senior Cohorts (Before 2010)</option>
+                  <optgroup label="Groups of years">
+                    <option value="2020+">2020 and newer</option>
+                    <option value="2015-2019">2015 to 2019</option>
+                    <option value="2010-2014">2010 to 2014</option>
+                    <option value="before-2010">Before 2010</option>
                   </optgroup>
                   {graduationYearOptions.length > 0 && (
                     <optgroup label="Specific Classes">
@@ -1367,12 +1354,9 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate, onBack }) =>
         )}
 
         {/* Results Counter and Page Info */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 text-xs text-slate-500">
-          <span>
-            Showing <b className="navy">{filteredAlumni.length === 0 ? 0 : (directoryPage - 1) * directoryPageSize + 1}–{Math.min(directoryPage * directoryPageSize, filteredAlumni.length)}</b> of <b className="navy">{filteredAlumni.length.toLocaleString()}</b> alumni found
-          </span>
-          <span>Page {Math.min(directoryPage, totalDirectoryPages)} of {totalDirectoryPages}</span>
-        </div>
+        <p className="mb-4 text-base text-slate-600" aria-live="polite">
+          <b className="navy">{filteredAlumni.length.toLocaleString()}</b> {filteredAlumni.length === 1 ? 'graduate' : 'graduates'}
+        </p>
 
         {/* Main Content: Loading Skeleton vs Empty State vs Cards vs Table */}
         {loadingData && approvedAlumni.length === 0 ? (
@@ -1408,9 +1392,9 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate, onBack }) =>
         ) : filteredAlumni.length === 0 ? (
           <div className="py-14 text-center card p-8 border border-dashed border-soft bg-slate-50/50">
             <Filter className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-            <b className="navy text-base block font-bold">No alumni records match your filter criteria</b>
+            <b className="navy text-base block font-bold">Nobody matches these filters</b>
             <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-              We couldn&apos;t find any verified alumni with the current selection. Try broadening your criteria or reset individual filters below.
+              Remove a filter to see more people.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2 mt-5">
               {yearFilter !== 'All' && (
@@ -1523,7 +1507,7 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate, onBack }) =>
                             </b>
                             <div className="flex items-center gap-1.5 mt-0.5">
                               <MemberBadge type="Alumni" verified={person.isVerified} />
-                              {person.mentorshipOpen !== false && (
+                              {isMentor(person) && (
                                 <span className="text-[10px] text-blue-600 font-bold flex items-center gap-0.5" title="Available for Student Mentorship">
                                   <Handshake className="w-2.5 h-2.5" />
                                   <span>Mentor</span>
@@ -1581,175 +1565,38 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate, onBack }) =>
           </div>
         ) : (
           /* Grid Card View */
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <ul className="grid md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
             {visibleAlumni.map((person) => {
-              const initials = person.name
-                .split(' ')
-                .map((x) => x[0])
-                .join('')
-                .slice(0, 2)
-                .toUpperCase();
-              const displayYear = person.graduationYear || person.batch || '—';
+                          const displayYear = person.graduationYear || person.batch || '—';
 
               return (
-                <div
-                  key={person.id}
-                  role="article"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      onNavigate('alumniProfile', { id: person.id, name: person.name });
-                    }
-                  }}
-                  onClick={() => onNavigate('alumniProfile', { id: person.id, name: person.name })}
-                  className="card p-0 text-left hover:-translate-y-0.5 transition-all duration-200 group flex flex-col justify-between cursor-pointer border border-soft hover:border-blue-300 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-1 rounded-2xl overflow-hidden bg-white"
-                  aria-label={`Alumni profile: ${person.name}, ${person.department} at ${person.university}`}
-                >
-                  {/* Card Header with Photo */}
-                  <div className="p-4 pb-0">
-                    <div className="flex items-start gap-3.5">
-                      <div className="relative shrink-0">
-                        {person.photoUrl ? (
-                          <img
-                            src={person.photoUrl}
-                            alt={person.name}
-                            className="w-14 h-14 rounded-xl object-cover shadow-sm border border-slate-100"
-                            loading="lazy"
-                            onError={(e) => {
-                              (e.target as HTMLImageElement).style.display = 'none';
-                              const fallback = (e.target as HTMLImageElement).nextElementSibling as HTMLElement;
-                              if (fallback) fallback.style.display = 'flex';
-                            }}
-                          />
-                        ) : null}
-                        <div
-                          className={`w-14 h-14 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100 border border-slate-200/80 items-center justify-center font-bold text-base text-blue-700 shadow-sm ${
-                            person.photoUrl ? 'hidden' : 'flex'
-                          }`}
-                        >
-                          {initials}
-                        </div>
-                        {person.isVerified && (
-                          <div className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-emerald-500 border-2 border-white flex items-center justify-center" title="Verified Alumni">
-                            <Check className="w-2.5 h-2.5 text-white" />
-                          </div>
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1 pt-0.5">
-                        <b className="navy text-sm block truncate group-hover:text-blue-600 transition leading-snug">
-                          {person.name}
-                        </b>
-                        {person.jobRole && (
-                          <p className="text-xs text-slate-700 font-semibold truncate mt-0.5 leading-snug">
-                            {person.jobRole}
-                          </p>
-                        )}
-                        {person.company && (
-                          <p className="text-[11px] text-slate-400 truncate leading-snug flex items-center gap-1 mt-0.5">
-                            <Briefcase className="w-3 h-3 shrink-0 text-slate-300" />
-                            {person.company}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Card Body — Academic Details */}
-                  <div className="px-4 pt-3 pb-3">
-                    <div className="h-px bg-slate-100 mb-3" />
-                    <div className="text-xs text-slate-600 space-y-1.5">
-                      <div className="truncate flex items-center gap-1.5">
-                        <Building2 className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                        <span className="truncate font-medium">{person.university}</span>
-                      </div>
-                      <div className="truncate flex items-center gap-1.5">
-                        <GraduationCap className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                        <span className="truncate">{person.department}</span>
-                      </div>
-                      <div className="flex items-center justify-between text-xs pt-0.5">
-                        <div className="flex items-center gap-1 text-slate-500">
-                          <Calendar className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                          <span>Class of <b className="text-slate-700">{displayYear}</b></span>
-                        </div>
-                        {person.country && (
-                          <div className="flex items-center gap-1 text-slate-400 text-[11px]">
-                            <Globe className="w-3 h-3 shrink-0" />
-                            <span>{person.country}</span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Card Footer — Status + CTA */}
-                  <div className="px-4 py-3 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <MemberBadge type="Alumni" verified={person.isVerified} />
-                      {person.mentorshipOpen !== false && (
-                        <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200 flex items-center gap-1" title="Available for Student Mentorship">
-                          <Handshake className="w-2.5 h-2.5 text-blue-600" />
-                          <span>Mentor</span>
-                        </span>
-                      )}
-                    </div>
-                    <span
-                      className="text-blue-600 font-bold text-xs group-hover:translate-x-0.5 transition-transform inline-flex items-center gap-1"
-                      aria-hidden="true"
-                    >
-                      View Profile
-                      <ChevronRight className="w-3.5 h-3.5" />
+                <li key={person.id} className="card">
+                  <button type="button" onClick={() => onNavigate('alumniProfile', { id: person.id, name: person.name })} className="result-row person-card">
+                    <Face name={person.name} photo={person.photoUrl} className="w-14 h-14 text-lg" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-base font-bold navy leading-snug">{person.name}</span>
+                      <span className="block text-[0.9375rem] text-slate-600 leading-snug mt-0.5 line-clamp-2">{[person.jobRole, person.company].filter(Boolean).join(', ')}</span>
+                      <span className="block text-sm text-slate-500 mt-2">{person.department}</span>
+                      <span className="block text-sm text-slate-500">{[getUniversityInfo(person.university)?.short || person.university, displayYear !== '—' && `class of ${displayYear}`, person.country].filter(Boolean).join(', ')}</span>
+                      <span className="flex flex-wrap items-center gap-1.5 mt-3">
+                        <MemberBadge type="Alumni" verified={person.isVerified} />
+                        {isMentor(person) && <span className="mentor-tag"><Handshake className="w-3.5 h-3.5" /> Mentor</span>}
+                      </span>
                     </span>
-                  </div>
-                </div>
+                  </button>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
 
-        {/* Pagination Bar */}
-        {filteredAlumni.length > 0 && (
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 mt-6 pt-4 border-t border-soft">
-            <p className="text-xs text-slate-400">
-              Showing page {directoryPage} of {totalDirectoryPages} ({visibleAlumni.length} alumni on this page)
-            </p>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={directoryPage <= 1}
-                onClick={() => setDirectoryPage((page) => Math.max(1, page - 1))}
-                className="px-3.5 py-2 rounded-xl border border-soft text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed hover:border-blue-300 transition cursor-pointer"
-              >
-                ← Previous
-              </button>
-              <span className="text-xs text-slate-500 tabular-nums px-2">
-                {directoryPage} / {totalDirectoryPages}
-              </span>
-              <button
-                type="button"
-                disabled={directoryPage >= totalDirectoryPages}
-                onClick={() => setDirectoryPage((page) => Math.min(totalDirectoryPages, page + 1))}
-                className="px-3.5 py-2 rounded-xl border border-soft text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed hover:border-blue-300 transition cursor-pointer"
-              >
-                Next →
-              </button>
-            </div>
-          </div>
-        )}
+        <AutoMore shown={visibleAlumni.length} total={filteredAlumni.length} onMore={() => setDirectoryPage((page) => page + 1)} />
       </div>
 
       {/* Institutional Analytics, Rankings & Visual Distribution (Placed below Directory) */}
       <div className="mt-12 pt-8 border-t border-soft">
         <div className="mb-6">
-          <div className="text-xs font-bold text-blue-600 uppercase tracking-widest">
-            Institutional Intelligence
-          </div>
-          <h2 className="text-xl sm:text-2xl font-black navy mt-1">
-            Top Universities & Academic Discipline Rankings
-          </h2>
-          <p className="text-xs text-slate-500 mt-1 max-w-2xl">
-            Aggregated institutional proportions across the national graduate network. Click &quot;Filter in Directory&quot; on any institution to instantly narrow down the directory above.
-          </p>
+          <h2 className="section-title">Where our graduates studied</h2>
         </div>
 
         {/* Top 5 Lists Grid */}
@@ -1759,7 +1606,7 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate, onBack }) =>
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
               <div>
                 <h3 className="text-lg font-black navy">Top universities by alumni</h3>
-                <p className="text-xs text-slate-400 mt-0.5">Top institutions by verified count</p>
+                <p className="text-xs text-slate-400 mt-0.5">Most graduates in this directory</p>
               </div>
               <select
                 value={selectedUni}

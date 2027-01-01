@@ -1,83 +1,47 @@
 import React from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { Mail } from 'lucide-react';
+import { PageHead } from '../components/PageHead';
+import { StatTile } from '../components/StatTile';
+import { useData } from '../context/DataContext';
 
 interface CreatorViewProps {
   onNavigate: (page: string) => void;
   onBack?: () => void;
 }
 
-export const CreatorView: React.FC<CreatorViewProps> = ({ onNavigate, onBack }) => {
+const EMAIL = 'nahianalmubin2006@gmail.com';
+
+export const CreatorView: React.FC<CreatorViewProps> = ({ onNavigate }) => {
+  const { universities, departments, alumni } = useData();
+  const count = (names: Array<string | undefined>) => new Set(names.filter(Boolean).map((name) => name!.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]/g, ''))).size;
   return (
-    <div className="max-w-4xl mx-auto px-5 py-10">
-      <div className="flex items-center gap-3 mb-6">
-        <button
-          onClick={() => (onBack ? onBack() : onNavigate('home'))}
-          className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold text-slate-700 bg-white border border-slate-200/90 shadow-xs hover:border-blue-400 hover:text-blue-600 transition group cursor-pointer"
-          title="Back to previous / upper page"
-        >
-          <ArrowLeft className="w-3.5 h-3.5 transition group-hover:-translate-x-0.5 text-slate-500 group-hover:text-blue-600" />
-          <span>Back to Home</span>
-        </button>
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
+      <PageHead title="About AlumniSphere" text="One place where graduates of every university in Bangladesh can find each other." />
+      <div className="mt-6 sm:mt-10 grid grid-cols-3 gap-3">
+        <StatTile value={count(universities.map((u) => u.name))} label="universities" />
+        <StatTile value={count(departments.map((d) => d.name))} label="departments" />
+        <StatTile value={alumni.filter((a) => a.status === 'APPROVED').length} label="graduates" />
       </div>
-
-      <div className="card p-8 md:p-10 shadow-xl">
-        <div className="flex flex-col md:flex-row gap-6 items-start">
-          <div className="w-24 h-24 rounded-3xl bg-navy text-white flex items-center justify-center text-3xl font-black shadow-lg">
-            A
-          </div>
-          <div>
-            <div className="text-xs font-bold text-blue-600 uppercase tracking-widest">Creator</div>
-            <h1 className="text-3xl sm:text-4xl font-black navy mt-2">AlumniSphere</h1>
-            <p className="text-slate-500 mt-1">University Alumni Intelligence Platform</p>
-          </div>
-        </div>
-
-        <div className="line my-8"></div>
-
-        <div className="grid md:grid-cols-2 gap-5">
-          <div className="bg-slate-50 rounded-2xl p-6">
-            <h2 className="font-black navy text-lg">Creator Vision</h2>
-            <p className="text-sm text-slate-600 mt-2 leading-7">
-              Nahian Al Mubin created AlumniSphere as an open, university-neutral alumni intelligence
-              network for all students, alumni, and faculty across higher education institutions in Bangladesh.
-              The platform is built to provide an equal, transparent space where every student can discover
-              educational trajectories, class cohorts, career destinations, and verified professional
-              journeys across Bangladesh and the worldwide diaspora.
-            </p>
-          </div>
-
-          <div className="bg-slate-50 rounded-2xl p-6">
-            <h2 className="font-black navy text-lg">Built For All Students</h2>
-            <p className="text-sm text-slate-600 mt-2 leading-7">
-              Undergraduates and postgraduates from any university seeking mentorship, verified alumni
-              reconnecting with class cohorts, institutions establishing authenticated career graphs,
-              and future employers exploring talent across public, engineering, and private universities nationwide.
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-6 p-6 border border-soft rounded-2xl bg-white shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h3 className="font-black navy text-base">Creator Contact</h3>
-            <p className="text-sm text-slate-500 mt-1">
-              Email:{' '}
-              <a
-                href="mailto:nahianalmubin2006@gmail.com"
-                className="font-bold text-blue-600 hover:underline"
-              >
-                nahianalmubin2006@gmail.com
-              </a>
-            </p>
-          </div>
-
-          <a
-            href="mailto:nahianalmubin2006@gmail.com"
-            className="bg-navy text-white px-5 py-2.5 rounded-xl text-xs font-bold hover:bg-slate-800 transition text-center shadow"
-          >
-            Send Inquiry
-          </a>
-        </div>
+      <div className="mt-10 grid md:grid-cols-2 gap-x-12 gap-y-8 text-lg text-slate-700 leading-relaxed">
+        <section data-arrive>
+          <h2 className="section-title">Why it exists</h2>
+          <p className="mt-3">Batches scatter after graduation, and group chats go quiet. Nahian Al Mubin built AlumniSphere so that classmates can find each other again, whichever university they went to.</p>
+        </section>
+        <section data-arrive>
+          <h2 className="section-title">Who it is for</h2>
+          <p className="mt-3">Graduates who want to hear from old friends. Students who want to ask someone a few years ahead. Anyone curious where a degree can lead.</p>
+        </section>
       </div>
+      <section data-arrive className="mt-12 rounded-3xl bg-blue-700 text-white p-6 sm:p-9 flex flex-wrap items-center justify-between gap-5">
+        <div>
+          <h2 className="display text-2xl font-bold">Found a mistake, or have an idea?</h2>
+          <p className="mt-1 text-white/85 break-all">{EMAIL}</p>
+        </div>
+        <div className="flex flex-wrap gap-2.5">
+          <a href={`mailto:${EMAIL}`} className="btn btn-join"><Mail className="w-4 h-4" /> Write to us</a>
+          <button type="button" onClick={() => onNavigate('terms')} className="btn btn-secondary">Terms and privacy</button>
+        </div>
+      </section>
     </div>
   );
 };

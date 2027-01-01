@@ -4,6 +4,7 @@ import { VERIFIED_DEPARTMENT_SEEDS } from '../data/verifiedDepartments';
 import type { Department } from '../types';
 import { ArrowRight, ChevronDown, Search } from 'lucide-react';
 import { AutoMore } from '../components/AutoMore';
+import { CountHero, Marquee } from '../components/CountHero';
 import { SubjectArt, hasArt, toneOf } from '../components/SubjectArt';
 import { UniversityLogo } from '../components/UniversityLogo';
 import { getUniversityInfo, matchesUniversitySearch } from '../data/universityInfo';
@@ -119,6 +120,10 @@ export const DepartmentsView: React.FC<DepartmentsViewProps> = ({ onNavigate }) 
     return [...named, ...inGroup.filter((d) => !named.includes(d) && [...d.universities].some((u) => matchesUniversitySearch(u, query)))];
   }, [directoryDepartments, search, group]);
 
+  const parade = useMemo(
+    () => [...directoryDepartments].sort((a, b) => b.universities.size - a.universities.size).slice(0, 32),
+    [directoryDepartments]
+  );
   const searching = Boolean(search.trim()) || group !== 'All';
   // The best-known subjects get a picture. Everything else, and every search result, is a button below.
   const pictured = searching ? [] : filtered.filter((d) => hasArt(d.name)).slice(0, 12);
@@ -130,13 +135,24 @@ export const DepartmentsView: React.FC<DepartmentsViewProps> = ({ onNavigate }) 
   const restart = () => { setVisible(PAGE_SIZE); setOpened(''); };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-5 py-7 sm:py-10">
-      <div className="phone-band [--page-top:1.75rem]">
-        <h1 className="page-title">Departments</h1>
-        <p className="mt-3 text-lg text-slate-600 max-w-xl">Choose a subject to see which universities teach it and who studied it.</p>
-      </div>
-
-      <div className="mt-8 grid md:grid-cols-[1fr_16rem] gap-3">
+    <>
+    <CountHero
+      title="Departments"
+      total={directoryDepartments.length}
+      unit="departments to explore"
+      text="Choose a subject to see which universities teach it and who studied it."
+      facts={[['subject areas', new Set(directoryDepartments.map((d) => d.group)).size], ['places to study them', directoryDepartments.reduce((sum, d) => sum + d.universities.size, 0)]]}
+    >
+      {[0, 1].map((row) => (
+        <Marquee key={row} reverse={row === 1} seconds={90 + row * 20}>
+          {parade.filter((_, index) => index % 2 === row).map((d) => (
+            <span key={d.name} className={`marquee-subject subject-${GROUP_TONE[d.group] || 'blue'}`}>{d.name}</span>
+          ))}
+        </Marquee>
+      ))}
+    </CountHero>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10 pb-10">
+      <div className="grid md:grid-cols-[1fr_16rem] gap-3">
         <label className="relative block">
           <span className="sr-only">Search departments</span>
           <Search className="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" aria-hidden="true" />
@@ -238,5 +254,6 @@ export const DepartmentsView: React.FC<DepartmentsViewProps> = ({ onNavigate }) 
       )}
       <AutoMore shown={Math.min(visible, rest.length)} total={rest.length} onMore={() => setVisible((v) => v + PAGE_SIZE)} />
     </div>
+    </>
   );
 };

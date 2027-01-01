@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import Chart from 'chart.js/auto';
+import { PageHead } from '../components/PageHead';
+import { StatTile } from '../components/StatTile';
 import { useData } from '../context/DataContext';
 import { normalizeDepartmentName } from '../data/initialData';
 import {
@@ -234,7 +236,7 @@ export const DepartmentBatchView: React.FC<DepartmentBatchViewProps> = ({
 
     if (batchChartMetric === 'SECTOR') {
       batchAlumni.forEach((a) => {
-        let key = a.sector || 'Software Engineering';
+        let key = a.sector || 'Not recorded';
         if (key.includes('Software') && !key.includes('Research')) key = 'Software Engineering';
         else if (key.includes('Academia') || key.includes('Research')) key = 'Academia / Research';
         else if (key.includes('Government')) key = 'Government / Public Sector';
@@ -249,7 +251,7 @@ export const DepartmentBatchView: React.FC<DepartmentBatchViewProps> = ({
       });
     } else if (batchChartMetric === 'EMPLOYER') {
       batchAlumni.forEach((a) => {
-        const key = a.company || 'Technology Sector';
+        const key = a.company || 'Not recorded';
         map.set(key, (map.get(key) || 0) + 1);
       });
     } else if (batchChartMetric === 'STATUS') {
@@ -309,6 +311,7 @@ export const DepartmentBatchView: React.FC<DepartmentBatchViewProps> = ({
         cutout: '62%',
         plugins: {
           legend: {
+            display: false,
             position: 'bottom',
             labels: {
               usePointStyle: true,
@@ -365,92 +368,31 @@ export const DepartmentBatchView: React.FC<DepartmentBatchViewProps> = ({
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-5 py-10">
-      <div className="flex items-center gap-3 mb-6">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
+      <PageHead
+        title={batchInfo?.batchName || `${batchYear} batch`}
+        back={{ label: 'Back to the department', onClick: () => (onBack ? onBack() : onNavigate('departmentProfile', { dept: departmentName, uni: universityName })) }}
+        text={[departmentName, universityName, batchInfo?.sessionName ? `session ${batchInfo.sessionName}` : `class of ${batchYear}`].join(', ')}
+      >
         <button
-          onClick={() =>
-            onBack
-              ? onBack()
-              : onNavigate('departmentProfile', {
-                  dept: departmentName,
-                  uni: universityName,
-                })
-          }
-          className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold text-slate-700 bg-white border border-slate-200/90 shadow-xs hover:border-blue-400 hover:text-blue-600 transition group cursor-pointer"
-          title="Back to previous / upper page"
+          type="button"
+          onClick={() => onNavigate('account', { mode: 'signup', type: 'Alumni', uni: universityName, dept: departmentName, year: batchYear })}
+          className="btn btn-join"
         >
-          <ArrowLeft className="w-3.5 h-3.5 transition group-hover:-translate-x-0.5 text-slate-500 group-hover:text-blue-600" />
-          <span>Back to {departmentName}</span>
+          This is my batch
         </button>
-      </div>
+      </PageHead>
 
-      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
-        <div>
-          <div className="text-xs font-bold text-blue-600 uppercase tracking-widest flex items-center gap-1.5">
-            <span>Graduating Cohort Explorer</span>
-            {batchInfo?.batchNumber !== undefined && (
-              <span className="bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full text-[10px] font-extrabold">
-                Cohort #{batchInfo.batchNumber}
-              </span>
-            )}
-          </div>
-          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black navy mt-2">
-            {departmentName} — {batchInfo?.batchName || `${batchYear} Batch`}
-          </h1>
-          <p className="text-slate-500 mt-1.5 text-xs sm:text-sm">
-            {universityName} · {batchInfo?.sessionName ? `Session ${batchInfo.sessionName}` : `Graduation Year ${batchYear}`}
-            {batchInfo?.degree ? ` · ${batchInfo.degree}` : ''}
-          </p>
+      {batchInfo?.historicalMilestones && (
+        <p className="mt-6 rounded-2xl bg-blue-50 text-blue-900 px-5 py-4 text-base"><b>To remember:</b> {batchInfo.historicalMilestones}</p>
+      )}
 
-          {batchInfo?.historicalMilestones && (
-            <div className="mt-3 p-3 bg-blue-50/80 border border-blue-200/70 rounded-xl text-xs text-blue-900 flex items-start gap-2 max-w-3xl">
-              <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-              <span>
-                <b>Cohort Milestone:</b> {batchInfo.historicalMilestones}
-              </span>
-            </div>
-          )}
-        </div>
-        <div className="flex items-center gap-2 self-start md:self-end">
-          <button
-            onClick={() =>
-              onNavigate('departmentProfile', {
-                dept: departmentName,
-                uni: universityName,
-              })
-            }
-            className="pill text-blue-600 bg-blue-50 border-blue-200 hover:bg-blue-100 transition cursor-pointer"
-          >
-            ← View All Cohorts
-          </button>
-          <span className="pill text-emerald-600 bg-emerald-50/70 border-emerald-200">
-            ✓ Verified Cohort Dataset
-          </span>
-        </div>
-      </div>
-
-      {/* Metrics Row */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mt-7">
-        <div className="metric">
-          <b className="text-2xl navy">{studentsCount}</b>
-          <p className="text-xs text-slate-400 mt-0.5">Intake Capacity</p>
-        </div>
-        <div className="metric">
-          <b className="text-2xl text-blue-600">{batchAlumni.length}</b>
-          <p className="text-xs text-slate-400 mt-0.5">Researched Profiles</p>
-        </div>
-        <div className="metric">
-          <b className="text-2xl text-emerald-600">{employedRate}%</b>
-          <p className="text-xs text-slate-400 mt-0.5">Employed</p>
-        </div>
-        <div className="metric">
-          <b className="text-2xl navy">{higherStudyRate}%</b>
-          <p className="text-xs text-slate-400 mt-0.5">Higher Study / PhD</p>
-        </div>
-        <div className="metric">
-          <b className="text-2xl navy">{internationalRate}%</b>
-          <p className="text-xs text-slate-400 mt-0.5">International Diaspora</p>
-        </div>
+        <StatTile value={studentsCount} label="seats in the batch" />
+        <StatTile value={batchAlumni.length} label="graduates here" />
+        <StatTile value={employedRate} suffix="%" label="list a job" />
+        <StatTile value={higherStudyRate} suffix="%" label="studied further" />
+        <StatTile value={internationalRate} suffix="%" label="live abroad" />
       </div>
 
       {/* Dynamic Circle Chart and Filterable Alumni List */}
@@ -462,20 +404,17 @@ export const DepartmentBatchView: React.FC<DepartmentBatchViewProps> = ({
               <div>
                 <h2 className="text-lg font-black navy">
                   {batchChartMetric === 'SECTOR'
-                    ? 'Sector Distribution'
+                    ? 'Fields of work'
                     : batchChartMetric === 'COUNTRY'
-                    ? 'Country Distribution'
+                    ? 'Countries'
                     : batchChartMetric === 'EMPLOYER'
                     ? 'Top Employers'
-                    : 'Career Status'}
+                    : 'Work status'}
                 </h2>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  Verified distribution · Denominator N={batchAlumni.length}
+                  Counted from {batchAlumni.length} public {batchAlumni.length === 1 ? 'profile' : 'profiles'}
                 </p>
               </div>
-              <span className="text-[11px] font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full shrink-0">
-                Circle Chart
-              </span>
             </div>
 
             {/* Metric Selector Tabs */}
@@ -559,7 +498,7 @@ export const DepartmentBatchView: React.FC<DepartmentBatchViewProps> = ({
               <b className="navy">{unverifiedStatusCount} records</b>
             </div>
             <p className="text-[10px] text-slate-400 pt-1 leading-relaxed">
-              * Denominator N={batchAlumni.length}. Missing employment details are not treated as unemployment. Country of employment is distinguished from residence where verified.
+              People whose job is not known are not counted as unemployed.
             </p>
           </div>
         </div>
@@ -574,7 +513,7 @@ export const DepartmentBatchView: React.FC<DepartmentBatchViewProps> = ({
               </p>
             </div>
             <span className="pill text-[11px] text-blue-600 bg-blue-50 border-blue-200">
-              {batchAlumni.length} Researched Profiles
+              {batchAlumni.length} here
             </span>
           </div>
 
@@ -627,7 +566,7 @@ export const DepartmentBatchView: React.FC<DepartmentBatchViewProps> = ({
             {filteredBatchAlumni.length === 0 ? (
               <div className="py-12 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-2xl">
                 {batchAlumni.length === 0
-                  ? `No verified public-profile records cataloged for the ${batchYear} cohort yet. This cohort is part of the department intake.`
+                  ? `Nobody from ${batchYear} has joined yet. Be the first.`
                   : 'No alumni match the search or filter criteria.'}
               </div>
             ) : (

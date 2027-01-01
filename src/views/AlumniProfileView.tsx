@@ -27,6 +27,7 @@ import {
   Trash2,
   ShieldAlert,
 } from 'lucide-react';
+import { hasJoined, isMentor } from '../utils/hasJoined';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -569,20 +570,19 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
       <div className="flex items-center justify-between mb-6">
         <button
           onClick={() => (onBack ? onBack() : onNavigate('alumni'))}
-          className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold text-slate-700 bg-white border border-slate-200/90 shadow-xs hover:border-blue-400 hover:text-blue-600 transition group cursor-pointer"
-          title="Back to previous / upper page"
+          className="back-link"
         >
-          <ArrowLeft className="w-3.5 h-3.5 transition group-hover:-translate-x-0.5 text-slate-500 group-hover:text-blue-600" />
-          <span>Back to Alumni Directory</span>
+          <ArrowLeft className="w-4 h-4" />
+          <span>Graduates</span>
         </button>
 
         <div className="flex items-center gap-2">
           <button
             onClick={handleCopyProfileLink}
-            className="text-xs font-semibold text-slate-600 hover:text-navy px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 transition flex items-center gap-1.5 cursor-pointer"
+            className="btn btn-secondary btn-compact"
           >
             {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Share2 className="w-3.5 h-3.5" />}
-            <span>{copiedLink ? 'Link Copied!' : 'Share Profile'}</span>
+            <span>{copiedLink ? 'Copied' : 'Share'}</span>
           </button>
         </div>
       </div>
@@ -768,7 +768,20 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
             )}
 
             {/* NOT OWN PROFILE - CONNECTION STATUS ACTIONS */}
-            {!isOwnProfile && (
+            {!isOwnProfile && !hasJoined(profile) && (
+              <div className="rounded-2xl bg-blue-50 p-4 md:max-w-60">
+                <p className="text-base font-bold navy">Is this you?</p>
+                <p className="mt-1 text-sm text-slate-600">This profile comes from public sources. Join, and your batchmates can write to you.</p>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('account', currentUser ? {} : { mode: 'signup', type: 'Alumni', uni: profile.university, dept: profile.department })}
+                  className="btn btn-join w-full mt-3"
+                >
+                  {currentUser ? 'Open my account' : 'Join as myself'}
+                </button>
+              </div>
+            )}
+            {!isOwnProfile && hasJoined(profile) && (
               <>
                 {/* 1. NOT CONNECTED */}
                 {(liveConn.status === 'NONE' || liveConn.status === 'CANCELLED' || liveConn.status === 'DECLINED') && (
@@ -861,7 +874,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
                 )}
 
                 {/* MENTORSHIP ACTION BUTTON */}
-                {!isStudent && profile.mentorshipOpen !== false && (
+                {!isStudent && isMentor(profile) && (
                   <div className="pt-2 border-t border-slate-100 flex flex-col gap-2">
                     {liveMentor.status === 'NONE' || liveMentor.status === 'CANCELLED' ? (
                       <button

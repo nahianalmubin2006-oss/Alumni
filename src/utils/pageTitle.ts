@@ -1,0 +1,31 @@
+import { getUniversityInfo } from '../data/universityInfo';
+
+const SITE = 'AlumniSphere';
+const TITLES: Record<string, string> = {
+  universities: 'Universities of Bangladesh',
+  department: 'Departments',
+  alumni: 'Graduates',
+  notableAlumni: 'Well-known graduates',
+  analytics: 'Careers of graduates',
+  network: 'Network and mentors',
+  news: 'Campus news',
+  newsDetail: 'News',
+  account: 'Your account',
+  terms: 'Terms and privacy',
+  creator: 'About',
+  search: 'Search',
+  notFound: 'Page not found',
+};
+const short = (name?: string) => (name && getUniversityInfo(name)?.short) || name;
+
+/** The name in the browser tab and in a saved bookmark says which page it is. */
+export function pageTitle(page: string, params: Record<string, string>): string {
+  const specific =
+    page === 'universityDetail' ? params.name
+      : page === 'departmentUniversities' ? params.dept
+        : page === 'departmentProfile' || page === 'departmentBatch' ? [params.dept, short(params.uni), page === 'departmentBatch' && params.batch].filter(Boolean).join(', ')
+          : page === 'alumniProfile' ? params.name
+            : page === 'search' && params.query ? `“${params.query}”` : '';
+  const name = specific || TITLES[page];
+  return name ? `${name} | ${SITE}` : `${SITE} | Find your batch, wherever life took you`;
+}

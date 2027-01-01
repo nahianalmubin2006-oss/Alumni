@@ -1,5 +1,9 @@
 import React, { useState, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { Face } from '../components/Face';
+import { PageHead } from '../components/PageHead';
+import { StatTile } from '../components/StatTile';
+import { isMentor } from '../utils/hasJoined';
 import { useData } from '../context/DataContext';
 import {
   Users,
@@ -255,70 +259,62 @@ export const NetworkView: React.FC<NetworkViewProps> = ({ onNavigate, onBack, pa
     }
   };
 
-  // If user is logged out, show attractive networking overview
+  // Only people who joined and left the switch on. Shown to visitors so they know who would answer.
+  const mentors = alumni.filter((a) => a.status === 'APPROVED' && isMentor(a)).slice(0, 6);
+
   if (!currentUser) {
     return (
-      <div className="max-w-5xl mx-auto px-4 py-12">
-        <div className="card p-8 md:p-12 text-center bg-gradient-to-b from-white to-slate-50 border border-slate-200/80 shadow-xl rounded-3xl">
-          <div className="w-16 h-16 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-6 shadow-sm border border-blue-100">
-            <Users className="w-8 h-8" />
-          </div>
-          <h1 className="text-3xl font-black navy tracking-tight">Professional Alumni Network & Mentorship</h1>
-          <p className="mt-3 text-slate-600 text-sm max-w-xl mx-auto leading-relaxed">
-            Build verified relationships across institutions. Connect with alumni in your target companies, request structured career mentorship, and track your campus professional relationships in real time.
-          </p>
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
+        <PageHead title="Ask someone who has been there" text="Connect with graduates of your university, and ask one of them to be your mentor.">
+          <button type="button" onClick={() => onNavigate('account', { mode: 'signup' })} className="btn btn-join">Join to connect</button>
+          <button type="button" onClick={() => onNavigate('alumni')} className="btn btn-secondary">See the graduates</button>
+        </PageHead>
 
-          <div className="grid sm:grid-cols-3 gap-4 max-w-3xl mx-auto mt-8 text-left">
-            <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs">
-              <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold mb-3">
-                <Handshake className="w-4 h-4" />
-              </div>
-              <h3 className="font-bold navy text-sm">Real Connections</h3>
-              <p className="text-xs text-slate-500 mt-1">
-                Verified mutual invitations with pending, accepted, and custom notes.
-              </p>
-            </div>
-            <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs">
-              <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center font-bold mb-3">
-                <GraduationCap className="w-4 h-4" />
-              </div>
-              <h3 className="font-bold navy text-sm">Student Mentorship</h3>
-              <p className="text-xs text-slate-500 mt-1">
-                Request guidance on career paths, resume reviews, and technical interview preparation.
-              </p>
-            </div>
-            <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs">
-              <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold mb-3">
-                <ShieldCheck className="w-4 h-4" />
-              </div>
-              <h3 className="font-bold navy text-sm">Secure & Private</h3>
-              <p className="text-xs text-slate-500 mt-1">
-                Strict database authorization rules with verified ownership and contact privacy.
-              </p>
-            </div>
-          </div>
+        {mentors.length > 0 && (
+          <section className="mt-8 sm:mt-12">
+            <h2 className="section-title">Open to questions from students</h2>
+            <ul className="mt-4 grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {mentors.map((a) => (
+                <li key={a.id} className="card">
+                  <button type="button" onClick={() => onNavigate('alumniProfile', { id: a.id, name: a.name })} className="result-row">
+                    <Face name={a.name} photo={a.photoUrl} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-bold navy leading-snug">{a.name}</span>
+                      <span className="block text-sm text-slate-600 line-clamp-2">{[a.jobRole, a.company].filter(Boolean).join(', ')}</span>
+                      <span className="block text-sm text-slate-500 truncate">{a.department}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <button
-              onClick={() => onNavigate('account')}
-              className="bg-navy hover:bg-slate-800 text-white font-bold text-sm px-6 py-3 rounded-xl transition shadow-sm cursor-pointer"
-            >
-              Sign In to Access Your Network
-            </button>
-            <button
-              onClick={() => onNavigate('alumni')}
-              className="border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-sm px-6 py-3 rounded-xl transition cursor-pointer"
-            >
-              Explore Alumni Directory
-            </button>
-          </div>
-        </div>
+        <section className="mt-12">
+          <h2 className="section-title">How it works</h2>
+          <ol className="mt-4 grid sm:grid-cols-3 gap-3">
+            {[
+              [UserPlus, 'Add your profile', 'Your university, department and year. It takes about a minute.'],
+              [Handshake, 'Send a request', 'Say why you are writing. They choose whether to accept.'],
+              [MessageSquare, 'Start talking', 'Once they accept, you can share contact details and questions.'],
+            ].map(([Icon, title, text], index) => {
+              const StepIcon = Icon as typeof UserPlus;
+              return (
+                <li key={title as string} data-arrive className={`how-step subject-${['blue', 'gold', 'navy'][index]}`}>
+                  <StepIcon className="w-8 h-8" aria-hidden="true" />
+                  <h3 className="display text-xl font-bold mt-4">{title as string}</h3>
+                  <p className="mt-1 opacity-85">{text as string}</p>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
       </div>
     );
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-8 space-y-6">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 space-y-6">
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2 border border-slate-700 animate-in fade-in slide-in-from-bottom-2 duration-150">
@@ -327,44 +323,15 @@ export const NetworkView: React.FC<NetworkViewProps> = ({ onNavigate, onBack, pa
         </div>
       )}
 
-      {/* Header Banner */}
-      <div className="card p-6 md:p-8 bg-gradient-to-br from-slate-900 via-navy to-slate-950 text-white rounded-3xl shadow-xl relative overflow-hidden border border-slate-800">
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/20 text-blue-300 border border-blue-400/30 text-xs font-bold">
-              <Users className="w-3.5 h-3.5" />
-              <span>Professional Networking & Mentorship</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
-              My Network & Requests
-            </h1>
-            <p className="text-slate-300 text-xs sm:text-sm max-w-xl leading-relaxed">
-              Manage your verified institutional connections, incoming invitations, and active student-alumni mentorship programs.
-            </p>
-          </div>
+      <PageHead title="Your network" text="The people you know here, and the ones who would like to know you.">
+        <button type="button" onClick={() => onNavigate('alumni')} className="btn btn-join">Find people</button>
+      </PageHead>
 
-          {/* Quick Metrics Bar */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 shrink-0">
-            <div className="bg-white/10 backdrop-blur-md border border-white/10 p-3 rounded-2xl text-center">
-              <span className="text-[10px] text-slate-300 uppercase tracking-wider block font-semibold">Connections</span>
-              <b className="text-xl text-white font-black block mt-0.5">{activeConnections.length}</b>
-            </div>
-            <div className="bg-white/10 backdrop-blur-md border border-white/10 p-3 rounded-2xl text-center">
-              <span className="text-[10px] text-slate-300 uppercase tracking-wider block font-semibold">Incoming</span>
-              <b className="text-xl text-amber-300 font-black block mt-0.5">{incomingRequests.length}</b>
-            </div>
-            <div className="bg-white/10 backdrop-blur-md border border-white/10 p-3 rounded-2xl text-center">
-              <span className="text-[10px] text-slate-300 uppercase tracking-wider block font-semibold">Mentorships</span>
-              <b className="text-xl text-emerald-300 font-black block mt-0.5">
-                {isAlumni ? incomingMentorship.filter((m) => m.status === 'ACCEPTED').length : outgoingMentorship.filter((m) => m.status === 'ACCEPTED').length}
-              </b>
-            </div>
-            <div className="bg-white/10 backdrop-blur-md border border-white/10 p-3 rounded-2xl text-center">
-              <span className="text-[10px] text-slate-300 uppercase tracking-wider block font-semibold">Outgoing</span>
-              <b className="text-xl text-slate-200 font-black block mt-0.5">{outgoingRequests.length}</b>
-            </div>
-          </div>
-        </div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <StatTile value={activeConnections.length} label="connections" />
+        <StatTile value={incomingRequests.length} label="waiting for you" />
+        <StatTile value={(isAlumni ? incomingMentorship : outgoingMentorship).filter((m) => m.status === 'ACCEPTED').length} label="mentorships" />
+        <StatTile value={outgoingRequests.length} label="sent by you" />
       </div>
 
       {/* Navigation Tabs */}
@@ -378,7 +345,7 @@ export const NetworkView: React.FC<NetworkViewProps> = ({ onNavigate, onBack, pa
           }`}
         >
           <UserCheck className="w-4 h-4" />
-          <span>My Connections</span>
+          <span>Connections</span>
           <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-bold">
             {activeConnections.length}
           </span>
@@ -393,7 +360,7 @@ export const NetworkView: React.FC<NetworkViewProps> = ({ onNavigate, onBack, pa
           }`}
         >
           <UserPlus className="w-4 h-4" />
-          <span>Connection Requests</span>
+          <span>Requests</span>
           {incomingRequests.length > 0 && (
             <span className="text-xs px-2 py-0.5 rounded-full bg-amber-500 text-white font-bold animate-pulse">
               {incomingRequests.length}
@@ -410,7 +377,7 @@ export const NetworkView: React.FC<NetworkViewProps> = ({ onNavigate, onBack, pa
           }`}
         >
           <Handshake className="w-4 h-4" />
-          <span>Mentorship Hub</span>
+          <span>Mentoring</span>
           {pendingIncomingMentorship.length > 0 && (
             <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-600 text-white font-bold">
               {pendingIncomingMentorship.length}
@@ -469,7 +436,7 @@ export const NetworkView: React.FC<NetworkViewProps> = ({ onNavigate, onBack, pa
               <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
                 {searchQuery
                   ? `No connected members matched "${searchQuery}". Try a different keyword.`
-                  : 'Start expanding your academic and professional circle by connecting with alumni and university peers.'}
+                  : 'Find someone from your batch and say hello.'}
               </p>
               {!searchQuery && (
                 <button

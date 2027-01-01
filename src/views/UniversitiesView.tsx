@@ -6,6 +6,7 @@ import { AutoMore } from '../components/AutoMore';
 import logoColors from '../data/logoColors.json';
 import { useSpotlight, useTypedExamples } from '../motion/motion';
 import { isReturning } from '../utils/returning';
+import { CountHero, Marquee } from '../components/CountHero';
 import { UniversityLogo } from '../components/UniversityLogo';
 import { getUniversityInfo, matchesUniversitySearch } from '../data/universityInfo';
 
@@ -71,6 +72,9 @@ export const UniversitiesView: React.FC<UniversitiesViewProps> = ({ onNavigate }
     });
   }, [universities, departments, alumni]);
 
+  // The best-known logos pass by in the opening. Kept to a few, so phones stay quick.
+  const parade = useMemo(() => rows.filter((u) => u.hasLogo).slice(0, 36), [rows]);
+
   const filtered = useMemo(
     () =>
       rows
@@ -91,13 +95,24 @@ export const UniversitiesView: React.FC<UniversitiesViewProps> = ({ onNavigate }
   );
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
-      <div className="phone-band">
-        <h1 className="page-title">Universities</h1>
-        <p className="mt-3 text-lg text-slate-600 max-w-xl">Pick yours to see its departments, its graduates, and what is in the news.</p>
-      </div>
-
-      <div className="mt-8 flex flex-col lg:flex-row gap-3">
+    <>
+    <CountHero
+      title="Universities"
+      total={rows.length}
+      unit="universities, one place"
+      text="Pick yours to see its departments, its graduates, and what is in the news."
+      facts={[['public', rows.filter((u) => u.type === 'Public').length], ['private', rows.filter((u) => u.type === 'Private').length], ['departments across them', rows.reduce((sum, u) => sum + u.departmentTotal, 0)]]}
+    >
+      {[0, 1].map((row) => (
+        <Marquee key={row} reverse={row === 1} seconds={80 + row * 20}>
+          {parade.filter((_, index) => index % 2 === row).map((u) => (
+            <span key={u.id} className="marquee-logo"><UniversityLogo name={u.name} logoUrl={u.logoUrl} size="lg" /></span>
+          ))}
+        </Marquee>
+      ))}
+    </CountHero>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10 pb-10">
+      <div className="flex flex-col lg:flex-row gap-3">
         <label className="relative flex-1">
           <span className="sr-only">Search universities</span>
           <Search className="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
@@ -170,5 +185,6 @@ export const UniversitiesView: React.FC<UniversitiesViewProps> = ({ onNavigate }
       )}
       <AutoMore shown={Math.min(visible, filtered.length)} total={filtered.length} onMore={() => setVisible((v) => v + PAGE_SIZE)} />
     </div>
+    </>
   );
 };

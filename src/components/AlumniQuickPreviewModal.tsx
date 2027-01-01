@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { MemberBadge } from './MemberBadge';
 import { AlumniRecord } from '../types';
+import { hasJoined, isMentor } from '../utils/hasJoined';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
 
@@ -132,7 +133,7 @@ export const AlumniQuickPreviewModal: React.FC<AlumniQuickPreviewModalProps> = (
                   {alumnus.name}
                 </h3>
                 <MemberBadge type="Alumni" verified={alumnus.isVerified} />
-                {alumnus.mentorshipOpen !== false && (
+                {isMentor(alumnus) && (
                   <span className="text-[10px] font-bold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 px-2 py-0.5 rounded-full inline-flex items-center gap-1 shrink-0">
                     <Handshake className="w-3 h-3 text-blue-600" />
                     <span>Mentor</span>
@@ -214,7 +215,7 @@ export const AlumniQuickPreviewModal: React.FC<AlumniQuickPreviewModalProps> = (
           </button>
 
           <div className="flex items-center gap-2">
-            {!isOwnProfile && alumnus.mentorshipOpen !== false && mentorStatus.status === 'NONE' && (
+            {!isOwnProfile && isMentor(alumnus) && mentorStatus.status === 'NONE' && (
               <button
                 type="button"
                 onClick={() => {
@@ -232,7 +233,7 @@ export const AlumniQuickPreviewModal: React.FC<AlumniQuickPreviewModalProps> = (
               </button>
             )}
 
-            {!isOwnProfile && connStatus.status === 'NONE' && (
+            {!isOwnProfile && hasJoined(alumnus) && connStatus.status === 'NONE' && (
               <button
                 type="button"
                 onClick={() => {

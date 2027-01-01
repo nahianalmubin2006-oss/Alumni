@@ -44,6 +44,7 @@ import { Role, Batch } from '../types';
 
 import { HeadlineRow, useHeadlines } from '../components/Headlines';
 import { mentionsDepartment } from '../utils/newsRanking';
+import { StatTile } from '../components/StatTile';
 import { UniversityLogo } from '../components/UniversityLogo';
 
 interface DepartmentProfileViewProps {
@@ -240,7 +241,7 @@ export const DepartmentProfileView: React.FC<DepartmentProfileViewProps> = ({
 
     if (chartMetric === 'SECTOR') {
       departmentAlumni.forEach((a) => {
-        let key = a.sector || 'Software Engineering';
+        let key = a.sector || 'Not recorded';
         if (key.includes('Software') && !key.includes('Research')) key = 'Software Engineering';
         else if (key.includes('Academia') || key.includes('Research')) key = 'Academia / Research';
         else if (key.includes('Government')) key = 'Government / Public Sector';
@@ -255,7 +256,7 @@ export const DepartmentProfileView: React.FC<DepartmentProfileViewProps> = ({
       });
     } else if (chartMetric === 'EMPLOYER') {
       departmentAlumni.forEach((a) => {
-        const key = a.company || 'Technology Sector';
+        const key = a.company || 'Not recorded';
         map.set(key, (map.get(key) || 0) + 1);
       });
     } else if (chartMetric === 'STATUS') {
@@ -322,6 +323,8 @@ export const DepartmentProfileView: React.FC<DepartmentProfileViewProps> = ({
         maintainAspectRatio: false,
         plugins: {
           legend: {
+            // The list beside the chart already names every colour.
+            display: false,
             position: 'bottom',
             labels: {
               boxWidth: 10,
@@ -443,7 +446,8 @@ export const DepartmentProfileView: React.FC<DepartmentProfileViewProps> = ({
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-5 py-10">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
+      <div className="phone-band phone-band-center">
       <button
         type="button"
         onClick={() => (onBack ? onBack() : onNavigate('universityDetail', { name: universityName }))}
@@ -474,6 +478,7 @@ export const DepartmentProfileView: React.FC<DepartmentProfileViewProps> = ({
           </div>
         </div>
       </header>
+      </div>
 
       {alumni === 0 && (
         <p className="mt-10 rounded-3xl bg-blue-50 p-6 sm:p-8 text-lg font-semibold navy">
@@ -485,26 +490,11 @@ export const DepartmentProfileView: React.FC<DepartmentProfileViewProps> = ({
       {alumni > 0 && (
         <>
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mt-6">
-        <div className="metric">
-          <b className="text-2xl navy">{alumni}</b>
-          <p className="text-xs text-slate-400 mt-0.5">Alumni</p>
-        </div>
-        <div className="metric">
-          <b className="text-2xl text-emerald-600">{employment}%</b>
-          <p className="text-xs text-slate-400 mt-0.5">Employment</p>
-        </div>
-        <div className="metric">
-          <b className="text-2xl navy">{higherStudy}%</b>
-          <p className="text-xs text-slate-400 mt-0.5">Higher studies</p>
-        </div>
-        <div className="metric">
-          <b className="text-2xl navy">{countries}</b>
-          <p className="text-xs text-slate-400 mt-0.5">Countries</p>
-        </div>
-        <div className="metric">
-          <b className="text-2xl navy">{companies}+</b>
-          <p className="text-xs text-slate-400 mt-0.5">Companies</p>
-        </div>
+        <StatTile value={alumni} label="graduates here" />
+        <StatTile value={employment} suffix="%" label="list a job" />
+        <StatTile value={higherStudy} suffix="%" label="studied further" />
+        <StatTile value={countries} label={countries === 1 ? 'country' : 'countries'} />
+        <StatTile value={companies} label="workplaces" />
       </div>
 
       {/* Dynamic Circle Chart & Career Statistics Section */}
@@ -515,10 +505,10 @@ export const DepartmentProfileView: React.FC<DepartmentProfileViewProps> = ({
               <span className="p-1.5 bg-blue-100 text-blue-700 rounded-lg">
                 <PieChart className="w-4 h-4" />
               </span>
-              <h2 className="text-xl font-black navy">Career Statistics & Outcomes</h2>
+              <h2 className="text-xl font-black navy">Where they work now</h2>
             </div>
             <p className="text-xs text-slate-400 mt-1">
-              Dynamic verified distributions across sectors, employers, countries, and career statuses
+              Counted from the profiles in this directory
             </p>
           </div>
 
@@ -532,7 +522,7 @@ export const DepartmentProfileView: React.FC<DepartmentProfileViewProps> = ({
                   : 'text-slate-600 hover:text-navy'
               }`}
             >
-              Industry / Sector
+              Field
             </button>
             <button
               onClick={() => setChartMetric('COUNTRY')}
@@ -573,7 +563,6 @@ export const DepartmentProfileView: React.FC<DepartmentProfileViewProps> = ({
               <canvas ref={canvasRef}></canvas>
             </div>
             <p className="text-[11px] text-center text-slate-400 mt-2">
-              Circle Chart: {chartMetric === 'SECTOR' ? 'Sector Allocation' : chartMetric === 'COUNTRY' ? 'Country Distribution' : chartMetric === 'EMPLOYER' ? 'Employer Representation' : 'Career Status'} · Denominator N={chartData.total}
             </p>
           </div>
 
@@ -613,7 +602,7 @@ export const DepartmentProfileView: React.FC<DepartmentProfileViewProps> = ({
             <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs space-y-1.5">
               <div className="flex items-center gap-1.5 font-bold text-slate-800">
                 <Info className="w-3.5 h-3.5 text-blue-600" />
-                <span>Dataset Quality & Category Definitions</span>
+                <span>About these numbers</span>
               </div>
               <div className="grid grid-cols-2 gap-2 pt-1 text-[11px] text-slate-600">
                 <div>
@@ -634,7 +623,7 @@ export const DepartmentProfileView: React.FC<DepartmentProfileViewProps> = ({
                 </div>
               </div>
               <p className="text-[10px] text-slate-400 pt-1 border-t border-slate-200/60 leading-relaxed">
-                * Note on methodology: Denominator strictly reflects the verified public-profile sample of N={alumni}. Records with unknown or unverified employment details are cataloged as unrecorded and are NOT counted as unemployed.
+                Counted from {alumni} public profiles. People whose job is not known are not counted as unemployed.
               </p>
             </div>
           </div>
@@ -643,7 +632,7 @@ export const DepartmentProfileView: React.FC<DepartmentProfileViewProps> = ({
         </>
       )}
 
-      {/* Graduation Batches Explorer in Chronological Order */}
+      {/* Batches Explorer in Chronological Order */}
       <div className="card p-6 mt-6 bg-white border border-slate-200/90 shadow-xs rounded-2xl">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
@@ -652,11 +641,11 @@ export const DepartmentProfileView: React.FC<DepartmentProfileViewProps> = ({
                 <Calendar className="w-4 h-4" />
               </span>
               <h2 className="text-xl font-black navy">
-                Graduation Batches ({deptBatches.length} Cohorts)
+                Batches ({deptBatches.length})
               </h2>
             </div>
             <p className="text-xs text-slate-400 mt-1">
-              Chronologically sorted from earliest founding cohort to latest researched class
+              From the first batch to the latest
             </p>
           </div>
           <span className="pill text-blue-600 bg-blue-50 border-blue-200 text-xs font-bold">
@@ -723,7 +712,7 @@ export const DepartmentProfileView: React.FC<DepartmentProfileViewProps> = ({
                     {activeEra.description}
                   </p>
                   <div className="mt-2.5 pt-2 border-t border-blue-100/60 flex items-center gap-1.5 flex-wrap text-[11px]">
-                    <span className="font-bold text-slate-500">Documented Notable Cohorts:</span>
+                    <span className="font-bold text-slate-500">Batches to look at:</span>
                     {activeEra.keyAlumni.map((k) => (
                       <span key={k} className="px-2 py-0.5 bg-white border border-slate-200 rounded-lg text-slate-700 font-medium shadow-2xs">
                         {k}
@@ -759,7 +748,7 @@ export const DepartmentProfileView: React.FC<DepartmentProfileViewProps> = ({
                 <div>
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-extrabold text-blue-600 uppercase tracking-wider">
-                      {b.batchNumber !== undefined && b.batchNumber > 0 ? `Batch #${b.batchNumber}` : `Founding Cohort`}
+                      {b.batchNumber !== undefined && b.batchNumber > 0 ? `Batch #${b.batchNumber}` : 'First batch'}
                     </span>
                     <span className="text-xs text-slate-400 group-hover:text-blue-600 transition">→</span>
                   </div>
@@ -779,7 +768,7 @@ export const DepartmentProfileView: React.FC<DepartmentProfileViewProps> = ({
                   <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                     count > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'
                   }`}>
-                    {count > 0 ? '✓ Researched' : 'Intake Cohort'}
+                    {count > 0 ? `${count} here` : 'Be the first'}
                   </span>
                 </div>
               </button>

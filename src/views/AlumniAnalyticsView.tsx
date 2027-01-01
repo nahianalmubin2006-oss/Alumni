@@ -25,6 +25,7 @@ import {
   Search,
   Check,
 } from 'lucide-react';
+import { PageHead } from '../components/PageHead';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
 import { AlumniRecord } from '../types';
@@ -265,7 +266,7 @@ export const AlumniAnalyticsView: React.FC<AlumniAnalyticsViewProps> = ({
     filteredAlumni.forEach((a) => {
       let val = '';
       if (careerMode === 'sector') {
-        val = a.sector || 'Technology & Engineering';
+        val = a.sector || 'Not recorded';
       } else if (careerMode === 'company') {
         val = a.company || 'Private Practice / Unlisted';
       } else {
@@ -328,7 +329,7 @@ export const AlumniAnalyticsView: React.FC<AlumniAnalyticsViewProps> = ({
               label: (item) => {
                 const total = filteredAlumni.length;
                 const pct = total > 0 ? Math.round((Number(item.raw) / total) * 100) : 0;
-                return ` ${item.raw} alumni (${pct}% of cohort)`;
+                return ` ${item.raw} alumni (${pct}%)`;
               },
             },
           },
@@ -582,7 +583,7 @@ export const AlumniAnalyticsView: React.FC<AlumniAnalyticsViewProps> = ({
     };
   }, [careerDistribution, careerMode, onNavigate]);
 
-  // Overall Integrity & Data Health Metrics
+  // Overall Integrity & Complete profiles Metrics
   const healthMetrics = useMemo(() => {
     const total = filteredAlumni.length;
     if (total === 0) {
@@ -674,53 +675,15 @@ export const AlumniAnalyticsView: React.FC<AlumniAnalyticsViewProps> = ({
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
-      {/* Top Breadcrumb & Return Bar */}
-      <div className="flex items-center justify-between mb-6">
-        <button
-          onClick={() => (onBack ? onBack() : onNavigate('alumni'))}
-          className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-semibold text-slate-700 bg-white border border-slate-200/90 shadow-xs hover:border-blue-400 hover:text-blue-600 transition group cursor-pointer"
-        >
-          <ArrowLeft className="w-3.5 h-3.5 transition group-hover:-translate-x-0.5 text-slate-500 group-hover:text-blue-600" />
-          <span>Back to Alumni Directory</span>
+      <PageHead
+        title="Where graduates end up"
+        text="Fields, employers and countries, counted from the profiles in this directory."
+        back={{ label: 'Graduates', onClick: () => (onBack ? onBack() : onNavigate('alumni')) }}
+      >
+        <button type="button" onClick={handleOpenFilteredDirectory} className="btn btn-secondary">
+          See these {filteredAlumni.length} people
         </button>
-
-        <button
-          onClick={handleOpenFilteredDirectory}
-          className="inline-flex items-center gap-1.5 bg-navy hover:bg-slate-800 text-white px-4 py-1.5 rounded-xl text-xs font-bold transition shadow-xs cursor-pointer"
-        >
-          <span>View {filteredAlumni.length} in Directory</span>
-          <ExternalLink className="w-3.5 h-3.5 text-blue-300" />
-        </button>
-      </div>
-
-      {/* Main Header Hero */}
-      <div className="card overflow-hidden bg-gradient-to-br from-slate-900 via-navy to-indigo-950 text-white p-6 sm:p-8 rounded-3xl shadow-xl relative mb-8">
-        <div className="absolute top-0 right-0 -mr-16 -mt-16 w-80 h-80 rounded-full bg-blue-500/15 blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 -ml-16 -mb-16 w-80 h-80 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-end justify-between gap-6">
-          <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-2 text-[11px] font-black text-amber-300 uppercase tracking-widest bg-amber-400/10 border border-amber-400/25 px-3 py-1 rounded-full mb-3">
-              <TrendingUp className="w-3.5 h-3.5 text-amber-400" />
-              <span>Real-Time Network Intelligence</span>
-            </div>
-            <h1 className="text-2xl sm:text-4xl font-black tracking-tight leading-tight">
-              Alumni Discovery & Career Analytics
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-300 mt-2 leading-relaxed">
-              Synthesizing genuine institutional records to visualize alumni representation across
-              universities, academic disciplines, graduation cohorts, and global industries.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="text-xs font-bold text-emerald-300 bg-emerald-950/70 border border-emerald-400/30 px-3.5 py-1.5 rounded-full flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span>{filteredAlumni.length} Records in Scope</span>
-            </span>
-          </div>
-        </div>
-      </div>
+      </PageHead>
 
       {/* ========================================================= */}
       {/* FILTER CONTROLS TOOLBAR */}
@@ -730,7 +693,7 @@ export const AlumniAnalyticsView: React.FC<AlumniAnalyticsViewProps> = ({
           <div className="flex items-center gap-2">
             <Filter className="w-4 h-4 text-blue-600" />
             <span className="text-xs font-bold navy uppercase tracking-wider">
-              Analytics Scope & Filters
+              Choose whose careers to see
             </span>
           </div>
 
@@ -809,7 +772,7 @@ export const AlumniAnalyticsView: React.FC<AlumniAnalyticsViewProps> = ({
           {/* 4. Graduation Batch Filter */}
           <div>
             <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
-              Graduation Cohort
+              Graduation year
             </label>
             <select
               value={yearFilter}
@@ -839,10 +802,10 @@ export const AlumniAnalyticsView: React.FC<AlumniAnalyticsViewProps> = ({
                 onChange={(e) => setVerifiedOnly(e.target.checked)}
                 className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
               />
-              <span>Verified Records Only</span>
+              <span>Verified only</span>
             </label>
             <span className="text-[10px] text-slate-400 mt-1">
-              Excludes unconfirmed entries
+              Leaves out unchecked profiles
             </span>
           </div>
         </div>
@@ -886,7 +849,7 @@ export const AlumniAnalyticsView: React.FC<AlumniAnalyticsViewProps> = ({
             )}
             {yearFilter !== 'All' && (
               <span className="pill text-xs bg-amber-50 text-amber-800 border-amber-200 flex items-center gap-1">
-                <span>Cohort: {yearFilter}</span>
+                <span>Year: {yearFilter}</span>
                 <button
                   onClick={() => setYearFilter('All')}
                   className="hover:text-rose-600 ml-1 cursor-pointer"
@@ -916,20 +879,20 @@ export const AlumniAnalyticsView: React.FC<AlumniAnalyticsViewProps> = ({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         <div className="card p-4 bg-white border border-slate-200/90 shadow-xs">
           <div className="flex items-center justify-between text-slate-400 mb-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Cohort Scope</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider">Graduates</span>
             <Users className="w-4 h-4 text-blue-600" />
           </div>
           <b className="text-2xl font-black navy block">{filteredAlumni.length}</b>
           <span className="text-[10px] text-slate-500">
             {filteredAlumni.length === validAlumni.length
-              ? 'Complete alumni database'
+              ? 'in this directory'
               : `Filtered from ${validAlumni.length} total`}
           </span>
         </div>
 
         <div className="card p-4 bg-white border border-slate-200/90 shadow-xs">
           <div className="flex items-center justify-between text-slate-400 mb-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Verification Rate</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider">Verified</span>
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
           </div>
           <b className="text-2xl font-black text-emerald-700 block">
@@ -942,11 +905,11 @@ export const AlumniAnalyticsView: React.FC<AlumniAnalyticsViewProps> = ({
 
         <div className="card p-4 bg-white border border-slate-200/90 shadow-xs">
           <div className="flex items-center justify-between text-slate-400 mb-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Lead Sector</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider">Most common field</span>
             <Briefcase className="w-4 h-4 text-indigo-600" />
           </div>
           <b className="text-base font-black navy block truncate">
-            {careerDistribution[0]?.name || 'Technology'}
+            {careerDistribution[0]?.name || 'Not recorded'}
           </b>
           <span className="text-[10px] text-slate-500">
             {careerDistribution[0]?.count || 0} alumni represented
@@ -955,14 +918,14 @@ export const AlumniAnalyticsView: React.FC<AlumniAnalyticsViewProps> = ({
 
         <div className="card p-4 bg-white border border-slate-200/90 shadow-xs">
           <div className="flex items-center justify-between text-slate-400 mb-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Data Health</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider">Complete profiles</span>
             <CheckCircle2 className="w-4 h-4 text-blue-600" />
           </div>
           <b className="text-2xl font-black navy block">
             {healthMetrics.completenessScore}%
           </b>
           <span className="text-[10px] text-slate-500">
-            Comprehensive profile records
+            have a job and a year
           </span>
         </div>
       </div>
@@ -975,9 +938,9 @@ export const AlumniAnalyticsView: React.FC<AlumniAnalyticsViewProps> = ({
           <div className="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 mx-auto flex items-center justify-center mb-4">
             <AlertCircle className="w-7 h-7 text-slate-400" />
           </div>
-          <h3 className="text-lg font-black navy">No Records Match This Scope</h3>
+          <h3 className="text-lg font-black navy">Nobody matches these filters</h3>
           <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-            Try adjusting your university, discipline, or cohort filters to view aggregate intelligence.
+            Remove a filter to see more people.
           </p>
           <button
             onClick={handleResetFilters}
@@ -998,12 +961,12 @@ export const AlumniAnalyticsView: React.FC<AlumniAnalyticsViewProps> = ({
                 <div className="flex items-center justify-between mb-1">
                   <div className="flex items-center gap-2">
                     <Building2 className="w-4 h-4 text-blue-600" />
-                    <h3 className="text-sm font-bold navy">Alumni Distribution by University</h3>
+                    <h3 className="text-sm font-bold navy">Graduates by university</h3>
                   </div>
                   <span className="text-[10px] font-semibold text-slate-400">Click bar to filter</span>
                 </div>
                 <p className="text-[11px] text-slate-500">
-                  Institutional alumni count across major university campuses
+                  Graduates in this directory
                 </p>
               </div>
 
@@ -1056,7 +1019,7 @@ export const AlumniAnalyticsView: React.FC<AlumniAnalyticsViewProps> = ({
               </div>
             </div>
 
-            {/* Chart 3: Graduation Cohort & Batch Timeline */}
+            {/* Chart 3: Graduation year & Batch Timeline */}
             <div className="card p-5 sm:p-6 bg-white border border-slate-200/90 rounded-2xl shadow-xs flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between mb-1">
@@ -1067,7 +1030,7 @@ export const AlumniAnalyticsView: React.FC<AlumniAnalyticsViewProps> = ({
                   <span className="text-[10px] font-semibold text-slate-400">Timeline analysis</span>
                 </div>
                 <p className="text-[11px] text-slate-500">
-                  Historical graduation cohort frequency and progression over years
+                  How many graduated each year
                 </p>
               </div>
 
@@ -1076,13 +1039,13 @@ export const AlumniAnalyticsView: React.FC<AlumniAnalyticsViewProps> = ({
               </div>
 
               <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-                <span>Cohorts from 1995 to present</span>
+                <span>1995 to now</span>
                 {yearFilter !== 'All' && (
                   <button
                     onClick={() => setYearFilter('All')}
                     className="text-blue-600 font-bold hover:underline"
                   >
-                    Clear Cohort Filter
+                    Clear year
                   </button>
                 )}
               </div>
@@ -1310,7 +1273,7 @@ export const AlumniAnalyticsView: React.FC<AlumniAnalyticsViewProps> = ({
               <div>
                 <h3 className="text-sm font-bold navy flex items-center gap-2">
                   <Users className="w-4 h-4 text-blue-600" />
-                  <span>Synchronized Cohort Sample ({filteredAlumni.length} Total)</span>
+                  <span>People ({filteredAlumni.length} Total)</span>
                 </h3>
                 <p className="text-xs text-slate-500">
                   Showing top member profiles matching current scope filters

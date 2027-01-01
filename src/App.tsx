@@ -2,6 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { DataProvider, useData } from './context/DataContext';
 import { AdminProvider, useAdmin } from './context/AdminContext';
+import { NotFoundView } from './views/NotFoundView';
+import { startTouchLight } from './motion/touchLight';
+import { lazyPage } from './utils/lazyPage';
+import { pageTitle } from './utils/pageTitle';
 import { setReturning } from './utils/returning';
 import { changePage, useArrivals } from './motion/motion';
 import { Navbar } from './components/Navbar';
@@ -9,28 +13,49 @@ import { Footer } from './components/Footer';
 
 // Public User Views
 import { HomeView } from './views/HomeView';
-import { UniversitiesView } from './views/UniversitiesView';
-import { UniversityDetailView } from './views/UniversityDetailView';
-import { NotableAlumniView } from './views/NotableAlumniView';
-import { DepartmentsView } from './views/DepartmentsView';
-import { DepartmentUniversitiesView } from './views/DepartmentUniversitiesView';
-import { DepartmentProfileView } from './views/DepartmentProfileView';
-import { DepartmentBatchView } from './views/DepartmentBatchView';
-import { AlumniView } from './views/AlumniView';
-import { AlumniAnalyticsView } from './views/AlumniAnalyticsView';
-import { AlumniProfileView } from './views/AlumniProfileView';
-import { LiveNewsView } from './views/LiveNewsView';
-import { NewsDetailView } from './views/NewsDetailView';
-import { SearchPageView } from './views/SearchPageView';
-import { AccountView } from './views/AccountView';
-import { NetworkView } from './views/NetworkView';
-import { TermsView } from './views/TermsView';
-import { CreatorView } from './views/CreatorView';
 
-// Dedicated Isolated Admin Views
-import { AdminLoginView } from './views/admin/AdminLoginView';
-import { AdminDashboardView } from './views/admin/AdminDashboardView';
-import { InstitutionAdminDashboardView } from './views/admin/InstitutionAdminDashboardView';
+
+// Home is part of the first download. Every other page is fetched when it is needed.
+const UniversitiesView = lazyPage(() => import('./views/UniversitiesView').then((m) => m.UniversitiesView));
+const UniversityDetailView = lazyPage(() => import('./views/UniversityDetailView').then((m) => m.UniversityDetailView));
+const NotableAlumniView = lazyPage(() => import('./views/NotableAlumniView').then((m) => m.NotableAlumniView));
+const DepartmentsView = lazyPage(() => import('./views/DepartmentsView').then((m) => m.DepartmentsView));
+const DepartmentUniversitiesView = lazyPage(() => import('./views/DepartmentUniversitiesView').then((m) => m.DepartmentUniversitiesView));
+const DepartmentProfileView = lazyPage(() => import('./views/DepartmentProfileView').then((m) => m.DepartmentProfileView));
+const DepartmentBatchView = lazyPage(() => import('./views/DepartmentBatchView').then((m) => m.DepartmentBatchView));
+const AlumniView = lazyPage(() => import('./views/AlumniView').then((m) => m.AlumniView));
+const AlumniAnalyticsView = lazyPage(() => import('./views/AlumniAnalyticsView').then((m) => m.AlumniAnalyticsView));
+const AlumniProfileView = lazyPage(() => import('./views/AlumniProfileView').then((m) => m.AlumniProfileView));
+const LiveNewsView = lazyPage(() => import('./views/LiveNewsView').then((m) => m.LiveNewsView));
+const NewsDetailView = lazyPage(() => import('./views/NewsDetailView').then((m) => m.NewsDetailView));
+const SearchPageView = lazyPage(() => import('./views/SearchPageView').then((m) => m.SearchPageView));
+const AccountView = lazyPage(() => import('./views/AccountView').then((m) => m.AccountView));
+const NetworkView = lazyPage(() => import('./views/NetworkView').then((m) => m.NetworkView));
+const TermsView = lazyPage(() => import('./views/TermsView').then((m) => m.TermsView));
+const CreatorView = lazyPage(() => import('./views/CreatorView').then((m) => m.CreatorView));
+const AdminLoginView = lazyPage(() => import('./views/admin/AdminLoginView').then((m) => m.AdminLoginView));
+const AdminDashboardView = lazyPage(() => import('./views/admin/AdminDashboardView').then((m) => m.AdminDashboardView));
+const InstitutionAdminDashboardView = lazyPage(() => import('./views/admin/InstitutionAdminDashboardView').then((m) => m.InstitutionAdminDashboardView));
+
+const PAGE_CODE: Record<string, { ready: () => Promise<void> }> = {
+  universities: UniversitiesView,
+  universityDetail: UniversityDetailView,
+  notableAlumni: NotableAlumniView,
+  department: DepartmentsView,
+  departmentUniversities: DepartmentUniversitiesView,
+  departmentProfile: DepartmentProfileView,
+  departmentBatch: DepartmentBatchView,
+  alumni: AlumniView,
+  analytics: AlumniAnalyticsView,
+  alumniProfile: AlumniProfileView,
+  news: LiveNewsView,
+  newsDetail: NewsDetailView,
+  search: SearchPageView,
+  account: AccountView,
+  network: NetworkView,
+  terms: TermsView,
+  creator: CreatorView,
+};
 
 // Every public page has its own URL so it can be refreshed, bookmarked and shared.
 const PAGE_PATHS: Record<string, string> = {
@@ -77,7 +102,7 @@ function getInitialPageFromPath(): { page: string; params: Record<string, string
   if (pathname === '/search') return { page: 'search', params: { query: params.query || params.q || '' } };
 
   const match = Object.entries(PAGE_PATHS).find(([, path]) => path === pathname);
-  return match ? { page: match[0], params } : { page: 'home', params: {} };
+  return match ? { page: match[0], params } : { page: 'notFound', params: {} };
 }
 
 /** Sits beside the page, inside the parts that wait for data, and starts over with every page. */
@@ -196,7 +221,7 @@ export default function App() {
       setCurrentPage(targetPage);
       setPageParams(targetParams);
       window.scrollTo({ top: 0, behavior: 'instant' });
-    }, targetPage === 'universityDetail');
+    }, targetPage === 'universityDetail', PAGE_CODE[targetPage]?.ready());
 
     // Synchronize browser URL bar and history
     const newPath = getUrlForPage(targetPage, targetParams);
@@ -217,7 +242,7 @@ export default function App() {
         setCurrentPage(prev.page);
         setPageParams(prev.params);
         window.scrollTo({ top: 0, behavior: 'instant' });
-      }, false);
+      }, false, PAGE_CODE[prev.page]?.ready());
 
       const newPath = getUrlForPage(prev.page, prev.params);
 
@@ -233,7 +258,7 @@ export default function App() {
       setCurrentPage(upper.page);
       setPageParams(upper.params);
       window.scrollTo({ top: 0, behavior: 'instant' });
-    }, false);
+    }, false, PAGE_CODE[upper.page]?.ready());
 
     const newPath = getUrlForPage(upper.page, upper.params);
 
@@ -241,6 +266,21 @@ export default function App() {
       window.history.pushState({ page: upper.page, params: upper.params }, '', newPath);
     }
   };
+
+  useEffect(() => {
+    document.title = pageTitle(currentPage, pageParams);
+  }, [currentPage, pageParams]);
+
+  useEffect(() => {
+    startTouchLight();
+    // Once the first page has settled, fetch the others quietly. People saving data are left alone.
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (connection?.saveData) return;
+    const timer = window.setTimeout(async () => {
+      for (const page of Object.values(PAGE_CODE)) await page.ready();
+    }, 3500);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   // Browser back / forward button synchronization
   useEffect(() => {
@@ -429,6 +469,8 @@ export default function App() {
                   pageParams={pageParams}
                 />
               )}
+
+              {currentPage === 'notFound' && <NotFoundView onNavigate={handleNavigate} />}
 
               {currentPage === 'terms' && <TermsView onNavigate={handleNavigate} onBack={handleBack} />}
 

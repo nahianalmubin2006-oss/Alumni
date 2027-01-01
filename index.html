@@ -3,15 +3,32 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>AlumniSphere — Alumni Intelligence Platform</title>
-    <meta name="description" content="Explore where university graduates go. A comprehensive university alumni intelligence platform featuring verified alumni directory, departments, live news, and approval workflows." />
-    <meta property="og:title" content="AlumniSphere — Alumni Intelligence Platform" />
-    <meta property="og:description" content="Explore where university graduates go. A comprehensive university alumni intelligence platform featuring verified alumni directory, departments, live news, and approval workflows." />
+    <title>AlumniSphere | Find your batch, wherever life took you</title>
+    <meta name="description" content="Graduates of every university in Bangladesh, in one place. Find your batch, ask a mentor, and see where a degree can lead." />
+    <meta name="theme-color" content="#1d43a6" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta property="og:site_name" content="AlumniSphere" />
+    <meta property="og:title" content="Wherever life took you, your campus is here." />
+    <meta property="og:description" content="Graduates of every university in Bangladesh, in one place. Find your batch." />
     <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://alumnisphere-bd.web.app/" />
+    <meta property="og:image" content="https://alumnisphere-bd.web.app/share.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="AlumniSphere: wherever life took you, your campus is here. Logos of Bangladeshi universities." />
     <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      /* Shown for the moment before the site itself arrives. */
+      .opening { position: fixed; inset: 0; display: grid; place-items: center; background: #1d43a6; }
+      .opening b { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 26px; background: #fff; color: #1d43a6; font: 800 46px system-ui, sans-serif; animation: opening 1.1s ease-in-out infinite alternate; }
+      @keyframes opening { to { transform: translateY(-10px) scale(1.05); } }
+      @media (prefers-reduced-motion: reduce) { .opening b { animation: none; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="opening" role="status" aria-label="Loading AlumniSphere"><b>A</b></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

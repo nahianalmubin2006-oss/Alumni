@@ -11,6 +11,17 @@ export default defineConfig(() => {
         '@': path.resolve(import.meta.dirname || '.', '.'),
       },
     },
+    build: {
+      rollupOptions: {
+        output: {
+          // Libraries change rarely, so phones keep them while the site itself is updated.
+          manualChunks(id: string) {
+            if (/node_modules\/(@firebase|firebase)\//.test(id)) return 'firebase';
+            if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react';
+          },
+        },
+      },
+    },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.

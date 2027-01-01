@@ -91,17 +91,22 @@ function bloomLogo(card: Element, arrival: Animation) {
 }
 
 /** Changes page with a soft cross-fade. A tapped logo travels to its place on the university page. */
-export function changePage(update: () => void, toUniversity: boolean) {
+export function changePage(update: () => void, toUniversity: boolean, ready?: Promise<void>) {
   if (!document.startViewTransition || !motionAllowed()) {
     update();
     return;
   }
   const logo = toUniversity ? document.activeElement?.querySelector<HTMLElement>('.logo-tile, img') : null;
   if (logo) logo.style.setProperty('view-transition-name', 'university-logo');
-  document.startViewTransition(() => {
+  const transition = document.startViewTransition(async () => {
+    // A slow connection gets the waiting picture of the page rather than a frozen screen.
+    await Promise.race([ready, new Promise((resolve) => setTimeout(resolve, 600))]);
     logo?.style.removeProperty('view-transition-name');
     flushSync(update);
   });
+  // Tapping again skips the running change; that is not an error.
+  transition.ready.catch(() => undefined);
+  transition.finished.catch(() => undefined);
 }
 
 /** Runs `tick` on every frame, but only while the element can be seen. */
