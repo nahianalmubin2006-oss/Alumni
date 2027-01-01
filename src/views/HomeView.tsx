@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
@@ -36,7 +36,7 @@ const FEATURED_UNIVERSITIES = [
 const HEADLINE = 'Wherever life took you, your campus is here.';
 
 export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
-  const { currentUser, userProfile } = useAuth();
+  const { currentUser, userProfile, loading } = useAuth();
   const { alumni, stats } = useData();
 
   // The hero is often taller than the screen. It stops moving only when its end has been seen.
@@ -52,6 +52,14 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
     return () => { watcher.disconnect(); window.removeEventListener('resize', place); };
   }, []);
 
+  // It takes a moment to know who is there. Someone who was signed in last time is not shown the visitor's page meanwhile.
+  const [wasSignedIn] = useState(() => { try { return localStorage.getItem('was-signed-in') === '1'; } catch { return false; } });
+  useEffect(() => {
+    if (loading) return;
+    try { if (currentUser) localStorage.setItem('was-signed-in', '1'); else localStorage.removeItem('was-signed-in'); } catch { /* the page is right a moment later */ }
+  }, [loading, currentUser]);
+  const isVisitor = !currentUser && !(loading && wasSignedIn);
+
   const isMember = Boolean(currentUser && userProfile?.university && userProfile.department);
 
   const approved = useMemo(() => alumni.filter((a) => a.status === 'APPROVED'), [alumni]);
@@ -62,7 +70,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
     <div className="home-depth">
       <section ref={hero} className="home-hero bg-blue-700 text-white">
         <CapToss />
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-9 pb-10 sm:py-16 grid grid-cols-1 lg:grid-cols-2 gap-10 sm:gap-12 lg:gap-16 items-center">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 pb-10 sm:py-16 grid grid-cols-1 lg:grid-cols-2 gap-10 sm:gap-12 lg:gap-16 items-center">
           <div>
             <h1 className="display text-[2.75rem] sm:text-5xl xl:text-6xl font-extrabold tracking-tight leading-[1.02] sm:leading-[1.05] text-balance">
               {HEADLINE.split(' ').map((word, index) => (
@@ -91,8 +99,10 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
             )}
           </div>
 
-          <div>
-            <h2 className="display text-2xl font-bold text-center">Which one is yours?</h2>
+          {/* On a phone a visitor meets their own university first. Members go straight to their batch. */}
+          <div className={isVisitor ? 'max-lg:order-first' : ''}>
+            <h2 className={`display font-bold text-center ${isVisitor ? 'text-[clamp(1.625rem,8.2vw,2.5rem)] leading-tight lg:text-2xl' : 'text-2xl'}`}>Which one is yours?</h2>
+            {isVisitor && <p className="lg:hidden mt-1 mb-2 text-center text-[1.0625rem] text-white/85">Tap it and see who is already there.</p>}
             <CampusOrbit
               universities={FEATURED_UNIVERSITIES}
               totals={[
