@@ -13,7 +13,7 @@ test('profiles gathered from public sources are never offered as mentors', () =>
 
 test('every page names itself in the browser tab', () => {
   assert.equal(pageTitle('universities', {}), 'Universities of Bangladesh | AlumniSphere');
-  assert.equal(pageTitle('universityDetail', { name: 'University of Dhaka' }), 'University of Dhaka | AlumniSphere');
+  assert.equal(pageTitle('universityDetail', { name: 'University of Dhaka' }), 'University of Dhaka (DU) alumni | AlumniSphere');
   assert.equal(pageTitle('departmentBatch', { dept: 'Physics', uni: 'University of Dhaka', batch: '2012' }), 'Physics, DU, 2012 | AlumniSphere');
   assert.ok(pageTitle('home', {}).startsWith('AlumniSphere |'));
 });

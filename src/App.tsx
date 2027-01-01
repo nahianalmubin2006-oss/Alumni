@@ -5,6 +5,7 @@ import { AdminProvider, useAdmin } from './context/AdminContext';
 import { NotFoundView } from './views/NotFoundView';
 import { startTouchLight } from './motion/touchLight';
 import { lazyPage } from './utils/lazyPage';
+import { describePage, universityAt, universityPath } from './utils/pageMeta';
 import { pageTitle } from './utils/pageTitle';
 import { setReturning } from './utils/returning';
 import { changePage, useArrivals } from './motion/motion';
@@ -86,6 +87,8 @@ const PAGE_PATHS: Record<string, string> = {
 };
 
 function getUrlForPage(page: string, params: Record<string, string> = {}): string {
+  const university = page === 'universityDetail' && Object.keys(params).length === 1 ? universityPath(params.name) : '';
+  if (university) return university;
   const path = PAGE_PATHS[page === 'admin' ? 'admin-login' : page] || '/';
   const query = new URLSearchParams(
     Object.entries(params).filter(([, value]) => value !== undefined && value !== '')
@@ -106,6 +109,9 @@ function getInitialPageFromPath(): { page: string; params: Record<string, string
   // The short address in an invitation.
   if (pathname === '/join') return { page: 'account', params: { mode: 'signup', ...params } };
   if (pathname === '/search') return { page: 'search', params: { query: params.query || params.q || '' } };
+
+  const university = universityAt(pathname);
+  if (university) return { page: 'universityDetail', params: { ...params, name: university } };
 
   const match = Object.entries(PAGE_PATHS).find(([, path]) => path === pathname);
   return match ? { page: match[0], params } : { page: 'notFound', params: {} };
@@ -275,6 +281,7 @@ export default function App() {
 
   useEffect(() => {
     document.title = pageTitle(currentPage, pageParams);
+    describePage(currentPage, pageParams, getUrlForPage(currentPage, pageParams));
   }, [currentPage, pageParams]);
 
   useEffect(() => {

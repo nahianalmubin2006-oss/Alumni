@@ -22,11 +22,11 @@ const short = (name?: string) => (name && getUniversityInfo(name)?.short) || nam
 /** The name in the browser tab and in a saved bookmark says which page it is. */
 export function pageTitle(page: string, params: Record<string, string>): string {
   const specific =
-    page === 'universityDetail' ? params.name
+    page === 'universityDetail' ? params.name && `${params.name}${short(params.name) === params.name ? '' : ` (${short(params.name)})`} alumni`
       : page === 'departmentUniversities' ? params.dept
         : page === 'departmentProfile' || page === 'departmentBatch' ? [params.dept, short(params.uni), page === 'departmentBatch' && params.batch].filter(Boolean).join(', ')
           : page === 'alumniProfile' ? params.name
             : page === 'search' && params.query ? `“${params.query}”` : '';
   const name = specific || TITLES[page];
-  return name ? `${name} | ${SITE}` : `${SITE} | Find your batch, wherever life took you`;
+  return name ? `${name} | ${SITE}` : `${SITE} | Alumni of every university in Bangladesh`;
 }

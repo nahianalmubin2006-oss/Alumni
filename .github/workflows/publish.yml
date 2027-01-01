@@ -64,7 +64,7 @@ jobs:
         env:
           SITE: https://${{ steps.project.outputs.id }}.web.app
         run: |
-          for page in / /universities /alumni /live-news.json; do
+          for page in / /universities /alumni /universities/university-of-dhaka /sitemap.xml /robots.txt /live-news.json; do
             curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 5 -o /dev/null -w "$page %{http_code}\n" "$SITE$page"
           done
           echo "Published at $SITE" >> "$GITHUB_STEP_SUMMARY"
