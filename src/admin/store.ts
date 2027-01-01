@@ -88,6 +88,7 @@ export async function deleteMember(me: AdminPerson, person: Member) {
   const rows = await rowsOf(person.uid);
   const batch = writeBatch(db);
   rows.forEach((row) => batch.delete(row.ref));
+  batch.delete(doc(db, 'cardWishes', person.uid));
   batch.delete(doc(db, 'users', person.uid));
   await batch.commit();
   await log(me, 'MEMBER_DELETED', { type: 'USER', id: person.uid, name: person.name, university: person.university });

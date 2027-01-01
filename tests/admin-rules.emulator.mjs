@@ -299,3 +299,16 @@ test('a profile with every field filled in can still be saved by everyone who ma
   batch.delete(doc(db, 'alumni', 'a'));
   await assertSucceeds(batch.commit());
 });
+
+test('a wish for a card is one per person, and only the right people count them', async () => {
+  const wish = { name: 'Name a', university: DU, finish: 'midnight', createdAt: 'x' };
+  await assertSucceeds(setDoc(doc(as('a'), 'cardWishes', 'a'), wish));
+  await assertSucceeds(getDoc(doc(as('b'), 'cardWishes', 'b')));
+  await assertFails(setDoc(doc(as('a'), 'cardWishes', 'b'), wish));
+  await assertFails(setDoc(doc(as('a'), 'cardWishes', 'a'), { ...wish, name: 'Someone else' }));
+  await assertFails(setDoc(doc(as('a'), 'cardWishes', 'a'), { ...wish, finish: 'diamond' }));
+  await assertFails(getDoc(doc(as('b'), 'cardWishes', 'a')));
+  await assertFails(getDocs(collection(as('uni'), 'cardWishes')));
+  await assertSucceeds(getDocs(collection(as('co'), 'cardWishes')));
+  await assertSucceeds(deleteDoc(doc(as('a'), 'cardWishes', 'a')));
+});

@@ -5,6 +5,7 @@ import { getUniversityLogo } from '../data/initialData';
 import logoColors from '../data/logoColors.json';
 import { motionAllowed } from '../motion/motion';
 import type { UserProfile } from '../types';
+import { WantOne } from './WantOne';
 import { CARD, drawBack, drawFront, FINISHES, finishOf, loadCardFonts, paint, type CardFacts, type FinishId } from './drawCard';
 
 const KEY = 'card-finish';
@@ -133,6 +134,7 @@ export const MemberCard: React.FC<{ person: UserProfile; own?: boolean }> = ({ p
           <button type="button" onClick={() => setTurned(!turned)} className="btn btn-secondary"><RefreshCw className="w-4 h-4" /> Turn it over</button>
           {own && <button type="button" onClick={save} disabled={!ready} className="btn btn-primary"><Download className="w-4 h-4" /> Save as a picture</button>}
         </div>
+        {own && <WantOne person={person} finish={finish} />}
         {problem && <p role="alert" className="text-base font-semibold text-rose-700 text-center">{problem}</p>}
       </div>
     </div>

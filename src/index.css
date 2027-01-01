@@ -4247,6 +4247,8 @@ button.admin-person:hover { background: #f1f5fd; }
 .member-card-finishes b { position: absolute; left: 50%; top: 50%; width: 0.75rem; height: 0.75rem; margin: -0.375rem; border-radius: 50%; }
 .member-card-finishes button[aria-pressed="true"] i { outline: 3px solid #1f45a8; outline-offset: 3px; }
 .dark-mode .member-card-finishes button[aria-pressed="true"] i { outline-color: #ffc23d; }
+.want-one { display: grid; gap: 1rem; justify-items: center; width: min(32rem, 100%); padding: 1.25rem; border-radius: 1.5rem; background: #edf2fd; font-size: 1.0625rem; line-height: 1.5; text-align: center; }
+.dark-mode .want-one { background: #1e2b52; }
 @media (prefers-reduced-motion: no-preference) {
   .member-card-stage.is-ready .member-card-body { animation: card-arrives 1.1s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
   @keyframes card-arrives { from { transform: translateY(2rem) rotateX(18deg) rotateY(-38deg); } }

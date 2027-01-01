@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, BadgeCheck, Building2, Contact, ExternalLink, Handshake, History, Lightbulb, LogOut, MessagesSquare, Settings2, ShieldCheck, Sun, Users } from 'lucide-react';
+import { ArrowRight, BadgeCheck, Building2, Contact, CreditCard, ExternalLink, Handshake, History, Lightbulb, LogOut, MessagesSquare, Settings2, ShieldCheck, Sun, Users } from 'lucide-react';
 import { LogoMark } from '../components/Logo';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { googleTrouble, passwordTrouble } from '../utils/loginHelp';
 import { Admins } from './Admins';
+import { Cards } from './Cards';
 import { Campus, Suggestions } from './Campus';
 import { Badges, Claims } from './Claims';
 import { Community } from './Community';
@@ -28,6 +29,7 @@ const SECTIONS: Section[] = [
   { id: 'admins', name: 'Administrators', icon: <ShieldCheck />, text: 'Who helps, and with what', show: (me) => isStaff(me, 'admins') || me.role === 'UNIVERSITY_ADMIN', View: Admins },
   { id: 'campus', name: 'Campus pages', icon: <Building2 />, text: 'Universities, departments, batches', show: (me) => isStaff(me, 'content') || scoped(me), View: Campus },
   { id: 'profiles', name: 'Open profiles', icon: <Contact />, text: 'Opened for graduates without an account', show: (me) => isStaff(me, 'content') || scoped(me), View: Profiles },
+  { id: 'cards', name: 'Card wishes', icon: <CreditCard />, text: 'Who would like a real card', show: (me) => isStaff(me, 'members'), View: Cards },
   { id: 'settings', name: 'Site settings', icon: <Settings2 />, text: 'For the whole site', show: (me) => me.role === 'SUPER_ADMIN', View: Settings },
   { id: 'log', name: 'What was done', icon: <History />, text: 'Every step, never changed', show: (me) => isStaff(me, 'admins'), View: Log },
 ];
