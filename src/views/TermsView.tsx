@@ -17,6 +17,13 @@ const SECTIONS: Array<[title: string, points: string[]]> = [
     'Do not add another person’s contact details or photo without asking them.',
     'You can change your profile at any time.',
   ]],
+  ['Events, jobs, questions and memories', [
+    'Events, jobs, questions and their answers can be read by everyone, with your name, university and year.',
+    'Memories and their photos are seen by members only.',
+    'An administrator looks at every event and job first. That does not make us part of the event or the job, so check it yourself, and never pay to get a job.',
+    'You can remove what you wrote at any time. Anyone can report something that is wrong.',
+    'Who is nearby is worked out from the city on your profile. We do not ask your phone where you are.',
+  ]],
   ['The verified badge', [
     'An administrator gives the badge after checking proof of study.',
     'Changing your name, university, department or graduation year removes the badge until it is checked again.',

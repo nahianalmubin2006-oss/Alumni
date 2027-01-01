@@ -21,7 +21,7 @@ const link = (href: string, text: string) => `<a href="${escape(href)}">${escape
 const list = (items: string[]) => `<ul>${items.map((item) => `<li>${item}</li>`).join('')}</ul>`;
 const paragraph = (text?: string) => (text ? `<p>${escape(text)}</p>` : '');
 
-const MENU = `<nav>${list([link('/', 'AlumniSphere'), link('/universities', 'Universities'), link('/department', 'Departments'), link('/alumni', 'Graduates'), link('/alumni/notable', 'Well-known graduates'), link('/network', 'Network and mentors'), link('/news', 'Campus news'), link('/analytics', 'Careers'), link('/creator', 'About')])}</nav>`;
+const MENU = `<nav>${list([link('/', 'AlumniSphere'), link('/universities', 'Universities'), link('/department', 'Departments'), link('/alumni', 'Graduates'), link('/alumni/notable', 'Well-known graduates'), link('/community', 'Community'), link('/events', 'Events'), link('/jobs', 'Jobs'), link('/questions', 'Questions'), link('/network', 'Network and mentors'), link('/news', 'Campus news'), link('/analytics', 'Careers'), link('/creator', 'About')])}</nav>`;
 
 /** Replaces one thing in the page, and stops the build if it is no longer there. */
 function swap(html: string, find: RegExp, put: string): string {
@@ -69,6 +69,9 @@ write('/alumni/notable', 'notableAlumni', {}, `<h1>Well-known graduates</h1>${pa
 write('/analytics', 'analytics', {}, `<h1>Where graduates end up</h1>${paragraph(pageDescription('analytics', {}))}`);
 write('/network', 'network', {}, `<h1>Ask someone who has been there</h1>${paragraph(pageDescription('network', {}))}`);
 write('/news', 'news', {}, `<h1>Campus news</h1>${paragraph(pageDescription('news', {}))}${list(news.slice(0, 30).map((item) => `${link(item.url, item.title)} ${escape(item.source)}`))}`);
+for (const [page, title] of [['community', 'You left campus. Its people are still here.'], ['events', 'Meet again'], ['jobs', 'Open a door for someone'], ['questions', 'Ask someone who knows'], ['nearby', 'Graduates near you']]) {
+  write(`/${page}`, page, {}, `<h1>${escape(title)}</h1>${paragraph(pageDescription(page, {}))}`);
+}
 write('/creator', 'creator', {}, `<h1>About AlumniSphere</h1>${paragraph(pageDescription('creator', {}))}`);
 write('/terms', 'terms', {}, `<h1>Terms and privacy</h1>${paragraph(pageDescription('terms', {}))}`);
 
@@ -86,7 +89,7 @@ for (const [name, info] of universities) {
   ].join(''));
 }
 
-const addresses = ['/', '/universities', '/department', '/alumni', '/alumni/notable', '/analytics', '/network', '/news', '/creator', '/terms', ...universities.map(([name]) => universityPath(name))];
+const addresses = ['/', '/universities', '/department', '/alumni', '/alumni/notable', '/analytics', '/network', '/community', '/events', '/jobs', '/questions', '/nearby', '/news', '/creator', '/terms', ...universities.map(([name]) => universityPath(name))];
 fs.writeFileSync(path.join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${addresses.map((address) => `  <url><loc>${SITE}${address}</loc></url>`).join('\n')}\n</urlset>\n`);
 fs.writeFileSync(path.join(dist, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
 console.log(`Wrote ${addresses.length} pages for search engines.`);

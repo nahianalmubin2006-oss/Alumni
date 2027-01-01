@@ -1,7 +1,10 @@
 import React, { useEffect, useMemo } from 'react';
+import { ArrowRight } from 'lucide-react';
+import { forgetPlace, placeLeft } from '../community/comeBack';
 import { BatchSeats } from '../components/member/BatchSeats';
 import { CampusFacts } from '../components/member/CampusFacts';
 import { ProfileBuilder } from '../components/member/ProfileBuilder';
+import { KindArt } from '../components/community/KindArt';
 import { PageHead } from '../components/PageHead';
 import { ProfileBatchmates } from '../components/profile/ProfileSections';
 import { useAuth } from '../context/AuthContext';
@@ -37,6 +40,7 @@ export const MyBatchView: React.FC<MyBatchViewProps> = ({ onNavigate, pageParams
       </div>
     );
   }
+  const left = placeLeft();
   const welcome = pageParams?.welcome === '1';
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
@@ -47,7 +51,12 @@ export const MyBatchView: React.FC<MyBatchViewProps> = ({ onNavigate, pageParams
         <button type="button" onClick={() => onNavigate('account')} className="btn btn-secondary">My profile</button>
       </PageHead>
       <div className="mt-6 sm:mt-10 space-y-5">
+        {left && <button type="button" onClick={() => { forgetPlace(); onNavigate(left.kind, left.id ? { id: left.id } : {}); }} className="btn btn-join w-full sm:w-auto">{left.label} <ArrowRight className="w-5 h-5" /></button>}
         <BatchSeats onNavigate={onNavigate} />
+        <div className="grid sm:grid-cols-2 gap-3">
+          <button type="button" onClick={() => onNavigate('memories')} className="kind-tile push kind-memories"><KindArt kind="memories" /><span className="display text-xl font-bold leading-tight">Put an old photo on the wall</span></button>
+          <button type="button" onClick={() => onNavigate('events')} className="kind-tile push kind-events"><KindArt kind="events" /><span className="display text-xl font-bold leading-tight">Plan a reunion</span></button>
+        </div>
         <ProfileBuilder />
         <CampusFacts history />
         <ProfileBatchmates profile={userProfile} peers={peers} onToggleFollow={toggleFollowUniversity} onNavigate={onNavigate} />

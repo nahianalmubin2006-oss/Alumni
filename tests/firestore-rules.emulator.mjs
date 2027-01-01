@@ -164,3 +164,93 @@ test('the owner can manage members, close sign-up, and nobody else can', async (
   await assertFails(setDoc(doc(as('n'), 'users', 'n'), user('n')));
   assert.ok(true);
 });
+
+const idAt = (time) => `${9999999999999 - time}-abcdefgh`;
+const entry = (uid, extra = {}) => ({
+  authorId: uid, authorName: 'Rahim', authorUniversity: 'University of Dhaka', authorDepartment: 'Physics', authorYear: '2015',
+  status: 'PUBLISHED', title: 'How did you prepare?', text: '', createdAt: '2027-01-01', people: [], answeredBy: [], closed: false, ...extra,
+});
+const event = (uid, extra = {}) => entry(uid, { status: 'PENDING', title: 'Reunion', startsAt: '2030-02-14T18:00', place: 'TSC', people: [uid], ...extra });
+const job = (uid, extra = {}) => entry(uid, { status: 'PENDING', title: 'Engineer', company: 'BRAC', ...extra });
+
+test('events and jobs wait for an administrator', async () => {
+  await seed(async (db) => { await setDoc(doc(db, 'users', 'a'), user('a')); await setDoc(doc(db, 'users', 'b'), user('b')); });
+  const id = idAt(Date.now());
+  const db = as('a');
+  await assertFails(setDoc(doc(db, 'events', id), event('a', { status: 'PUBLISHED' })));
+  await assertFails(setDoc(doc(db, 'jobs', id), job('a', { status: 'PUBLISHED' })));
+  await assertFails(setDoc(doc(db, 'jobs', id), job('a', { link: 'javascript:alert(1)' })));
+  await assertFails(setDoc(doc(db, 'events', idAt(Date.now() + 9e9)), event('a')));
+  await assertFails(setDoc(doc(db, 'events', id), event('b')));
+  await assertFails(setDoc(doc(db, 'events', id), event('a', { people: ['a', 'b'] })));
+  await assertFails(setDoc(doc(as('a', 'a@example.com', false), 'events', id), event('a')));
+  await assertSucceeds(setDoc(doc(db, 'events', id), event('a')));
+  await assertSucceeds(setDoc(doc(db, 'jobs', id), job('a')));
+  await assertFails(getDoc(doc(visitor(), 'events', id)));
+  await assertSucceeds(getDoc(doc(db, 'events', id)));
+  await assertFails(updateDoc(doc(db, 'events', id), { status: 'PUBLISHED' }));
+  await assertFails(updateDoc(doc(as('b'), 'events', id), { people: ['a', 'b'] }));
+  await assertSucceeds(updateDoc(doc(as('x', OWNER), 'events', id), { status: 'PUBLISHED' }));
+  await assertSucceeds(getDoc(doc(visitor(), 'events', id)));
+  await assertSucceeds(getDocs(query(collection(visitor(), 'events'), where('status', '==', 'PUBLISHED'))));
+  await assertFails(getDocs(collection(visitor(), 'events')));
+});
+
+test('members add and remove only themselves, and cannot rewrite what was approved', async () => {
+  await seed(async (db) => {
+    for (const uid of ['a', 'b', 's']) await setDoc(doc(db, 'users', uid), user(uid, uid === 's' ? { status: 'SUSPENDED' } : {}));
+    await setDoc(doc(db, 'events', 'e'), event('a', { status: 'PUBLISHED' }));
+  });
+  const db = as('b');
+  await assertSucceeds(updateDoc(doc(db, 'events', 'e'), { people: ['a', 'b'] }));
+  await assertFails(updateDoc(doc(db, 'events', 'e'), { people: ['b'] }));
+  await assertFails(updateDoc(doc(db, 'events', 'e'), { people: ['a', 'b', 'c'] }));
+  await assertFails(updateDoc(doc(db, 'events', 'e'), { people: ['a', 'b', 'b'] }));
+  await assertFails(updateDoc(doc(db, 'events', 'e'), { closed: true }));
+  await assertFails(deleteDoc(doc(db, 'events', 'e')));
+  await assertSucceeds(updateDoc(doc(db, 'events', 'e'), { people: ['a'] }));
+  await assertFails(updateDoc(doc(as('s'), 'events', 'e'), { people: ['a', 's'] }));
+  await assertFails(updateDoc(doc(as('a'), 'events', 'e'), { title: 'Send money' }));
+  await assertSucceeds(updateDoc(doc(as('a'), 'events', 'e'), { closed: true }));
+  await assertSucceeds(deleteDoc(doc(as('a'), 'events', 'e')));
+});
+
+test('questions and answers are signed, and only their writers or the asker can clear them', async () => {
+  await seed(async (db) => { for (const uid of ['a', 'b', 'c']) await setDoc(doc(db, 'users', uid), user(uid)); });
+  const id = idAt(Date.now());
+  const answer = (uid, extra = {}) => ({ authorId: uid, authorName: 'Rahim', authorUniversity: 'University of Dhaka', authorYear: '2015', text: 'Start early.', createdAt: '1', ...extra });
+  await assertFails(setDoc(doc(as('a'), 'questions', id), entry('a', { authorName: 'Vice Chancellor' })));
+  await assertFails(setDoc(doc(as('a'), 'questions', id), entry('a', { authorUniversity: 'BUET' })));
+  await assertSucceeds(setDoc(doc(as('a'), 'questions', id), entry('a', { topic: 'Jobs' })));
+  await assertSucceeds(setDoc(doc(as('b'), 'questions', id, 'answers', 'x'), answer('b')));
+  await assertFails(setDoc(doc(as('b'), 'questions', id, 'answers', 'y'), answer('a')));
+  await assertFails(setDoc(doc(as('b'), 'questions', 'missing', 'answers', 'y'), answer('b')));
+  await assertFails(setDoc(doc(as('b'), 'jobs', id, 'answers', 'y'), answer('b')));
+  await assertSucceeds(updateDoc(doc(as('b'), 'questions', id), { answeredBy: ['b'] }));
+  await assertSucceeds(getDocs(collection(visitor(), 'questions', id, 'answers')));
+  await assertFails(updateDoc(doc(as('b'), 'questions', id, 'answers', 'x'), { text: 'Changed' }));
+  await assertFails(deleteDoc(doc(as('c'), 'questions', id, 'answers', 'x')));
+  await assertSucceeds(deleteDoc(doc(as('a'), 'questions', id, 'answers', 'x')));
+});
+
+test('memories stay among members, and hold only a small photo', async () => {
+  await seed(async (db) => { for (const uid of ['a', 'b']) await setDoc(doc(db, 'users', uid), user(uid)); });
+  const id = idAt(Date.now());
+  const db = as('a');
+  await assertFails(setDoc(doc(db, 'memories', id), entry('a', { imageUrl: 'https://tracker.example/x.jpg' })));
+  await assertFails(setDoc(doc(db, 'memories', id), entry('a', { imageUrl: `data:image/jpeg;base64,${'A'.repeat(700001)}` })));
+  await assertFails(setDoc(doc(db, 'memories', id), entry('a', { authorDepartment: 'Law' })));
+  await assertSucceeds(setDoc(doc(db, 'memories', id), entry('a', { year: '2009', imageUrl: 'data:image/jpeg;base64,AAAA' })));
+  await assertFails(getDoc(doc(visitor(), 'memories', id)));
+  await assertFails(getDocs(query(collection(visitor(), 'memories'), where('status', '==', 'PUBLISHED'))));
+  await assertSucceeds(getDocs(query(collection(as('b'), 'memories'), where('status', '==', 'PUBLISHED'), where('authorUniversity', '==', 'University of Dhaka'))));
+});
+
+test('a report reaches only the owner of the site', async () => {
+  await seed(async (db) => { await setDoc(doc(db, 'users', 'a'), user('a')); });
+  const note = { kind: 'jobs', entryId: 'e', answerId: '', title: 'Engineer', reason: 'Asks for money', byId: 'a', createdAt: '1' };
+  await assertSucceeds(setDoc(doc(as('a'), 'reports', 'e_a'), note));
+  await assertFails(setDoc(doc(as('a'), 'reports', 'e_b'), { ...note, byId: 'b' }));
+  await assertFails(getDoc(doc(as('a'), 'reports', 'e_a')));
+  await assertSucceeds(getDocs(collection(as('x', OWNER), 'reports')));
+});

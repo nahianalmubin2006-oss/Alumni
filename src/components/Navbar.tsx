@@ -39,7 +39,7 @@ const PHONE_TABS = [
   { page: 'universities', label: 'Universities', icon: Landmark, also: ['universityDetail'] },
   { page: 'department', label: 'Departments', icon: BookOpen, also: ['departmentUniversities', 'departmentProfile', 'departmentBatch'] },
   { page: 'alumni', label: 'Alumni', icon: GraduationCap, also: ['alumniProfile', 'notableAlumni', 'analytics'] },
-  { page: 'network', label: 'Network', icon: Users, also: ['my-batch'] },
+  { page: 'community', label: 'Community', icon: Users, also: ['network', 'my-batch', 'events', 'jobs', 'questions', 'memories', 'nearby'] },
   { page: 'news', label: 'News', icon: Newspaper, also: ['newsDetail'] },
 ];
 
@@ -166,7 +166,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           >
             <LogoMark className="w-9 h-9 sm:w-10 sm:h-10" />
             {/* On a narrow phone a member's face and bell need the room; the gate is enough. */}
-            <div className={currentUser ? 'max-[430px]:sr-only' : ''}>
+            <div className={`md:max-[860px]:sr-only ${currentUser ? 'max-[430px]:sr-only' : ''}`}>
               <div className="display font-extrabold navy tracking-tight text-lg leading-tight">
                 AlumniSphere
               </div>
@@ -179,7 +179,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         <nav className="hidden md:flex items-center gap-1">
           <button
             onClick={() => onNavigate('home')}
-            className={`navbtn px-3 py-2 rounded-lg text-sm font-semibold transition ${
+            className={`max-xl:hidden navbtn px-1.5 lg:px-2.5 xl:px-3 py-2 rounded-lg text-sm font-semibold transition ${
               currentPage === 'home' ? 'active' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -187,7 +187,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
           <button
             onClick={() => onNavigate('universities')}
-            className={`navbtn px-3 py-2 rounded-lg text-sm font-semibold transition ${
+            className={`navbtn px-1.5 lg:px-2.5 xl:px-3 py-2 rounded-lg text-sm font-semibold transition ${
               currentPage === 'universities' || currentPage === 'universityDetail' ? 'active' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -195,7 +195,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
           <button
             onClick={() => onNavigate('department')}
-            className={`navbtn px-3 py-2 rounded-lg text-sm font-semibold transition ${
+            className={`navbtn px-1.5 lg:px-2.5 xl:px-3 py-2 rounded-lg text-sm font-semibold transition ${
               currentPage === 'department' || currentPage === 'departmentUniversities' || currentPage === 'departmentProfile' || currentPage === 'departmentBatch' ? 'active' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -203,15 +203,23 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
           <button
             onClick={() => onNavigate('alumni')}
-            className={`navbtn px-3 py-2 rounded-lg text-sm font-semibold transition ${
+            className={`navbtn px-1.5 lg:px-2.5 xl:px-3 py-2 rounded-lg text-sm font-semibold transition ${
               currentPage === 'alumni' || currentPage === 'alumniProfile' ? 'active' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             Alumni
           </button>
           <button
+            onClick={() => onNavigate('community')}
+            className={`navbtn px-1.5 lg:px-2.5 xl:px-3 py-2 rounded-lg text-sm font-semibold transition ${
+              ['community', 'events', 'jobs', 'questions', 'memories', 'nearby', 'my-batch'].includes(currentPage) ? 'active' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Community
+          </button>
+          <button
             onClick={() => onNavigate('network')}
-            className={`navbtn px-3 py-2 rounded-lg text-sm font-semibold transition inline-flex items-center gap-1.5 ${
+            className={`max-xl:hidden navbtn px-1.5 lg:px-2.5 xl:px-3 py-2 rounded-lg text-sm font-semibold transition inline-flex items-center gap-1.5 ${
               currentPage === 'network' ? 'active' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -224,7 +232,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </button>
           <button
             onClick={() => onNavigate('news')}
-            className={`navbtn px-3 py-2 rounded-lg text-sm font-semibold transition ${
+            className={`navbtn px-1.5 lg:px-2.5 xl:px-3 py-2 rounded-lg text-sm font-semibold transition ${
               currentPage === 'news' || currentPage === 'newsDetail' ? 'active' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -237,14 +245,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* Search Trigger (Desktop + Mobile) */}
           <button
             onClick={() => onNavigate('search')}
-            className="hidden sm:flex items-center gap-2 border border-soft bg-white px-3 py-2 rounded-xl text-sm text-slate-500 hover:border-slate-300 transition cursor-pointer"
+            className="hidden sm:flex md:max-xl:hidden items-center gap-2 border border-soft bg-white px-3 py-2 rounded-xl text-sm text-slate-500 hover:border-slate-300 transition cursor-pointer"
           >
             <Search className="w-4 h-4" />
             <span>Search</span>
           </button>
           <button
             onClick={() => onNavigate('search')}
-            className="sm:hidden shrink-0 flex items-center justify-center w-10 h-10 rounded-xl border border-soft bg-white text-slate-600 hover:bg-slate-50 transition cursor-pointer"
+            className="sm:max-md:hidden xl:hidden shrink-0 flex items-center justify-center w-10 h-10 rounded-xl border border-soft bg-white text-slate-600 hover:bg-slate-50 transition cursor-pointer"
             title="Search network"
             aria-label="Search"
           >
@@ -761,7 +769,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button key={page} type="button" aria-current={active ? 'page' : undefined} onClick={() => onNavigate(page)}>
             <span className="phone-tab-icon">
               <Icon className="w-5 h-5" />
-              {page === 'network' && pendingIncomingCount > 0 && <span className="phone-tab-count">{pendingIncomingCount > 9 ? '9+' : pendingIncomingCount}</span>}
+              {page === 'community' && pendingIncomingCount > 0 && <span className="phone-tab-count">{pendingIncomingCount > 9 ? '9+' : pendingIncomingCount}</span>}
             </span>
             {label}
           </button>

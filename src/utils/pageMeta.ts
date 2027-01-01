@@ -15,7 +15,7 @@ export const universityPath = (name?: string): string => {
 export const universityAt = (path: string): string | undefined => BY_SLUG.get(path.match(/^\/universities\/([^/]+)$/)?.[1] || '');
 
 /** People decide for themselves whether they are found here, not on all of the internet. These stay out of search engines. */
-const PRIVATE = new Set(['alumniProfile', 'account', 'my-batch', 'search', 'departmentBatch', 'notFound', 'admin-login', 'admin-dashboard']);
+const PRIVATE = new Set(['alumniProfile', 'account', 'my-batch', 'memories', 'search', 'departmentBatch', 'notFound', 'admin-login', 'admin-dashboard']);
 export const isListed = (page: string) => !PRIVATE.has(page);
 
 const DESCRIPTIONS: Record<string, string> = {
@@ -26,6 +26,11 @@ const DESCRIPTIONS: Record<string, string> = {
   notableAlumni: 'Well-known graduates of universities in Bangladesh: scientists, writers, athletes, founders and leaders.',
   analytics: 'Jobs, employers and countries that graduates of Bangladeshi universities reached.',
   network: 'Connect with graduates of your university in Bangladesh, and ask one of them to be your mentor.',
+  community: 'Meet, ask, hire and remember: what graduates of universities in Bangladesh do for each other.',
+  events: 'Reunions, talks and get-togethers of university alumni in Bangladesh and abroad.',
+  jobs: 'Jobs and referrals shared by graduates of universities in Bangladesh.',
+  questions: 'Questions about studying abroad, first jobs, BCS and research, answered by graduates from Bangladesh.',
+  nearby: 'See which graduates of Bangladeshi universities live in your city.',
   news: 'Recent stories about universities in Bangladesh, their students and their graduates.',
   terms: 'How AlumniSphere works, what it keeps about you, and what others can see.',
   creator: 'Why AlumniSphere exists and who it is for: one place where graduates of every university in Bangladesh can find each other.',

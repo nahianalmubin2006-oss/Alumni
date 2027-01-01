@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { BatchSeats } from '../components/member/BatchSeats';
+import { CommunityTiles } from '../components/community/CommunityTiles';
 import { CampusOrbit } from '../components/CampusOrbit';
 import { CardScene } from '../components/CardScene';
 import { BatchFinder } from '../components/BatchFinder';
@@ -129,6 +130,11 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
             </button>
           ))}
         </div>
+      </section>
+
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-12 sm:pt-20">
+        <h2 className="section-title">The people are still here</h2>
+        <div className="mt-5 sm:mt-8"><CommunityTiles onNavigate={onNavigate} /></div>
       </section>
 
       <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-12 sm:pt-20 grid lg:grid-cols-2 gap-3 sm:gap-5">

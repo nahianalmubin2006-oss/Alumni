@@ -38,9 +38,18 @@ const AdminLoginView = lazyPage(() => import('./views/admin/AdminLoginView').the
 const AdminDashboardView = lazyPage(() => import('./views/admin/AdminDashboardView').then((m) => m.AdminDashboardView));
 const InstitutionAdminDashboardView = lazyPage(() => import('./views/admin/InstitutionAdminDashboardView').then((m) => m.InstitutionAdminDashboardView));
 
+const ShelfView = lazyPage(() => import('./views/ShelfView').then((m) => m.ShelfView));
+const CommunityView = lazyPage(() => import('./views/CommunityView').then((m) => m.CommunityView));
+const NearbyView = lazyPage(() => import('./views/NearbyView').then((m) => m.NearbyView));
 const MyBatchView = lazyPage(() => import('./views/MyBatchView').then((m) => m.MyBatchView));
 
 const PAGE_CODE: Record<string, { ready: () => Promise<void> }> = {
+  community: CommunityView,
+  events: ShelfView,
+  jobs: ShelfView,
+  questions: ShelfView,
+  memories: ShelfView,
+  nearby: NearbyView,
   universities: UniversitiesView,
   universityDetail: UniversityDetailView,
   notableAlumni: NotableAlumniView,
@@ -78,6 +87,12 @@ const PAGE_PATHS: Record<string, string> = {
   analytics: '/analytics',
   network: '/network',
   'my-batch': '/my-batch',
+  community: '/community',
+  events: '/events',
+  jobs: '/jobs',
+  questions: '/questions',
+  memories: '/memories',
+  nearby: '/nearby',
   news: '/news',
   newsDetail: '/news/view',
   account: '/account',
@@ -197,6 +212,13 @@ export default function App() {
         return { page: 'alumni', params: {} };
       case 'newsDetail':
         return { page: 'news', params: {} };
+      case 'events':
+      case 'jobs':
+      case 'questions':
+      case 'memories':
+      case 'nearby':
+      case 'network':
+        return { page: 'community', params: {} };
       case 'universities':
       case 'department':
       case 'alumni':
@@ -399,6 +421,9 @@ export default function App() {
                 />
               )}
 
+              {currentPage === 'community' && <CommunityView onNavigate={handleNavigate} />}
+              {(currentPage === 'events' || currentPage === 'jobs' || currentPage === 'questions' || currentPage === 'memories') && <ShelfView key={currentPage} kind={currentPage} onNavigate={handleNavigate} pageParams={pageParams} />}
+              {currentPage === 'nearby' && <NearbyView onNavigate={handleNavigate} />}
               {currentPage === 'notableAlumni' && <NotableAlumniView onNavigate={handleNavigate} onBack={handleBack} />}
 
               {currentPage === 'department' && (

@@ -2,6 +2,8 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { describeChange } from '../../member/facts';
 import { LogoMark } from '../../components/Logo';
 import { useAdmin } from '../../context/AdminContext';
+import { CommunityQueue } from '../../components/admin/CommunityQueue';
+import { loadForReview } from '../../community/store';
 import { AdminUniversityManagement } from '../../components/admin/AdminUniversityManagement';
 import { HAS_SERVER } from '../../hosting';
 import { useData } from '../../context/DataContext';
@@ -134,8 +136,13 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
 
   // Active Admin Sidebar Tab
   const [activeTab, setActiveTab] = useState<
-    'overview' | 'users' | 'universities' | 'approvals' | 'news' | 'audit' | 'settings'
+    'overview' | 'users' | 'universities' | 'approvals' | 'community' | 'news' | 'audit' | 'settings'
   >('overview');
+
+  const [communityCount, setCommunityCount] = useState(0);
+  useEffect(() => {
+    if (canManageMembers) loadForReview().then((found) => setCommunityCount(found.waiting.length + found.reports.length), () => undefined);
+  }, [canManageMembers]);
 
   // Stats
   const [stats, setStats] = useState<any>({
@@ -730,6 +737,16 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             )}
           </button>
 
+          <button
+            onClick={() => setActiveTab('community')}
+            className={`w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center justify-between transition ${
+              activeTab === 'community' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/30' : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
+            }`}
+          >
+            <span className="flex items-center gap-2.5"><Users className="w-4 h-4" /> Community</span>
+            {communityCount > 0 && <span className="text-[10px] bg-amber-500 text-slate-950 px-1.5 py-0.5 rounded-full font-black">{communityCount}</span>}
+          </button>
+
           {HAS_SERVER && (
           <button
             onClick={() => setActiveTab('news')}
@@ -1146,6 +1163,9 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           )}
 
           {/* TAB 3: APPROVALS & VERIFICATIONS */}
+          {activeTab === 'community' && (
+            <SectionErrorBoundary fallbackTitle="Community"><CommunityQueue onCount={setCommunityCount} /></SectionErrorBoundary>
+          )}
           {activeTab === 'approvals' && (
             <div className="space-y-5">
               <div className="flex items-center gap-2">

@@ -9,7 +9,7 @@ interface FooterProps {
 
 const LINKS: Array<[heading: string, links: Array<[page: string, label: string]>]> = [
   ['Explore', [['universities', 'Universities'], ['department', 'Departments'], ['alumni', 'Graduates'], ['notableAlumni', 'Well-known graduates']]],
-  ['Take part', [['account', 'Your profile'], ['my-batch', 'Your batch'], ['network', 'Network and mentors'], ['news', 'Campus news'], ['analytics', 'Careers']]],
+  ['Take part', [['community', 'Community'], ['events', 'Events'], ['jobs', 'Jobs'], ['questions', 'Questions'], ['my-batch', 'Your batch'], ['network', 'Network and mentors'], ['news', 'Campus news'], ['analytics', 'Careers']]],
   ['AlumniSphere', [['creator', 'About'], ['terms', 'Terms and privacy'], ['admin-login', 'Admin']]],
 ];
 

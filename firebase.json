@@ -70,7 +70,7 @@
         ]
       },
       {
-        "source": "/@(account|my-batch|search|join)",
+        "source": "/@(account|my-batch|memories|search|join)",
         "headers": [
           {
             "key": "X-Robots-Tag",
