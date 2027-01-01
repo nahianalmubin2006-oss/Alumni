@@ -9,6 +9,7 @@ import universityInfo from '../src/data/universityInfo.json';
 import universityDepartments from '../src/data/universityDepartments.json';
 import notable from '../src/data/notableAlumni.json';
 import { RAW_DEPARTMENT_CATALOG } from '../src/data/initialData';
+import { WHY } from '../src/data/why';
 import { pageDescription, universityPath } from '../src/utils/pageMeta';
 import { pageTitle } from '../src/utils/pageTitle';
 
@@ -21,7 +22,7 @@ const link = (href: string, text: string) => `<a href="${escape(href)}">${escape
 const list = (items: string[]) => `<ul>${items.map((item) => `<li>${item}</li>`).join('')}</ul>`;
 const paragraph = (text?: string) => (text ? `<p>${escape(text)}</p>` : '');
 
-const MENU = `<nav>${list([link('/', 'AlumniSphere'), link('/universities', 'Universities'), link('/department', 'Departments'), link('/alumni', 'Graduates'), link('/alumni/notable', 'Well-known graduates'), link('/community', 'Community'), link('/events', 'Events'), link('/jobs', 'Jobs'), link('/questions', 'Questions'), link('/network', 'Network and mentors'), link('/news', 'Campus news'), link('/analytics', 'Careers'), link('/creator', 'About')])}</nav>`;
+const MENU = `<nav>${list([link('/', 'AlumniSphere'), link('/universities', 'Universities'), link('/department', 'Departments'), link('/alumni', 'Graduates'), link('/alumni/notable', 'Well-known graduates'), link('/community', 'Community'), link('/events', 'Events'), link('/jobs', 'Jobs'), link('/questions', 'Questions'), link('/network', 'Network and mentors'), link('/news', 'Campus news'), link('/analytics', 'Careers'), link('/why', 'Why join'), link('/creator', 'About')])}</nav>`;
 
 /** Replaces one thing in the page, and stops the build if it is no longer there. */
 function swap(html: string, find: RegExp, put: string): string {
@@ -29,7 +30,7 @@ function swap(html: string, find: RegExp, put: string): string {
   return html.replace(find, () => put);
 }
 
-function write(address: string, page: string, params: Record<string, string>, body: string, extra = '') {
+function write(address: string, page: string, params: Record<string, string>, body: string, extra = '', picture = '') {
   const title = escape(pageTitle(page, params));
   const description = escape(pageDescription(page, params));
   const isHome = address === '/';
@@ -39,6 +40,10 @@ function write(address: string, page: string, params: Record<string, string>, bo
     html = swap(html, /<meta property="og:title"[^>]*>/, `<meta property="og:title" content="${title}" />`);
     html = swap(html, /<meta property="og:description"[^>]*>/, `<meta property="og:description" content="${description}" />`);
     html = swap(html, /<meta property="og:url"[^>]*>/, `<meta property="og:url" content="${SITE}${address}" />`);
+  }
+  if (picture) {
+    html = swap(html, /<meta property="og:image"[^>]*>/, `<meta property="og:image" content="${picture}" />`);
+    html = swap(html, /<meta property="og:image:alt"[^>]*>/, `<meta property="og:image:alt" content="${description}" />`);
   }
   // The home page also answers for addresses without a file of their own, so it does not name itself here.
   html = swap(html, /<\/head>/, `${isHome ? '' : `<link rel="canonical" href="${SITE}${address}" />`}${extra}</head>`);
@@ -73,6 +78,8 @@ for (const [page, title] of [['community', 'You left campus. Its people are stil
   write(`/${page}`, page, {}, `<h1>${escape(title)}</h1>${paragraph(pageDescription(page, {}))}`);
 }
 write('/creator', 'creator', {}, `<h1>Hi, I am Nahian.</h1>${paragraph(pageDescription('creator', {}))}`);
+const why = WHY.en;
+write('/why', 'why', {}, `<h1>${escape(why.title)}</h1>${paragraph(why.intro)}${Object.values(why.readers).map((reader) => `<h2>${escape(reader.heading)}</h2>${list(reader.reasons.map((reason) => `<b>${escape(reason.title)}</b> ${escape(reason.text)}`))}`).join('')}<h2>${escape(why.doubts.title)}</h2>${why.doubts.list.map(([question, answer]) => `<h3>${escape(question)}</h3>${paragraph(answer)}`).join('')}`, '', `${SITE}/share-why.jpg`);
 write('/terms', 'terms', {}, `<h1>Terms and privacy</h1>${paragraph(pageDescription('terms', {}))}`);
 
 for (const [name, info] of universities) {
@@ -89,7 +96,7 @@ for (const [name, info] of universities) {
   ].join(''));
 }
 
-const addresses = ['/', '/universities', '/department', '/alumni', '/alumni/notable', '/analytics', '/network', '/community', '/events', '/jobs', '/questions', '/nearby', '/news', '/creator', '/terms', ...universities.map(([name]) => universityPath(name))];
+const addresses = ['/', '/universities', '/department', '/alumni', '/alumni/notable', '/analytics', '/network', '/community', '/events', '/jobs', '/questions', '/nearby', '/news', '/why', '/creator', '/terms', ...universities.map(([name]) => universityPath(name))];
 fs.writeFileSync(path.join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${addresses.map((address) => `  <url><loc>${SITE}${address}</loc></url>`).join('\n')}\n</urlset>\n`);
 fs.writeFileSync(path.join(dist, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
 console.log(`Wrote ${addresses.length} pages for search engines.`);

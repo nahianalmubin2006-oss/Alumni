@@ -84,7 +84,10 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
                 </button>
               </div>
             ) : (
-              <BatchFinder onNavigate={onNavigate} />
+              <>
+                <BatchFinder onNavigate={onNavigate} />
+                <button type="button" onClick={() => onNavigate('why', { lang: 'en' })} className="mt-3 flex items-center gap-2 min-h-11 text-base font-semibold hover:underline underline-offset-4 cursor-pointer">Why should I join? <ArrowRight className="w-4 h-4" /></button>
+              </>
             )}
           </div>
 

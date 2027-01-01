@@ -4,13 +4,13 @@ import { useAuth } from '../context/AuthContext';
 import { ArrowUp } from 'lucide-react';
 
 interface FooterProps {
-  onNavigate: (page: string) => void;
+  onNavigate: (page: string, params?: Record<string, string>) => void;
 }
 
 const LINKS: Array<[heading: string, links: Array<[page: string, label: string]>]> = [
   ['Explore', [['universities', 'Universities'], ['department', 'Departments'], ['alumni', 'Graduates'], ['notableAlumni', 'Well-known graduates']]],
   ['Take part', [['community', 'Community'], ['events', 'Events'], ['jobs', 'Jobs'], ['questions', 'Questions'], ['my-batch', 'Your batch'], ['network', 'Network and mentors'], ['news', 'Campus news'], ['analytics', 'Careers']]],
-  ['AlumniSphere', [['creator', 'About'], ['terms', 'Terms and privacy'], ['admin-login', 'Admin']]],
+  ['AlumniSphere', [['why', 'Why join'], ['creator', 'About'], ['terms', 'Terms and privacy'], ['admin-login', 'Admin']]],
 ];
 
 export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
@@ -29,7 +29,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
             <h2 className="font-bold">{heading}</h2>
             <ul className="mt-3">
               {links.map(([page, label]) => (
-                <li key={page}><button type="button" onClick={() => onNavigate(page)} className="footer-link">{label}</button></li>
+                <li key={page}><button type="button" onClick={() => onNavigate(page, page === 'why' ? { lang: 'en' } : {})} className="footer-link">{label}</button></li>
               ))}
             </ul>
           </nav>

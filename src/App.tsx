@@ -33,6 +33,7 @@ const SearchPageView = lazyPage(() => import('./views/SearchPageView').then((m) 
 const AccountView = lazyPage(() => import('./views/AccountView').then((m) => m.AccountView));
 const NetworkView = lazyPage(() => import('./views/NetworkView').then((m) => m.NetworkView));
 const TermsView = lazyPage(() => import('./views/TermsView').then((m) => m.TermsView));
+const WhyView = lazyPage(() => import('./views/WhyView').then((m) => m.WhyView));
 const CreatorView = lazyPage(() => import('./views/CreatorView').then((m) => m.CreatorView));
 const AdminLoginView = lazyPage(() => import('./views/admin/AdminLoginView').then((m) => m.AdminLoginView));
 const AdminDashboardView = lazyPage(() => import('./views/admin/AdminDashboardView').then((m) => m.AdminDashboardView));
@@ -70,6 +71,7 @@ const PAGE_CODE: Record<string, { ready: () => Promise<void> }> = {
   'my-batch': MyBatchView,
   terms: TermsView,
   creator: CreatorView,
+  why: WhyView,
 };
 
 // Every public page has its own URL so it can be refreshed, bookmarked and shared.
@@ -101,6 +103,7 @@ const PAGE_PATHS: Record<string, string> = {
   account: '/account',
   terms: '/terms',
   creator: '/creator',
+  why: '/why',
   search: '/search',
 };
 
@@ -231,6 +234,7 @@ export default function App() {
       case 'account':
       case 'terms':
       case 'creator':
+      case 'why':
       case 'admin-login':
       case 'admin-dashboard':
         return { page: 'home', params: {} };
@@ -512,6 +516,7 @@ export default function App() {
 
               {currentPage === 'terms' && <TermsView onNavigate={handleNavigate} onBack={handleBack} />}
 
+              {currentPage === 'why' && <WhyView onNavigate={handleNavigate} pageParams={pageParams} />}
               {currentPage === 'creator' && <CreatorView onNavigate={handleNavigate} onBack={handleBack} />}
             </main>
           </div>

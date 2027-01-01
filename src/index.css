@@ -4097,3 +4097,44 @@ button.globe-pin {
 .batch-memory { margin-top: 1.5rem; padding: 1.25rem 1.5rem; border-radius: 1.5rem; background: #fff3d6; color: #3d2b00; font-size: 1.0625rem; line-height: 1.55; }
 .batch-memory b { display: block; font-size: 1.125rem; }
 .batch-memory span { display: block; margin-top: 0.25rem; font-size: 0.9375rem; opacity: 0.8; }
+
+/* ---------- Why should I join ---------- */
+.why-bangla, .why-bangla :is(.display, .section-title, button, h1, h2, h3) { font-family: "Anek Bangla Variable", "Noto Sans Bengali", sans-serif; letter-spacing: 0; }
+.why-bangla :is(.display, .section-title) { line-height: 1.2; }
+.why-hero { overflow: clip; padding-top: 1.5rem; color: #ffffff; background: radial-gradient(60% 100% at 80% 55%, #2c56c4, transparent 70%), linear-gradient(180deg, #1d43a6, #132e80); }
+.why-language { width: fit-content; }
+/* Three gates, the shape of the logo. The one you stand in lights up. */
+.why-gates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.625rem; margin-top: 1rem; }
+.why-gate { position: relative; display: flex; align-items: flex-end; justify-content: center; min-height: 9.5rem; padding: 4.75rem 0.5rem 1rem; border-radius: 999px 999px 0 0; color: #ffffff; background: rgba(255, 255, 255, 0.14); font-size: 1rem; font-weight: 700; line-height: 1.25; text-align: center; cursor: pointer; transition: background-color 0.25s ease, color 0.25s ease; }
+.why-gate span { min-height: 2.5em; display: flex; align-items: center; }
+.why-gate i { position: absolute; top: 1.75rem; left: 50%; width: 2.25rem; aspect-ratio: 1; margin-left: -1.125rem; border-radius: 50%; background: rgba(255, 255, 255, 0.5); transition: background-color 0.25s ease, transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.why-gate[aria-pressed="true"] { color: #0f1a3a; background: #ffc23d; }
+.why-gate[aria-pressed="true"] i { background: #1f45a8; transform: translateY(0.375rem) scale(1.2); }
+.why-gate:focus-visible { outline: 3px solid #ffffff; outline-offset: -6px; }
+.why-reason { display: flex; gap: 1rem; padding: 1.25rem; border-radius: 1.625rem; background: var(--tone); color: var(--on); }
+.why-reason .kind-art { flex-shrink: 0; width: 4.5rem; height: 4.5rem; }
+.why-compare { margin-top: 1.5rem; font-size: 1.0625rem; line-height: 1.45; }
+.why-compare [role="row"] { display: grid; gap: 0.375rem; padding-block: 1.125rem; border-top: 1px solid #d3dcee; }
+.why-compare .why-head { display: none; }
+.why-compare [role="cell"]::before { content: attr(data-name) ": "; opacity: 0.75; font-weight: 400; }
+.why-compare [role="cell"] { color: #56617d; }
+.why-compare .why-here { color: #1f45a8; font-weight: 700; }
+.why-doubt { border-top: 1px solid #d3dcee; }
+.why-doubt summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.5rem; padding-block: 0.875rem; font-size: 1.125rem; font-weight: 700; cursor: pointer; list-style: none; }
+.why-doubt summary::-webkit-details-marker { display: none; }
+.why-doubt[open] summary svg { rotate: 180deg; }
+.why-doubt p { padding-bottom: 1.25rem; max-width: 42rem; font-size: 1.0625rem; line-height: 1.65; }
+.dark-mode :is(.why-doubt, .why-compare [role="row"]) { border-color: #263255; }
+.dark-mode .why-compare [role="cell"] { color: #b4bfda; }
+.dark-mode .why-compare .why-here { color: #9db8f7; }
+@media (min-width: 768px) {
+  .why-hero { padding-top: 2.5rem; }
+  .why-gates { gap: 1.25rem; }
+  .why-gate { min-height: 13rem; font-size: 1.1875rem; }
+  .why-gate i { top: 2.5rem; width: 3.25rem; margin-left: -1.625rem; }
+  .why-reason { flex-direction: column; padding: 1.5rem; }
+  .why-reason .kind-art { width: 7rem; height: 7rem; }
+  .why-compare [role="row"], .why-compare .why-head { display: grid; grid-template-columns: 1.1fr 1fr 1.2fr; gap: 1.5rem; }
+  .why-compare .why-head { padding-block: 0.75rem; border: 0; font-weight: 600; opacity: 0.75; }
+  .why-compare [role="cell"]::before { content: none; }
+}

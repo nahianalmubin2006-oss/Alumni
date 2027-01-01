@@ -20,6 +20,7 @@ const TITLES: Record<string, string> = {
   newsDetail: 'News',
   account: 'Your account',
   terms: 'Terms and privacy',
+  why: 'Why should I join?',
   creator: 'Who made this, and why',
   search: 'Search',
   notFound: 'Page not found',
