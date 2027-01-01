@@ -92,5 +92,20 @@
   "faculties": [
 
   ]
+ },
+ "Patuakhali Science And Technology University": {
+  "source": "https://en.wikipedia.org/wiki/Patuakhali_Science_and_Technology_University",
+  "faculties": [
+   ["Agriculture", "Agriculture", "BSc in Agriculture"],
+   ["Computer Science and Engineering", "Engineering", "BSc in Computer Science and Engineering"],
+   ["Business Administration", "Business", "BBA"],
+   ["Animal Science and Veterinary Medicine", "Agriculture", "DVM"],
+   ["Fisheries", "Agriculture", "BSc in Fisheries"],
+   ["Environmental Science and Disaster Management", "Science"],
+   ["Nutrition and Food Science", "Agriculture"],
+   ["Law and Land Administration", "Law"],
+   ["Engineering", "Engineering"],
+   ["Marine Fisheries and Oceanography", "Agriculture"]
+  ]
  }
 }

@@ -2,7 +2,7 @@ import type { Department } from '../types';
 import listed from './universityFaculties.json';
 
 /**
- * At the agricultural universities people study in a faculty, and the faculty gives the degree: DVM from
+ * At the agricultural universities, and at Patuakhali, which grew out of one, people study in a faculty, and the faculty gives the degree: DVM from
  * Veterinary Science, for example. Departments there only teach single courses, so nobody would look for
  * themselves under one. These universities therefore list faculties where others list departments.
  */

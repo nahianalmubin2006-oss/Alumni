@@ -515,48 +515,36 @@
   "source": "https://en.wikipedia.org/wiki/Hajee_Mohammad_Danesh_Science_&_Technology_University",
   "departments": [
    [
-    "Agronomy",
+    "Agriculture",
     "Agriculture"
    ],
    [
-    "Horticulture",
+    "Veterinary Medicine",
     "Agriculture"
    ],
    [
-    "Soil Science",
+    "Fisheries",
     "Agriculture"
    ],
    [
-    "Entomology",
-    "Agriculture"
+    "Agricultural Engineering",
+    "Engineering"
    ],
    [
-    "Plant Pathology",
-    "Agriculture"
+    "Food and Process Engineering",
+    "Engineering"
    ],
    [
-    "Genetics and Plant Breeding",
-    "Science"
+    "Architecture",
+    "Engineering"
    ],
    [
-    "Crop Physiology and Ecology",
-    "Agriculture"
+    "Civil Engineering",
+    "Engineering"
    ],
    [
-    "Agricultural Extension",
-    "Agriculture"
-   ],
-   [
-    "Agricultural Chemistry",
-    "Agriculture"
-   ],
-   [
-    "Agroforestry and Environment",
-    "Agriculture"
-   ],
-   [
-    "Biochemistry and Molecular Biology",
-    "Science"
+    "Mechanical Engineering",
+    "Engineering"
    ],
    [
     "Computer Science and Engineering",
@@ -575,92 +563,16 @@
     "Business"
    ],
    [
-    "Management Studies",
+    "Marketing",
     "Business"
    ],
    [
-    "Marketing",
+    "Management",
     "Business"
    ],
    [
     "Finance and Banking",
     "Business"
-   ],
-   [
-    "Fisheries Biology and Genetics",
-    "Agriculture"
-   ],
-   [
-    "Fisheries Management",
-    "Agriculture"
-   ],
-   [
-    "Fisheries Technology",
-    "Agriculture"
-   ],
-   [
-    "Aquaculture",
-    "Agriculture"
-   ],
-   [
-    "Microbiology",
-    "Science"
-   ],
-   [
-    "Pathology and Parasitology",
-    "Health"
-   ],
-   [
-    "Dairy and Poultry Science",
-    "Agriculture"
-   ],
-   [
-    "Anatomy and Histology",
-    "Health"
-   ],
-   [
-    "General Animal Science and Nutrition",
-    "Agriculture"
-   ],
-   [
-    "Genetics and Animal Breeding",
-    "Agriculture"
-   ],
-   [
-    "Medicine, Surgery and Obstetrics",
-    "Health"
-   ],
-   [
-    "Physiology and Pharmacology",
-    "Health"
-   ],
-   [
-    "Agricultural and Industrial Engineering",
-    "Agriculture"
-   ],
-   [
-    "Food Processing and Preservation",
-    "Arts"
-   ],
-   [
-    "Food Engineering and Technology",
-    "Engineering"
-   ],
-   [
-    "Food Science and Nutrition",
-    "Health"
-   ],
-   [
-    "Architecture",
-    "Engineering"
-   ],
-   [
-    "Civil Engineering",
-    "Engineering"
-   ],
-   [
-    "Mechanical Engineering",
-    "Engineering"
    ],
    [
     "Chemistry",
@@ -684,7 +596,7 @@
    ],
    [
     "Economics",
-    "Business"
+    "Arts"
    ],
    [
     "Sociology",
@@ -693,34 +605,6 @@
    [
     "Development Studies",
     "Arts"
-   ],
-   [
-    "Agriculture",
-    "Agriculture"
-   ],
-   [
-    "Business Administration",
-    "Business"
-   ],
-   [
-    "Management",
-    "Business"
-   ],
-   [
-    "Fisheries",
-    "Agriculture"
-   ],
-   [
-    "Veterinary Medicine",
-    "Agriculture"
-   ],
-   [
-    "Food and Process Engineering",
-    "Engineering"
-   ],
-   [
-    "Agricultural Engineering",
-    "Agriculture"
    ]
   ]
  },
@@ -810,219 +694,6 @@
    [
     "Business Administration",
     "Business"
-   ]
-  ]
- },
- "Patuakhali Science And Technology University": {
-  "source": "https://en.wikipedia.org/wiki/Patuakhali_Science_and_Technology_University",
-  "departments": [
-   [
-    "Agricultural Botany",
-    "Agriculture"
-   ],
-   [
-    "Agricultural Chemistry",
-    "Agriculture"
-   ],
-   [
-    "Agricultural Engineering",
-    "Agriculture"
-   ],
-   [
-    "Agricultural Extension and Rural Development",
-    "Agriculture"
-   ],
-   [
-    "Agroforestry",
-    "Agriculture"
-   ],
-   [
-    "Agronomy",
-    "Agriculture"
-   ],
-   [
-    "Animal Science",
-    "Agriculture"
-   ],
-   [
-    "Biotechnology and Genetic Engineering",
-    "Engineering"
-   ],
-   [
-    "Entomology",
-    "Agriculture"
-   ],
-   [
-    "Genetics and Plant Breeding",
-    "Science"
-   ],
-   [
-    "Horticulture",
-    "Agriculture"
-   ],
-   [
-    "Plant Pathology",
-    "Agriculture"
-   ],
-   [
-    "Soil Science",
-    "Agriculture"
-   ],
-   [
-    "Statistics",
-    "Science"
-   ],
-   [
-    "Climate Smart Agriculture",
-    "Agriculture"
-   ],
-   [
-    "Computer and Communication Engineering",
-    "Engineering"
-   ],
-   [
-    "Computer Science and Information Technology",
-    "Engineering"
-   ],
-   [
-    "Electrical and Electronic Engineering",
-    "Engineering"
-   ],
-   [
-    "Mathematics",
-    "Science"
-   ],
-   [
-    "Physics and Mechanical Engineering",
-    "Engineering"
-   ],
-   [
-    "Accounting and Information Systems",
-    "Business"
-   ],
-   [
-    "Economics and Sociology",
-    "Business"
-   ],
-   [
-    "Finance and Banking",
-    "Business"
-   ],
-   [
-    "Language and Communication",
-    "Arts"
-   ],
-   [
-    "Management Studies",
-    "Business"
-   ],
-   [
-    "Marketing",
-    "Business"
-   ],
-   [
-    "Aquaculture",
-    "Agriculture"
-   ],
-   [
-    "Fisheries Biology and Genetics",
-    "Agriculture"
-   ],
-   [
-    "Fisheries Management",
-    "Agriculture"
-   ],
-   [
-    "Fisheries Technology",
-    "Agriculture"
-   ],
-   [
-    "Marine Fisheries and Oceanography",
-    "Agriculture"
-   ],
-   [
-    "Anatomy and Histology",
-    "Health"
-   ],
-   [
-    "Dairy Science",
-    "Agriculture"
-   ],
-   [
-    "General Animal Science and Animal Nutrition",
-    "Agriculture"
-   ],
-   [
-    "Genetics and Animal Breeding",
-    "Agriculture"
-   ],
-   [
-    "Medicine, Surgery and Obstetrics",
-    "Health"
-   ],
-   [
-    "Microbiology and Public Health",
-    "Health"
-   ],
-   [
-    "Pathology and Parasitology",
-    "Health"
-   ],
-   [
-    "Physiology and Pharmacology",
-    "Health"
-   ],
-   [
-    "Poultry Science",
-    "Agriculture"
-   ],
-   [
-    "Disaster Resilience and Engineering",
-    "Engineering"
-   ],
-   [
-    "Disaster Risk Management",
-    "Business"
-   ],
-   [
-    "Emergency Management",
-    "Business"
-   ],
-   [
-    "Environmental Science",
-    "Science"
-   ],
-   [
-    "Geo Information Science and Earth Observation",
-    "Science"
-   ],
-   [
-    "Biochemistry and Food Analysis",
-    "Science"
-   ],
-   [
-    "Environmental Sanitation",
-    "Science"
-   ],
-   [
-    "Food Microbiology",
-    "Science"
-   ],
-   [
-    "Food Technology and Engineering",
-    "Engineering"
-   ],
-   [
-    "Human Nutrition and Dietetics",
-    "Health"
-   ],
-   [
-    "Post Harvest Technology and Marketing",
-    "Business"
-   ],
-   [
-    "Law and Land Administration",
-    "Law"
    ]
   ]
  },
