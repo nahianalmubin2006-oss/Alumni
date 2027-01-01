@@ -4226,3 +4226,28 @@ button.admin-person:hover { background: #f1f5fd; }
 .dark-mode :is(.admin-list > li + li, .admin-tick, .admin-facts > div) { border-color: #263255; }
 .dark-mode :is(.admin-facts dt, .admin-card h3, .admin-nothing) { color: #b4bfda; }
 .dark-mode .admin-tag:not(.is-bad, .is-good, .is-hot) { background: #2a375e; color: #dfe6f7; }
+
+/* ---------- The card ---------- */
+.member-card { display: grid; gap: 1.75rem; justify-items: center; padding-block: 0.5rem; }
+.member-card-stage { display: block; width: min(32rem, 100%); cursor: pointer; perspective: 75rem; touch-action: pan-y; opacity: 0; transition: opacity 0.4s ease; }
+.member-card-stage.is-ready { opacity: 1; }
+.member-card-stage:focus-visible { outline: 3px solid #ffc23d; outline-offset: 8px; border-radius: 1.25rem; }
+.member-card-body { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; transform: rotateX(var(--lean-x, 0deg)) rotateY(var(--lean-y, 0deg)); transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
+.is-turned .member-card-body { transform: rotateX(var(--lean-x, 0deg)) rotateY(calc(180deg + var(--lean-y, 0deg))); }
+.member-card-side { position: absolute; inset: 0; overflow: hidden; border-radius: 3.71% / 5.89%; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 1.5rem 2.75rem -0.75rem rgba(11, 16, 36, 0.5), 0 0.25rem 0.625rem rgba(11, 16, 36, 0.2); }
+.member-card-side.is-back { transform: rotateY(180deg); }
+.member-card-side canvas { display: block; width: 100%; height: 100%; }
+/* The edge of a thick card, and light that slides over it. */
+.member-card-side::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 1.5px 0 rgba(255, 255, 255, 0.35), inset 0 -1.5px 0 rgba(0, 0, 0, 0.3); }
+.member-card-side i { position: absolute; inset: -20% -60%; background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.2) 49%, rgba(255, 255, 255, 0.07) 54%, transparent 62%); transform: translateX(var(--light, -38%)); transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
+.member-card-tools { display: grid; gap: 1.25rem; justify-items: center; width: 100%; }
+.member-card-finishes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: min(24rem, 100%); }
+.member-card-finishes button { display: grid; justify-items: center; gap: 0.375rem; padding: 0.5rem 0; border-radius: 1rem; font-size: 0.875rem; font-weight: 600; cursor: pointer; }
+.member-card-finishes i { position: relative; width: 2.75rem; height: 2.75rem; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(128, 138, 160, 0.4); }
+.member-card-finishes b { position: absolute; left: 50%; top: 50%; width: 0.75rem; height: 0.75rem; margin: -0.375rem; border-radius: 50%; }
+.member-card-finishes button[aria-pressed="true"] i { outline: 3px solid #1f45a8; outline-offset: 3px; }
+.dark-mode .member-card-finishes button[aria-pressed="true"] i { outline-color: #ffc23d; }
+@media (prefers-reduced-motion: no-preference) {
+  .member-card-stage.is-ready .member-card-body { animation: card-arrives 1.1s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  @keyframes card-arrives { from { transform: translateY(2rem) rotateX(18deg) rotateY(-38deg); } }
+}

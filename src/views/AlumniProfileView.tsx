@@ -29,7 +29,7 @@ import { AlumniRecord, UserProfile, MentorshipTopic } from '../types';
 import { MemberBadge } from '../components/MemberBadge';
 import { ClaimButton } from '../components/ClaimProfile';
 import { ReportPerson } from '../components/ReportPerson';
-import { DigitalIDCard } from '../components/DigitalIDCard';
+import { MemberCard } from '../card/MemberCard';
 
 interface AlumniProfileViewProps {
   alumniId?: string;
@@ -284,9 +284,9 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
   const [isSendingMentorship, setIsSendingMentorship] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
-  const [showDigitalPass, setShowDigitalPass] = useState(false);
+  const [showCard, setShowCard] = useState(false);
 
-  // Prepared userProfile object for DigitalIDCard
+  // Prepared userProfile object for the card
   const userProfileForCard = useMemo<UserProfile>(() => ({
     id: profile.id,
     uid: profile.userId || profile.id,
@@ -476,7 +476,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
         setConnectModalOpen(false);
         setMentorshipModalOpen(false);
         setDisconnectModalOpen(false);
-        setShowDigitalPass(false);
+        setShowCard(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -571,16 +571,16 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
               {(isOwnProfile || hasJoined(profile)) && (
               <button
                 type="button"
-                onClick={() => setShowDigitalPass((prev) => !prev)}
+                onClick={() => setShowCard((prev) => !prev)}
                 className={`text-[11px] font-bold px-3.5 py-1.5 rounded-full backdrop-blur-md transition shadow-xs flex items-center gap-1.5 cursor-pointer border ${
-                  showDigitalPass
+                  showCard
                     ? 'bg-amber-500 text-slate-950 border-amber-300 font-bold'
                     : 'text-amber-200 bg-amber-950/70 hover:bg-amber-900/90 border-amber-400/50'
                 }`}
-                title="Toggle Digital Campus Pass"
+                aria-expanded={showCard}
               >
                 <QrCode className="w-3.5 h-3.5" />
-                <span>{showDigitalPass ? 'Hide ID card' : 'ID card'}</span>
+                <span>{showCard ? 'Hide card' : 'Card'}</span>
               </button>
               )}
             </div>
@@ -819,27 +819,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
           </div>
         </div>
 
-        {/* Expandable Official Digital Campus Pass */}
-        {showDigitalPass && (
-          <div className="mt-6 p-5 sm:p-6 rounded-2xl bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 text-white border border-white/20 shadow-xl animate-in fade-in slide-in-from-top-2 duration-200">
-            <div className="flex items-center justify-between pb-3 mb-4 border-b border-white/10">
-              <div className="flex items-center gap-2">
-                <QrCode className="w-4 h-4 text-amber-400" />
-                <span className="text-xs font-black uppercase tracking-wider text-amber-300">
-                  Alumni ID card
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowDigitalPass(false)}
-                className="text-xs font-bold text-slate-400 hover:text-white transition cursor-pointer"
-              >
-                Close
-              </button>
-            </div>
-            <DigitalIDCard userProfile={userProfileForCard} onNavigate={onNavigate} />
-          </div>
-        )}
+        {showCard && <div className="px-4 sm:px-8 pt-2"><MemberCard person={userProfileForCard} own={isOwnProfile} /></div>}
 
         <div className="mt-8">
           <Journey name={profile.name} ids={[profile.id, profile.userId]} university={profile.university} city={profile.city} country={profile.country} year={isStudent ? undefined : year} />

@@ -9,7 +9,7 @@ import { googleTrouble, inAppBrowser, passwordTrouble, type LoginTrouble } from 
 import { SearchSelect } from '../components/SearchSelect';
 import { ALL_DIRECTORY_UNIVERSITIES, RAW_DEPARTMENT_CATALOG } from '../data/initialData';
 import { ProfileType, PostReactionType } from '../types';
-import { DigitalIDCard } from '../components/DigitalIDCard';
+import { MemberCard } from '../card/MemberCard';
 import oxfordGothicBanner from '../assets/images/campus_oxford_gothic_1791743675787.jpg';
 import techQuadBanner from '../assets/images/campus_tech_quad_1791743699365.jpg';
 import emeraldHeritageBanner from '../assets/images/campus_heritage_emerald_1791744473729.jpg';
@@ -776,7 +776,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
             {([
               { id: 'overview', label: 'About', count: 0 },
               { id: 'posts', label: 'Posts', count: posts.length },
-              { id: 'digitalid', label: 'ID card', count: 0 },
+              { id: 'digitalid', label: 'Card', count: 0 },
             ] as const).map((tab) => (
               <button
                 key={tab.id}
@@ -826,30 +826,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
               )}
 
 
-          {/* TAB: INTERACTIVE DIGITAL CAMPUS PASS (SMART CARD) */}
-          {activeProfileTab === 'digitalid' && (
-            <div className="space-y-6">
-              <div className="card p-6 sm:p-8 shadow-xl border-soft">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-soft">
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 flex items-center justify-center font-black shadow-xs">
-                      <QrCode className="w-6 h-6 text-amber-700" />
-                    </div>
-                    <div>
-                      <h3 className="text-lg font-black navy">Your alumni ID card</h3>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        Pick a colour, flip it over, or print it.
-                      </p>
-                    </div>
-                  </div>
-</div>
-
-                <div className="mt-6">
-                  <DigitalIDCard userProfile={userProfile} onNavigate={onNavigate} />
-                </div>
-              </div>
-            </div>
-          )}
+          {activeProfileTab === 'digitalid' && <section className="card p-5 sm:p-10" aria-label="Your card"><MemberCard person={userProfile} own /></section>}
 
           {/* ========================================================= */}
           {/* TAB 1: POSTS & CAMPUS FEED (WITH IMAGE & LIVE REACTIONS) */}
