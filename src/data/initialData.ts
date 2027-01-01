@@ -165,28 +165,6 @@ export const RAW_DEPARTMENT_CATALOG = [
 export const INITIAL_ALUMNI: AlumniRecord[] = [
   ...DU_CSE_ALUMNI,
   ...DU_EEE_ALUMNI,
-  {
-    id: 'alumni-nahian-al-mubin',
-    userId: 'admin_nahianalmubin',
-    name: 'Nahian Al Mubin',
-    email: 'nahianalmubin2006@gmail.com',
-    university: 'Bangladesh University of Professionals',
-    department: 'Computer Science & Engineering',
-    batch: '2026',
-    graduationYear: '2026',
-    studentId: '22021001',
-    educationLevel: 'Undergraduate',
-    jobRole: 'Software Developer & Platform Creator',
-    company: 'AlumniSphere',
-    country: 'Bangladesh',
-    city: 'Dhaka',
-    bio: 'Creator of AlumniSphere, connecting university students and graduates across Bangladesh and the global diaspora.',
-    linkedin: 'https://linkedin.com/in/nahianalmubin',
-    isVerified: true,
-    status: 'APPROVED',
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-01T00:00:00.000Z'
-  }
 ];
 
 // Stories come from members and the live headline feed; no placeholder articles.
