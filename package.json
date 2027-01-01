@@ -11,7 +11,7 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test:security": "tsx --test tests/security-rules.test.mjs tests/networking-mentorship.test.mjs tests/news-feed.test.mjs tests/news-ranking.test.mjs tests/name-search.test.mjs tests/members-and-titles.test.mjs tests/opening.test.mjs tests/member.test.mjs tests/login-help.test.mjs tests/geo.test.mjs tests/page-meta.test.mjs tests/community.test.mjs tests/notable-alumni.test.mjs tests/member-types.test.mjs tests/web-link.test.mjs tests/server-security.test.mjs",
-    "test:rules": "tsx --test tests/firestore-rules.emulator.mjs",
+    "test:rules": "tsx --test --test-concurrency=1 tests/firestore-rules.emulator.mjs tests/admin-rules.emulator.mjs",
     "build:site": "tsx scripts/build-news.ts && VITE_SERVERLESS=true vite build && tsx scripts/build-pages.ts"
   },
   "dependencies": {

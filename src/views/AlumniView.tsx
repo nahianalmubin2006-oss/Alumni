@@ -64,7 +64,7 @@ const Pick: React.FC<{ label: string; value: string; empty: string; options: Arr
 );
 
 export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate }) => {
-  const { currentUser, userProfile, isSuperAdmin, isUniversityAdmin } = useAuth();
+  const { currentUser, userProfile, isSuperAdmin } = useAuth();
   const { universities, alumni, allUsers, loadingData } = useData();
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [typed, setTyped] = useState('');
@@ -112,9 +112,9 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate }) => {
       if (person.status && person.status.toUpperCase() !== 'APPROVED') return false;
       // Someone who hid their profile is seen only by themselves and by administrators.
       const isOwner = Boolean(currentUser && (currentUser.uid === person.userId || currentUser.uid === person.id));
-      return person.publicDirectoryVisible !== false || isOwner || isSuperAdmin || isUniversityAdmin;
+      return person.publicDirectoryVisible !== false || isOwner || isSuperAdmin;
     });
-  }, [alumni, allUsers, currentUser, isSuperAdmin, isUniversityAdmin]);
+  }, [alumni, allUsers, currentUser, isSuperAdmin]);
 
   const typeOf = useMemo(() => {
     const own = new Map(universities.filter((u) => u.name && u.type).map((u) => [u.name.toLowerCase(), String(u.type)]));

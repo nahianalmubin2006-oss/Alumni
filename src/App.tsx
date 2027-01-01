@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { DataProvider, useData } from './context/DataContext';
-import { AdminProvider, useAdmin } from './context/AdminContext';
 import { NotFoundView } from './views/NotFoundView';
 import { startTouchLight } from './motion/touchLight';
 import { lazyPage } from './utils/lazyPage';
@@ -35,9 +34,7 @@ const NetworkView = lazyPage(() => import('./views/NetworkView').then((m) => m.N
 const TermsView = lazyPage(() => import('./views/TermsView').then((m) => m.TermsView));
 const WhyView = lazyPage(() => import('./views/WhyView').then((m) => m.WhyView));
 const CreatorView = lazyPage(() => import('./views/CreatorView').then((m) => m.CreatorView));
-const AdminLoginView = lazyPage(() => import('./views/admin/AdminLoginView').then((m) => m.AdminLoginView));
-const AdminDashboardView = lazyPage(() => import('./views/admin/AdminDashboardView').then((m) => m.AdminDashboardView));
-const InstitutionAdminDashboardView = lazyPage(() => import('./views/admin/InstitutionAdminDashboardView').then((m) => m.InstitutionAdminDashboardView));
+const AdminApp = lazyPage(() => import('./admin/AdminApp').then((m) => m.AdminApp));
 
 const ShelfView = lazyPage(() => import('./views/ShelfView').then((m) => m.ShelfView));
 const CommunityView = lazyPage(() => import('./views/CommunityView').then((m) => m.CommunityView));
@@ -159,16 +156,16 @@ const MaintenanceGate: React.FC<{ allow: boolean; children: React.ReactNode }> =
   );
 };
 
-const AdminDashboardRouter: React.FC<{
-  onNavigatePublic: () => void;
-  onLogoutSuccess: () => void;
-  onBack?: () => void;
-}> = (props) => {
-  const { adminUser } = useAdmin();
-  if (adminUser?.role === 'UNIVERSITY_ADMIN' || adminUser?.role === 'DEPARTMENT_ADMIN') {
-    return <InstitutionAdminDashboardView onNavigatePublic={props.onNavigatePublic} onLogoutSuccess={props.onLogoutSuccess} />;
-  }
-  return <AdminDashboardView {...props} />;
+/** News from the owner of the site, until they take it away or the visitor does. */
+const Announcement: React.FC = () => {
+  const { platformSettings: { announcement, announcementLink } } = useData();
+  const [closed, setClosed] = useState(() => { try { return sessionStorage.getItem('line-closed') || ''; } catch { return ''; } });
+  if (!announcement || closed === announcement) return null;
+  const close = () => { setClosed(announcement); try { sessionStorage.setItem('line-closed', announcement); } catch { /* it comes back with the next visit */ } };
+  const link = announcementLink || '';
+  return (
+    <p className="site-line"><span>{/^(\/(?!\/)|https?:\/\/)/.test(link) ? <a href={link}>{announcement}</a> : announcement}</span><button type="button" onClick={close} aria-label="Close this line">×</button></p>
+  );
 };
 
 export default function App() {
@@ -329,7 +326,7 @@ export default function App() {
   useEffect(() => {
     // Seed initial history state
     if (!window.history.state?.page) {
-      window.history.replaceState({ page: initial.page, params: initial.params }, '', window.location.pathname + window.location.search);
+      window.history.replaceState({ page: initial.page, params: initial.params }, '', window.location.pathname + window.location.search + window.location.hash);
     }
 
     const handlePopState = (event: PopStateEvent) => {
@@ -352,36 +349,12 @@ export default function App() {
   // ISOLATED ADMIN PORTAL ROUTING
   // ==========================================
 
-  // Admin Login route: /admin/login or /admin
-  if (currentPage === 'admin-login' || currentPage === 'admin') {
+  // One panel for every kind of administrator. It signs people in by itself when that is needed.
+  if (currentPage === 'admin-login' || currentPage === 'admin' || currentPage === 'admin-dashboard') {
     return (
       <AuthProvider>
         <DataProvider>
-          <AdminProvider>
-            <AdminLoginView
-              onNavigatePublic={() => handleNavigate('home')}
-              onLoginSuccess={() => handleNavigate('admin-dashboard')}
-              onBack={handleBack}
-            />
-          </AdminProvider>
-        </DataProvider>
-      </AuthProvider>
-    );
-  }
-
-  // Admin Dashboard route: /admin/dashboard
-  // Access is strictly verified by server-side Admin Auth Check
-  if (currentPage === 'admin-dashboard') {
-    return (
-      <AuthProvider>
-        <DataProvider>
-          <AdminProvider>
-            <AdminDashboardRouter
-              onNavigatePublic={() => handleNavigate('home')}
-              onLogoutSuccess={() => handleNavigate('admin-login')}
-              onBack={handleBack}
-            />
-          </AdminProvider>
+          <AdminApp onNavigate={handleNavigate} />
         </DataProvider>
       </AuthProvider>
     );
@@ -396,6 +369,7 @@ export default function App() {
         <MaintenanceGate allow={currentPage === 'account'}>
         <div className="min-h-screen flex flex-col justify-between">
           <div>
+            <Announcement />
             <Navbar
               currentPage={currentPage}
               onNavigate={handleNavigate}

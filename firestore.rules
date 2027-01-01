@@ -36,27 +36,80 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
-    function isUniversityAdmin(uni) {
-      return isSuperAdmin() || (
-        hasUserProfile()
+    // ---------- The four kinds of administrator ----------
+    // The owner is known by address (isSuperAdmin). The other three have a page in "admins" that only
+    // people above them can write. What a member's own profile says about roles counts for nothing.
+
+    function plain(text) {
+      return text.lower().replace('&', 'and').replace('[^a-z0-9]', '');
+    }
+
+    function seatId(uni, dept) {
+      return plain(uni) + '-' + plain(dept);
+    }
+
+    function isAdminUser() {
+      return isSignedIn()
         && request.auth.token.email_verified == true
-        && getUserData().role == 'UNIVERSITY_ADMIN'
-        && getUserData().assignedUniversity == uni
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && myAdmin().email == request.auth.token.email
+        && !(getUserData().get('status', '') in ['SUSPENDED', 'REJECTED']);
+    }
+
+    function myAdmin() {
+      return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data;
+    }
+
+    // The owner, or a co-admin who was given this kind of work.
+    function isStaff(work) {
+      return isSuperAdmin() || (
+        isAdminUser() && myAdmin().role == 'CO_ADMIN' && myAdmin().can.get(work, false) == true
       );
+    }
+
+    // "Law & Justice" and "Law and Justice" are one department.
+    function isSameName(a, b) {
+      return a == b || plain(a) == plain(b);
+    }
+
+    function leadsUniversity(uni) {
+      return isAdminUser() && myAdmin().role == 'UNIVERSITY_ADMIN' && isSameName(myAdmin().university, uni);
+    }
+
+    function leadsDepartment(uni, dept) {
+      return isAdminUser() && myAdmin().role == 'DEPARTMENT_ADMIN'
+        && isSameName(myAdmin().university, uni) && isSameName(myAdmin().department, dept);
+    }
+
+    // A department with its own admin is closed to the university's admin until that person opens it.
+    function departmentIsOpen(uni, dept) {
+      return !exists(/databases/$(database)/documents/departmentSeats/$(seatId(uni, dept)))
+        || get(/databases/$(database)/documents/departmentSeats/$(seatId(uni, dept))).data.open == true;
+    }
+
+    function isUniversityAdmin(uni) {
+      return isStaff('content') || leadsUniversity(uni);
     }
 
     function isDepartmentAdmin(uni, dept) {
-      return isSuperAdmin() || isUniversityAdmin(uni) || (
-        hasUserProfile()
-        && request.auth.token.email_verified == true
-        && getUserData().role == 'DEPARTMENT_ADMIN'
-        && getUserData().assignedUniversity == uni
-        && getUserData().assignedDepartment == dept
-      );
+      return isStaff('content')
+        || leadsDepartment(uni, dept)
+        || (leadsUniversity(uni) && departmentIsOpen(uni, dept));
     }
 
     function canManageDirectory(uni, dept) {
-      return isSuperAdmin() || isUniversityAdmin(uni) || isDepartmentAdmin(uni, dept);
+      return isDepartmentAdmin(uni, dept);
+    }
+
+    // Making or removing an administrator asks for a sign-in from the last half hour,
+    // so that an unlocked computer is not enough.
+    function signedInJustNow() {
+      return request.time.toMillis() - request.auth.token.auth_time * 1000 < 1800000;
+    }
+
+    // Profiles that were written down from public sources and have no account behind them.
+    function hasNoAccount(data) {
+      return data.get('userId', '') == '' || data.userId.matches('usr-.*') || data.userId.matches('admin_.*');
     }
 
     // Suspended and rejected members keep read access to public pages but cannot write anything.
@@ -163,9 +216,61 @@ service cloud.firestore {
         && request.resource.data.createdAt == resource.data.createdAt;
     }
 
-    // User roles and approval status are controlled by Super Admins only.
+    // Nobody closes the owner's account or their own, and only the owner can touch a co-admin's.
+    function mayBeManaged(userId) {
+      return userId != request.auth.uid
+        && resource.data.role != 'SUPER_ADMIN'
+        && !(resource.data.email in [
+          'nahianalmubin2006@gmail.com',
+          'nahianalmubin212528@gmail.com',
+          'nahianalmubin2@gmail.com'
+        ])
+        && (
+          isSuperAdmin()
+          || !exists(/databases/$(database)/documents/admins/$(userId))
+          || get(/databases/$(database)/documents/admins/$(userId)).data.role != 'CO_ADMIN'
+        );
+    }
+
+    // Someone whose account is closed cannot stay an administrator.
+    function onlyStandingChanges() {
+      return changedFields().hasOnly(['status', 'banReason', 'bannedAt', 'bannedBy', 'isVerifiedAlumni', 'updatedAt'])
+        && request.resource.data.status in ['APPROVED', 'SUSPENDED']
+        && shortText(request.resource.data, 'banReason', 500)
+        && (
+          request.resource.data.status == 'APPROVED'
+          || !existsAfter(/databases/$(database)/documents/admins/$(userIdOf()))
+        );
+    }
+
+    function userIdOf() {
+      return resource.data.uid;
+    }
+
+    // A claim that is being approved in this same step, by someone else than the person asking.
+    function claimIsBeingApproved(claimId, uid) {
+      let before = get(/databases/$(database)/documents/profileClaims/$(claimId)).data;
+      return before.status in ['PENDING', 'NEEDS_INFO']
+        && before.requesterId == uid
+        && uid != request.auth.uid
+        && getAfter(/databases/$(database)/documents/profileClaims/$(claimId)).data.status == 'APPROVED';
+    }
+
+    function receivesProfile(userId) {
+      return request.resource.data.get('claimId', '') != resource.data.get('claimId', '')
+        && claimIsBeingApproved(request.resource.data.claimId, userId)
+        && changedFields().hasOnly([
+          'claimId', 'name', 'university', 'department', 'educationLevel', 'graduationYear', 'jobRole',
+          'company', 'country', 'city', 'bio', 'photoUrl', 'linkedin', 'sector', 'specialization', 'degree',
+          'profileType', 'role', 'isVerifiedAlumni', 'updatedAt'
+        ])
+        && request.resource.data.profileType == 'Alumni'
+        && (request.resource.data.role == resource.data.role || (resource.data.role == 'STUDENT' && request.resource.data.role == 'ALUMNI'))
+        && profileSizesAreValid(request.resource.data);
+    }
+
     match /users/{userId} {
-      allow read: if isSuperAdmin() || isOwner(userId);
+      allow read: if isOwner(userId) || isStaff('members') || isStaff('claims') || isStaff('admins');
       allow create: if isOwner(userId)
         && (isSuperAdmin() || registrationsAreOpen())
         && request.resource.data.keys().hasOnly(userProfileFields())
@@ -196,58 +301,93 @@ service cloud.firestore {
             && request.resource.data.get('assignedDepartment', '') == ''
           )
         );
+      // Administrators can close an account or give the badge. What people wrote about themselves stays theirs.
       allow update: if request.resource.data.uid == resource.data.uid
         && request.resource.data.id == resource.data.id
-        && (isSuperAdmin() || (isOwner(userId) && ownerCanEditProfile()));
+        && (
+          (isOwner(userId) && (isSuperAdmin() || ownerCanEditProfile()))
+          || (isStaff('members') && mayBeManaged(userId) && onlyStandingChanges())
+          || (isStaff('claims') && receivesProfile(userId))
+        );
       allow delete: if isSuperAdmin();
     }
 
     // Public directory reads; writes are limited to the responsible admins.
+    function campusTextIsValid(data) {
+      return shortText(data, 'overview', 4000) && shortText(data, 'description', 4000)
+        && shortText(data, 'location', 200) && shortText(data, 'shortName', 40)
+        && shortText(data, 'established', 40) && shortText(data, 'achievements', 2000)
+        && webLink(data, 'website') && webLink(data, 'logoUrl');
+    }
+
     match /universities/{universityId} {
       allow read: if true;
-      allow create: if isSuperAdmin();
-      allow update: if isSuperAdmin() || (
-        isUniversityAdmin(resource.data.name)
-        && request.resource.data.name == resource.data.name
+      allow create, update: if isStaff('content') || (
+        leadsUniversity(request.resource.data.name)
+        // The place follows from the name, so nobody can write over another university.
+        && universityId == 'uni-' + request.resource.data.name.lower().replace('[^a-z0-9]', '-')
+        && request.resource.data.keys().hasOnly(['id', 'name', 'shortName', 'location', 'website', 'overview', 'logoUrl', 'updatedAt', 'type', 'status', 'code', 'verified', 'createdAt'])
+        && (resource == null || changedFields().hasOnly(['shortName', 'location', 'website', 'overview', 'logoUrl', 'updatedAt']))
+        && (resource != null || request.resource.data.keys().hasOnly(['id', 'name', 'shortName', 'location', 'website', 'overview', 'logoUrl', 'updatedAt']))
+        && campusTextIsValid(request.resource.data)
       );
-      allow delete: if isSuperAdmin();
+      allow delete: if isStaff('content');
     }
 
     match /departments/{departmentId} {
       allow read: if true;
-      allow create: if isSuperAdmin() || isUniversityAdmin(request.resource.data.university);
-      allow update: if isSuperAdmin() || (
-        request.resource.data.university == resource.data.university
-        && request.resource.data.name == resource.data.name
-        && (
-          isUniversityAdmin(resource.data.university)
-          || isDepartmentAdmin(resource.data.university, resource.data.name)
-        )
+      allow create: if isStaff('content') || (
+        isDepartmentAdmin(request.resource.data.university, request.resource.data.name)
+        && departmentId == 'dept-' + seatId(request.resource.data.university, request.resource.data.name)
+        && request.resource.data.keys().hasOnly(['id', 'name', 'university', 'group', 'description', 'established', 'website', 'logoUrl', 'status', 'addedBy', 'updatedAt'])
+        && campusTextIsValid(request.resource.data)
       );
-      allow delete: if isSuperAdmin()
-        || isUniversityAdmin(resource.data.university)
-        || isDepartmentAdmin(resource.data.university, resource.data.name);
+      allow update: if isStaff('content') || (
+        isDepartmentAdmin(resource.data.university, resource.data.name)
+        && changedFields().hasOnly(['description', 'established', 'website', 'logoUrl', 'status', 'addedBy', 'updatedAt'])
+        && campusTextIsValid(request.resource.data)
+      );
+      allow delete: if isStaff('content');
     }
 
     match /batches/{batchId} {
       allow read: if true;
-      allow create: if canManageDirectory(
-        request.resource.data.university,
-        request.resource.data.department
-      );
-      allow update: if canManageDirectory(
-        resource.data.university,
-        resource.data.department
-      ) && canManageDirectory(
-        request.resource.data.university,
-        request.resource.data.department
-      ) && request.resource.data.university == resource.data.university;
-      allow delete: if isSuperAdmin();
+      allow create: if canManageDirectory(request.resource.data.university, request.resource.data.department)
+        && (isStaff('content') || batchId == 'batch-' + seatId(request.resource.data.university, request.resource.data.department) + '-' + request.resource.data.year);
+      allow update: if canManageDirectory(resource.data.university, resource.data.department)
+        && request.resource.data.university == resource.data.university
+        && request.resource.data.department == resource.data.department;
+      allow delete: if isStaff('content');
+    }
+
+    // Profiles without an account: whoever looks after that department keeps them right.
+    function unclaimedIsManaged(alumniId) {
+      return hasNoAccount(request.resource.data)
+        && (resource == null || (hasNoAccount(resource.data) && (
+          (resource.data.university == request.resource.data.university && resource.data.department == request.resource.data.department)
+          || canManageDirectory(resource.data.university, resource.data.department)
+        )))
+        && canManageDirectory(request.resource.data.university, request.resource.data.department)
+        && hasNoPrivateDetails(request.resource.data)
+        && profileSizesAreValid(request.resource.data)
+        && request.resource.data.status in ['APPROVED', 'REJECTED']
+        // A made-up entry must not take the place that belongs to an account.
+        && (resource != null || alumniId.matches('[A-Za-z0-9]+-[A-Za-z0-9-]+'));
+    }
+
+    function isHandedOver(alumniId) {
+      return 'claimId' in request.resource.data
+        && isStaff('claims')
+        && (resource == null || hasNoAccount(resource.data))
+        && hasNoPrivateDetails(request.resource.data)
+        && profileSizesAreValid(request.resource.data)
+        && claimIsBeingApproved(request.resource.data.claimId, request.resource.data.userId)
+        && get(/databases/$(database)/documents/profileClaims/$(request.resource.data.claimId)).data.targetAlumniId == alumniId;
     }
 
     match /alumni/{alumniId} {
       allow read: if true;
-      allow create: if isSuperAdmin() || (
+      allow create: if unclaimedIsManaged(alumniId) || isHandedOver(alumniId) || (
         isOwner(request.resource.data.userId)
         && alumniId == request.auth.uid
         && request.resource.data.id == request.auth.uid
@@ -274,18 +414,10 @@ service cloud.firestore {
           'publicDirectoryVisible', 'coverTheme', 'status', 'createdAt', 'updatedAt'
         ])
       );
-      allow update: if isSuperAdmin()
-        || (
-          isUniversityAdmin(resource.data.university)
-          && request.resource.data.university == resource.data.university
-          && request.resource.data.get('userId', '') == resource.data.get('userId', '')
-        )
-        || (
-          isDepartmentAdmin(resource.data.university, resource.data.department)
-          && request.resource.data.university == resource.data.university
-          && request.resource.data.department == resource.data.department
-          && request.resource.data.get('userId', '') == resource.data.get('userId', '')
-        )
+      // Someone with an account writes their own profile. Administrators only hide it or give the badge.
+      allow update: if (isStaff('members') && changedFields().hasOnly(['status', 'isVerified', 'updatedAt']))
+        || unclaimedIsManaged(alumniId)
+        || isHandedOver(alumniId)
         || (
           isOwner(resource.data.get('userId', ''))
           && isActiveMember()
@@ -303,13 +435,20 @@ service cloud.firestore {
           && request.resource.data.status == resource.data.status
         );
       // Owners may leave this list, e.g. when switching between Student and Alumni.
-      allow delete: if isSuperAdmin() || isOwner(resource.data.get('userId', ''));
+      // The row of someone who receives an older profile goes in the same step.
+      allow delete: if isSuperAdmin() || isOwner(resource.data.get('userId', ''))
+        || (isStaff('content') && hasNoAccount(resource.data))
+        || (
+          isStaff('claims') && alumniId == resource.data.userId
+          && getAfter(/databases/$(database)/documents/users/$(alumniId)).data.get('claimId', '')
+            != get(/databases/$(database)/documents/users/$(alumniId)).data.get('claimId', '')
+        );
     }
 
     match /students/{studentId} {
       // Current students are not on public pages; other members can find them after signing in.
       allow read: if isSignedIn();
-      allow create: if isSuperAdmin() || (
+      allow create: if (
         isOwner(request.resource.data.userId)
         && studentId == request.auth.uid
         && request.resource.data.id == request.auth.uid
@@ -323,16 +462,7 @@ service cloud.firestore {
           'status', 'createdAt', 'updatedAt'
         ])
       );
-      allow update: if isSuperAdmin()
-        || (
-          isUniversityAdmin(resource.data.university)
-          && request.resource.data.university == resource.data.university
-        )
-        || (
-          isDepartmentAdmin(resource.data.university, resource.data.department)
-          && request.resource.data.university == resource.data.university
-          && request.resource.data.department == resource.data.department
-        )
+      allow update: if (isStaff('members') && changedFields().hasOnly(['status', 'updatedAt']))
         || (
           isOwner(resource.data.get('userId', ''))
           && isActiveMember()
@@ -351,7 +481,7 @@ service cloud.firestore {
 
     match /news/{newsId} {
       allow read: if true;
-      allow create: if isSuperAdmin() || (
+      allow create: if isStaff('content') || (
         isActiveMember()
         && request.resource.data.authorId == request.auth.uid
         && shortText(request.resource.data, 'title', 300)
@@ -367,7 +497,7 @@ service cloud.firestore {
           || isDepartmentAdmin(request.resource.data.university, request.resource.data.department)
         )
       );
-      allow update: if isSuperAdmin()
+      allow update: if isStaff('content')
         || (
           isUniversityAdmin(resource.data.university)
           && request.resource.data.university == resource.data.university
@@ -393,7 +523,7 @@ service cloud.firestore {
           && request.resource.data.status == resource.data.status
           && request.resource.data.isPermanent == resource.data.isPermanent
         );
-      allow delete: if isSuperAdmin()
+      allow delete: if isStaff('content')
         || isUniversityAdmin(resource.data.university)
         || isDepartmentAdmin(resource.data.university, resource.data.department)
         || (
@@ -404,7 +534,8 @@ service cloud.firestore {
     }
 
     match /changeRequests/{requestId} {
-      allow read: if isSuperAdmin()
+      allow read: if isUniversityAdmin(resource.data.university)
+        || leadsDepartment(resource.data.university, resource.data.department)
         || (isSignedIn() && resource.data.requesterId == request.auth.uid);
       allow create: if isActiveMember()
         && hasUserProfile()
@@ -420,6 +551,7 @@ service cloud.firestore {
         && request.resource.data.requesterId == request.auth.uid
         && request.resource.data.requesterEmail == request.auth.token.email
         && request.resource.data.requesterRole == getUserData().role
+        && request.resource.data.get('university', '') is string && request.resource.data.get('department', '') is string
         && request.resource.data.targetType in ['UNIVERSITY', 'DEPARTMENT', 'NEWS', 'BATCH', 'SETTINGS']
         && request.resource.data.status == 'PENDING'
         && request.resource.data.targetTitle is string
@@ -431,11 +563,16 @@ service cloud.firestore {
         && request.resource.data.get('reason', '') is string
         && request.resource.data.get('reason', '').size() <= 1000;
       // Requesters cannot approve, reject, or rewrite an existing request.
-      allow update, delete: if isSuperAdmin();
+      allow update: if isDepartmentAdmin(resource.data.university, resource.data.department)
+        && (isSuperAdmin() || resource.data.requesterId != request.auth.uid)
+        && resource.data.status == 'PENDING'
+        && changedFields().hasOnly(['status', 'reviewedBy', 'reviewerComment', 'reviewedAt', 'updatedAt'])
+        && request.resource.data.status in ['APPROVED', 'REJECTED'];
+      allow delete: if isStaff('content');
     }
 
     match /verificationRequests/{verificationId} {
-      allow read: if isSuperAdmin()
+      allow read: if isStaff('members')
         || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow create: if isActiveMember()
         && request.resource.data.keys().hasOnly([
@@ -454,57 +591,72 @@ service cloud.firestore {
         && request.resource.data.proofUrl.size() <= 2000
         && request.resource.data.notes is string
         && request.resource.data.notes.size() <= 1000;
-      allow update, delete: if isSuperAdmin();
+      allow update, delete: if isStaff('members');
     }
 
-    // Profile claims can be submitted only by the authenticated claimant.
-    // Only trusted Super Admins may review them; requesters cannot self-approve.
+    // "This is me": someone asks for a profile that was opened for them.
+    // Whoever reviews it can ask a question back, and never decides about their own request.
     match /profileClaims/{claimId} {
-      allow read: if isSuperAdmin()
+      allow read: if isStaff('claims')
         || (isSignedIn() && resource.data.requesterId == request.auth.uid);
       allow create: if isActiveMember()
         && request.auth.token.email_verified == true
-        && request.resource.data.keys().hasOnly([
-          'requesterId', 'requesterName', 'requesterEmail', 'targetAlumniId',
-          'university', 'department', 'studentId', 'graduationYear',
-          'proofUrl', 'notes', 'status', 'createdAt', 'updatedAt'
-        ])
-        && request.resource.data.keys().hasAll([
-          'requesterId', 'requesterName', 'requesterEmail', 'targetAlumniId',
-          'university', 'department', 'studentId', 'graduationYear',
-          'proofUrl', 'notes', 'status', 'createdAt', 'updatedAt'
-        ])
         && hasUserProfile()
-        && request.resource.data.requesterId == request.auth.uid
-        && request.resource.data.requesterEmail == request.auth.token.email
-        && request.resource.data.status == 'PENDING'
-        && request.resource.data.targetAlumniId is string
-        && request.resource.data.targetAlumniId.size() > 0
-        && request.resource.data.proofUrl is string
-        && request.resource.data.proofUrl.matches('https://.*')
-        && request.resource.data.proofUrl.size() <= 2000
-        && request.resource.data.notes is string
-        && request.resource.data.notes.size() <= 1000
-        && exists(/databases/$(database)/documents/alumni/$(request.resource.data.targetAlumniId))
-        && get(/databases/$(database)/documents/alumni/$(request.resource.data.targetAlumniId)).data.get('userId', '') == ''
-        && (
-          get(/databases/$(database)/documents/alumni/$(request.resource.data.targetAlumniId)).data.get('email', '') == request.auth.token.email
-          || (
-            getUserData().get('studentId', '') is string
-            && getUserData().get('studentId', '') != ''
-            && getUserData().get('studentId', '') == get(/databases/$(database)/documents/alumni/$(request.resource.data.targetAlumniId)).data.get('studentId', '')
+        && claimId == request.auth.uid + '_' + request.resource.data.targetAlumniId
+        && claimIsValid(request.resource.data)
+        && targetIsFree(request.resource.data.targetAlumniId);
+      allow update: if (
+          isStaff('claims')
+          && resource.data.status in ['PENDING', 'NEEDS_INFO']
+          && resource.data.requesterId != request.auth.uid
+          && changedFields().hasOnly(['status', 'question', 'reviewedBy', 'reviewerComment', 'updatedAt'])
+          && shortText(request.resource.data, 'question', 1000)
+          && shortText(request.resource.data, 'reviewerComment', 1000)
+          && (
+            request.resource.data.status in ['NEEDS_INFO', 'REJECTED']
+            || (
+              // Approving and handing over happen together or not at all.
+              request.resource.data.status == 'APPROVED'
+              && getAfter(/databases/$(database)/documents/alumni/$(resource.data.targetAlumniId)).data.userId == resource.data.requesterId
+            )
           )
         )
-        && request.resource.data.university == get(/databases/$(database)/documents/alumni/$(request.resource.data.targetAlumniId)).data.university
-        && request.resource.data.department == get(/databases/$(database)/documents/alumni/$(request.resource.data.targetAlumniId)).data.department
-        && request.resource.data.studentId == get(/databases/$(database)/documents/alumni/$(request.resource.data.targetAlumniId)).data.get('studentId', '');
-      allow update: if isSuperAdmin()
-        && resource.data.status == 'PENDING'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'status', 'updatedAt', 'reviewedBy', 'reviewerComment'
+        || (
+          isActiveMember()
+          && resource.data.requesterId == request.auth.uid
+          && resource.data.status == 'NEEDS_INFO'
+          && changedFields().hasOnly(['answer', 'status', 'updatedAt'])
+          && request.resource.data.status == 'PENDING'
+          && shortText(request.resource.data, 'answer', 2000)
+        );
+      // Evidence does not have to stay here once it has been read.
+      allow delete: if isSuperAdmin()
+        || (isSignedIn() && resource.data.requesterId == request.auth.uid && resource.data.status != 'APPROVED');
+    }
+
+    function claimIsValid(data) {
+      return data.keys().hasOnly([
+          'requesterId', 'requesterName', 'requesterEmail', 'targetAlumniId', 'targetName',
+          'university', 'department', 'graduationYear', 'proofUrl', 'contact', 'notes',
+          'status', 'createdAt', 'updatedAt'
         ])
-        && request.resource.data.status in ['APPROVED', 'REJECTED'];
-      allow delete: if false;
+        && data.requesterId == request.auth.uid
+        && data.requesterName == getUserData().name
+        && data.requesterEmail == request.auth.token.email
+        && data.status == 'PENDING'
+        && data.targetAlumniId is string && data.targetAlumniId.matches('[A-Za-z0-9_-]{2,120}')
+        && data.targetName is string && data.targetName.size() <= 200
+        && shortText(data, 'university', 200) && shortText(data, 'department', 200)
+        && shortText(data, 'graduationYear', 10) && shortText(data, 'contact', 200)
+        && data.proofUrl is string && data.proofUrl.size() <= 2000
+        && (data.proofUrl == '' || data.proofUrl.matches('https://.*'))
+        && data.notes is string && data.notes.size() >= 20 && data.notes.size() <= 2000
+        && shortText(data, 'createdAt', 40) && shortText(data, 'updatedAt', 40);
+    }
+
+    function targetIsFree(target) {
+      return !exists(/databases/$(database)/documents/alumni/$(target))
+        || hasNoAccount(get(/databases/$(database)/documents/alumni/$(target)).data);
     }
 
     match /notifications/{notificationId} {
@@ -513,6 +665,7 @@ service cloud.firestore {
         || (isSignedIn() && resource.data.recipientId == 'ADMIN' && isSuperAdmin());
       allow create: if isSuperAdmin() || (
         isActiveMember()
+        && request.resource.data.read == false
         && shortText(request.resource.data, 'title', 200)
         && shortText(request.resource.data, 'message', 1500)
         // Only pages of this site: a notification must not send people to someone else's address.
@@ -526,6 +679,7 @@ service cloud.firestore {
           request.resource.data.recipientId == request.auth.uid
           || request.resource.data.recipientId == 'ADMIN'
           || request.resource.data.type in ['CONNECTION', 'MENTORSHIP']
+          || isAdminUser()
         )
       );
       allow update: if isSuperAdmin() || (
@@ -537,9 +691,9 @@ service cloud.firestore {
         || (isSignedIn() && resource.data.recipientId == request.auth.uid);
     }
 
+    // Requests, notes and messages are between two people. No administrator can open them, the owner included.
     match /connectionRequests/{requestId} {
-      allow read: if isSuperAdmin()
-        || (isSignedIn() && (resource.data.senderId == request.auth.uid || resource.data.recipientId == request.auth.uid));
+      allow read: if (isSignedIn() && (resource.data.senderId == request.auth.uid || resource.data.recipientId == request.auth.uid));
       allow create: if isActiveMember()
         && request.resource.data.senderName == getUserData().name
         && request.resource.data.senderRole == getUserData().role
@@ -557,8 +711,7 @@ service cloud.firestore {
         ])
         && request.resource.data.get('message', '') is string
         && request.resource.data.get('message', '').size() <= 500;
-      allow update: if isSuperAdmin()
-        || (
+      allow update: if (
           isSignedIn()
           && resource.data.recipientId == request.auth.uid
           && resource.data.status == 'PENDING'
@@ -598,7 +751,6 @@ service cloud.firestore {
             )
           )
         );
-      allow delete: if isSuperAdmin();
 
       // Messages belong to the two people alone. Not even the owner of the site reads them here.
       match /messages/{messageId} {
@@ -618,8 +770,7 @@ service cloud.firestore {
     }
 
     match /mentorshipRequests/{requestId} {
-      allow read: if isSuperAdmin()
-        || (isSignedIn() && (resource.data.studentId == request.auth.uid || resource.data.mentorId == request.auth.uid));
+      allow read: if (isSignedIn() && (resource.data.studentId == request.auth.uid || resource.data.mentorId == request.auth.uid));
       allow create: if isActiveMember()
         && request.resource.data.studentName == getUserData().name
         && request.resource.data.studentRole == getUserData().role
@@ -640,8 +791,7 @@ service cloud.firestore {
         && request.resource.data.message is string
         && request.resource.data.message.size() >= 10
         && request.resource.data.message.size() <= 2000;
-      allow update: if isSuperAdmin()
-        || (
+      allow update: if (
           isSignedIn()
           && resource.data.mentorId == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'feedback', 'updatedAt', 'respondedAt'])
@@ -659,21 +809,111 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
           && request.resource.data.status == 'CANCELLED'
         );
-      allow delete: if isSuperAdmin();
     }
 
+    // What administrators did. Signed by whoever did it, at the time of the server, and never changed.
     match /auditLogs/{logId} {
-      allow read: if isSuperAdmin();
-      // Audit entries are privileged records; client-authored audit rows are not trusted.
-      // Server-side administrative mutations write their audit trail separately.
-      allow create: if isSuperAdmin();
+      allow read: if isSuperAdmin()
+        || (isStaff('admins') && resource.data.actorRole in ['UNIVERSITY_ADMIN', 'DEPARTMENT_ADMIN']);
+      allow create: if (isSuperAdmin() || isAdminUser())
+        && request.resource.data.keys().hasOnly(['actorId', 'actorName', 'actorEmail', 'actorRole', 'action', 'targetType', 'targetId', 'targetName', 'details', 'university', 'at', 'createdAt'])
+        && request.resource.data.actorId == request.auth.uid
+        && request.resource.data.actorEmail == request.auth.token.email
+        && (
+          (isSuperAdmin() && request.resource.data.actorRole == 'SUPER_ADMIN')
+          || (!isSuperAdmin() && request.resource.data.actorRole == myAdmin().role)
+        )
+        && request.resource.data.at == request.time
+        && shortText(request.resource.data, 'details', 1000)
+        && shortText(request.resource.data, 'targetName', 200)
+        && shortText(request.resource.data, 'action', 60);
       allow update, delete: if false;
     }
 
-    match /adminAssignments/{assignmentId} {
-      allow read: if isSuperAdmin()
-        || (isSignedIn() && resource.data.userId == request.auth.uid);
-      allow create, update, delete: if isSuperAdmin();
+    // ---------- Who is an administrator ----------
+
+    // The owner looks after everyone; a co-admin with that work only after the two below.
+    function maySeat(role) {
+      return (isSuperAdmin() && role in ['CO_ADMIN', 'UNIVERSITY_ADMIN', 'DEPARTMENT_ADMIN'])
+        || (isStaff('admins') && role in ['UNIVERSITY_ADMIN', 'DEPARTMENT_ADMIN']);
+    }
+
+    function workListIsValid(data) {
+      return data.can is map
+        && data.can.keys().hasOnly(['members', 'claims', 'community', 'content', 'admins'])
+        && (data.role == 'CO_ADMIN' || data.can.size() == 0);
+    }
+
+    match /admins/{userId} {
+      allow read: if isOwner(userId)
+        || isSuperAdmin()
+        || (isStaff('admins') && resource.data.role in ['UNIVERSITY_ADMIN', 'DEPARTMENT_ADMIN'])
+        || (resource.data.role == 'DEPARTMENT_ADMIN' && leadsUniversity(resource.data.university));
+      allow create: if maySeat(request.resource.data.role)
+        && signedInJustNow()
+        && userId != request.auth.uid
+        && request.resource.data.keys().hasOnly(['userId', 'name', 'email', 'role', 'university', 'department', 'can', 'addedBy', 'createdAt', 'updatedAt'])
+        && request.resource.data.userId == userId
+        && request.resource.data.addedBy == request.auth.uid
+        && request.resource.data.email == get(/databases/$(database)/documents/users/$(userId)).data.email
+        && get(/databases/$(database)/documents/users/$(userId)).data.status == 'APPROVED'
+        && workListIsValid(request.resource.data)
+        && request.resource.data.university is string && request.resource.data.department is string
+        && (request.resource.data.role != 'UNIVERSITY_ADMIN' || (request.resource.data.university != '' && request.resource.data.department == ''))
+        && (request.resource.data.role != 'DEPARTMENT_ADMIN' || (
+          request.resource.data.university != '' && request.resource.data.department != ''
+          && getAfter(/databases/$(database)/documents/departmentSeats/$(seatId(request.resource.data.university, request.resource.data.department))).data.userId == userId
+        ));
+      // A co-admin's list of work can change. Another role or another campus means removing and adding again.
+      allow update: if isSuperAdmin() && signedInJustNow()
+        && resource.data.role == 'CO_ADMIN'
+        && changedFields().hasOnly(['can', 'updatedAt'])
+        && workListIsValid(request.resource.data);
+      allow delete: if signedInJustNow()
+        && maySeat(resource.data.role)
+        && userId != request.auth.uid
+        && (resource.data.role != 'DEPARTMENT_ADMIN'
+          || !existsAfter(/databases/$(database)/documents/departmentSeats/$(seatId(resource.data.university, resource.data.department))));
+    }
+
+    // One department, one admin. This page also says whether the university's admin may edit there.
+    match /departmentSeats/{seat} {
+      allow read: if isSuperAdmin() || isAdminUser();
+      allow create: if isStaff('admins') && signedInJustNow()
+        && request.resource.data.keys().hasOnly(['userId', 'name', 'university', 'department', 'open', 'updatedAt'])
+        && request.resource.data.open == false
+        && seat == seatId(request.resource.data.university, request.resource.data.department)
+        && getAfter(/databases/$(database)/documents/admins/$(request.resource.data.userId)).data.role == 'DEPARTMENT_ADMIN'
+        && getAfter(/databases/$(database)/documents/admins/$(request.resource.data.userId)).data.university == request.resource.data.university
+        && getAfter(/databases/$(database)/documents/admins/$(request.resource.data.userId)).data.department == request.resource.data.department;
+      allow update: if leadsDepartment(resource.data.university, resource.data.department)
+        && resource.data.userId == request.auth.uid
+        && changedFields().hasOnly(['open', 'updatedAt'])
+        && request.resource.data.open is bool;
+      allow delete: if isStaff('admins') && signedInJustNow()
+        && !existsAfter(/databases/$(database)/documents/admins/$(resource.data.userId));
+    }
+
+    // What a university's admin would like to change in a department that has its own admin.
+    match /departmentEdits/{editId} {
+      allow read: if isStaff('content')
+        || leadsUniversity(resource.data.university)
+        || leadsDepartment(resource.data.university, resource.data.department);
+      allow create: if leadsUniversity(request.resource.data.university)
+        && request.resource.data.keys().hasOnly(['university', 'department', 'changes', 'note', 'byId', 'byName', 'status', 'createdAt'])
+        && request.resource.data.byId == request.auth.uid
+        && request.resource.data.status == 'PENDING'
+        && request.resource.data.department is string && request.resource.data.department.size() <= 200
+        && shortText(request.resource.data, 'byName', 120) && shortText(request.resource.data, 'note', 500)
+        && shortText(request.resource.data, 'createdAt', 40)
+        && request.resource.data.changes is map
+        && request.resource.data.changes.keys().hasOnly(['description', 'established', 'website', 'logoUrl'])
+        && campusTextIsValid(request.resource.data.changes);
+      allow update: if leadsDepartment(resource.data.university, resource.data.department)
+        && resource.data.status == 'PENDING'
+        && changedFields().hasOnly(['status'])
+        && request.resource.data.status in ['ACCEPTED', 'DECLINED'];
+      allow delete: if isSignedIn() && resource.data.byId == request.auth.uid && resource.data.status == 'PENDING';
     }
 
     match /platformSettings/{settingId} {
@@ -696,8 +936,7 @@ service cloud.firestore {
         && request.resource.data.content is string
         && request.resource.data.content.size() <= 5000;
       // Content edits are owner-only; reactions can be changed without granting edit rights.
-      allow update: if isSuperAdmin()
-        || (
+      allow update: if (
           isSignedIn()
           && resource.data.userId == request.auth.uid
           && isActiveMember()
@@ -719,7 +958,7 @@ service cloud.firestore {
           && request.resource.data.reactions is map
           && request.resource.data.reactions.keys().hasOnly(['like', 'love', 'scholar', 'insightful', 'celebrate'])
         );
-      allow delete: if isSuperAdmin()
+      allow delete: if isStaff('community')
         || (isSignedIn() && resource.data.userId == request.auth.uid);
     }
 
@@ -791,41 +1030,41 @@ service cloud.firestore {
 
     // Anyone can read these. New ones wait for an administrator, because scams would hide here first.
     match /events/{entryId} {
-      allow read: if resource.data.status == 'PUBLISHED' || isMine() || isSuperAdmin();
+      allow read: if resource.data.status == 'PUBLISHED' || isMine() || isStaff('community');
       allow create: if hasHonestId(entryId)
         && entryIsValid(request.resource.data, ['startsAt', 'isOnline', 'place', 'link'])
         && request.resource.data.startsAt is string && request.resource.data.startsAt.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}')
         && shortText(request.resource.data, 'place', 200)
-        && (request.resource.data.status == 'PENDING' || isSuperAdmin());
-      allow update: if isSuperAdmin() || joinsEntry() || closesOwnEntry();
-      allow delete: if isSuperAdmin() || isMine();
+        && (request.resource.data.status == 'PENDING' || isStaff('community'));
+      allow update: if isStaff('community') || joinsEntry() || closesOwnEntry();
+      allow delete: if isStaff('community') || isMine();
     }
 
     match /jobs/{entryId} {
-      allow read: if resource.data.status == 'PUBLISHED' || isMine() || isSuperAdmin();
+      allow read: if resource.data.status == 'PUBLISHED' || isMine() || isStaff('community');
       allow create: if hasHonestId(entryId)
         && entryIsValid(request.resource.data, ['company', 'place', 'link', 'jobType', 'canRefer', 'closesOn'])
         && request.resource.data.company is string && request.resource.data.company.size() <= 160
         && shortText(request.resource.data, 'place', 200) && shortText(request.resource.data, 'jobType', 40)
         && shortText(request.resource.data, 'closesOn', 10)
-        && (request.resource.data.status == 'PENDING' || isSuperAdmin());
-      allow update: if isSuperAdmin() || closesOwnEntry();
-      allow delete: if isSuperAdmin() || isMine();
+        && (request.resource.data.status == 'PENDING' || isStaff('community'));
+      allow update: if isStaff('community') || closesOwnEntry();
+      allow delete: if isStaff('community') || isMine();
     }
 
     match /questions/{entryId} {
-      allow read: if resource.data.status == 'PUBLISHED' || isMine() || isSuperAdmin();
+      allow read: if resource.data.status == 'PUBLISHED' || isMine() || isStaff('community');
       allow create: if hasHonestId(entryId)
         && entryIsValid(request.resource.data, ['topic'])
         && shortText(request.resource.data, 'topic', 40)
         && request.resource.data.status == 'PUBLISHED';
-      allow update: if isSuperAdmin() || joinsEntry();
-      allow delete: if isSuperAdmin() || isMine();
+      allow update: if isStaff('community') || joinsEntry();
+      allow delete: if isStaff('community') || isMine();
     }
 
     // Old photos show other people too, so they stay among members.
     match /memories/{entryId} {
-      allow read: if isSuperAdmin() || (isActiveMember() && resource.data.status == 'PUBLISHED') || isMine();
+      allow read: if isStaff('community') || (isActiveMember() && resource.data.status == 'PUBLISHED') || isMine();
       allow create: if hasHonestId(entryId)
         && entryIsValid(request.resource.data, ['year', 'imageUrl'])
         && shortText(request.resource.data, 'year', 4)
@@ -836,28 +1075,28 @@ service cloud.firestore {
           && request.resource.data.imageUrl.matches('data:image/jpeg;base64,.*')
         ))
         && request.resource.data.status == 'PUBLISHED';
-      allow update: if isSuperAdmin() || joinsEntry();
-      allow delete: if isSuperAdmin() || isMine();
+      allow update: if isStaff('community') || joinsEntry();
+      allow delete: if isStaff('community') || isMine();
     }
 
     match /{kind}/{entryId}/answers/{answerId} {
-      allow read: if kind in ['events', 'questions'] || (kind == 'memories' && isActiveMember()) || isSuperAdmin();
+      allow read: if kind in ['events', 'questions'] || (kind == 'memories' && isActiveMember()) || isStaff('community');
       allow create: if kind in ['events', 'questions', 'memories']
         && answerIsValid(request.resource.data)
         && get(/databases/$(database)/documents/$(kind)/$(entryId)).data.status == 'PUBLISHED';
       // Whoever asked can also clear the answers, which happens when the question itself goes.
-      allow delete: if isSuperAdmin() || isMine()
+      allow delete: if isStaff('community') || isMine()
         || (isSignedIn() && kind in ['events', 'questions', 'memories'] && get(/databases/$(database)/documents/$(kind)/$(entryId)).data.authorId == request.auth.uid);
     }
 
     match /reports/{reportId} {
-      allow read, delete: if isSuperAdmin();
+      allow read, delete: if isStaff('community');
       allow create, update: if isActiveMember()
         && request.resource.data.byId == request.auth.uid
-        && reportId.matches('.{1,60}_' + request.auth.uid)
+        && reportId.matches('.{1,130}_' + request.auth.uid)
         && request.resource.data.keys().hasOnly(['kind', 'entryId', 'answerId', 'title', 'reason', 'byId', 'createdAt'])
-        && request.resource.data.kind in ['events', 'jobs', 'questions', 'memories']
-        && shortText(request.resource.data, 'entryId', 60) && shortText(request.resource.data, 'answerId', 60)
+        && request.resource.data.kind in ['events', 'jobs', 'questions', 'memories', 'members']
+        && shortText(request.resource.data, 'entryId', 130) && shortText(request.resource.data, 'answerId', 60)
         && shortText(request.resource.data, 'title', 200) && shortText(request.resource.data, 'reason', 500)
         && shortText(request.resource.data, 'createdAt', 40);
     }

@@ -59,8 +59,6 @@ interface AuthContextType {
   loading: boolean;
   effectiveRole: Role;
   isSuperAdmin: boolean;
-  isUniversityAdmin: boolean;
-  isDepartmentAdmin: boolean;
   simulatedRole: Role | null;
   setSimulatedRole: (role: Role | null) => void;
   loginWithEmail: (email: string, password: string) => Promise<void>;
@@ -178,7 +176,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const snap = await getDoc(userDocRef);
     if (snap.exists()) {
       const data = snap.data() as UserProfile;
-      if (data.status === 'SUSPENDED' || data.status === 'REJECTED') throw new Error(BLOCKED_MESSAGE);
+      if (data.status === 'SUSPENDED' || data.status === 'REJECTED') {
+        const reason = (data as { banReason?: string }).banReason;
+        throw new Error(reason ? `This account is closed. Reason: ${reason}. Write to us if this is a mistake.` : BLOCKED_MESSAGE);
+      }
 
       // The account existed without a university, and the sign-up form has just supplied one.
       if (!data.university && pending?.university && pending.department && pending.profileType) {
@@ -354,7 +355,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const logout = async () => {
     // The next person on this computer must not find messages or connections.
     ['alumnisphere_connections_cache', 'alumnisphere_mentorship_cache'].forEach((key) => localStorage.removeItem(key));
-    sessionStorage.removeItem('alumniSphereAdminToken');
     try {
       await signOut(auth);
     } catch (e) {}
@@ -441,8 +441,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Role calculations
   const isSuperAdmin = isTrustedSuperAdmin(currentUser);
-  const isUniversityAdmin = isSuperAdmin || userProfile?.role === 'UNIVERSITY_ADMIN';
-  const isDepartmentAdmin = isSuperAdmin || userProfile?.role === 'DEPARTMENT_ADMIN';
 
   return (
     <AuthContext.Provider
@@ -452,8 +450,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         loading,
         effectiveRole,
         isSuperAdmin,
-        isUniversityAdmin,
-        isDepartmentAdmin,
         simulatedRole,
         setSimulatedRole,
         loginWithEmail,

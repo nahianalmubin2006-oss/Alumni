@@ -27,6 +27,8 @@ import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
 import { AlumniRecord, UserProfile, MentorshipTopic } from '../types';
 import { MemberBadge } from '../components/MemberBadge';
+import { ClaimButton } from '../components/ClaimProfile';
+import { ReportPerson } from '../components/ReportPerson';
 import { DigitalIDCard } from '../components/DigitalIDCard';
 
 interface AlumniProfileViewProps {
@@ -67,7 +69,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
     getConnectionStatusWith,
     getMentorshipStatusWith,
   } = useData();
-  const { currentUser, userProfile, isSuperAdmin, isUniversityAdmin } = useAuth();
+  const { currentUser, userProfile, isSuperAdmin } = useAuth();
 
   // Find alumni record or generate rich fallback profile with live synchronization
   const profile: AlumniRecord = useMemo(() => {
@@ -481,7 +483,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  const isProfilePrivate = profile.publicDirectoryVisible === false && !isOwnProfile && !isSuperAdmin && !isUniversityAdmin;
+  const isProfilePrivate = profile.publicDirectoryVisible === false && !isOwnProfile && !isSuperAdmin;
 
   if (isProfilePrivate) {
     return (
@@ -549,6 +551,13 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
           </button>
         </div>
       </div>
+
+      {!isOwnProfile && !isStudent && !hasJoined(profile) && (
+        <aside className="claim-line">
+          <p><b>Is this you?</b> We opened this profile from public sources. Ask for it, and it is yours to change.</p>
+          <ClaimButton target={{ id: profile.id, name: profile.name, university: profile.university, department: profile.department, graduationYear: String(profile.graduationYear || '').slice(0, 10) }} onNavigate={onNavigate} />
+        </aside>
+      )}
 
       {/* Primary Profile Card with Restrained Premium Campus Cover Banner */}
       <div className="card overflow-hidden bg-white shadow-xl border border-slate-200/80 rounded-3xl">
@@ -885,9 +894,8 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
         </div>
       </div>
 
-      {/* ========================================================= */}
-      {/* 1. SEND CONNECTION REQUEST MODAL */}
-      {/* ========================================================= */}
+      {!isOwnProfile && hasJoined(profile) && <ReportPerson person={{ id: profile.id, name: profile.name }} />}
+
       {/* ========================================================= */}
       {/* 1. REAL CONNECTION REQUEST MODAL */}
       {/* ========================================================= */}

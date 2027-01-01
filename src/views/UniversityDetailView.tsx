@@ -102,12 +102,7 @@ export const UniversityDetailView: React.FC<UniversityDetailViewProps> = ({ univ
     ['Batches', batchTotal ? <CountUp value={batchTotal} /> : ''],
   ];
 
-  // Institutional authorization: Super Admins or assigned University Admins can propose changes
-  const isThisUniAdmin = Boolean(
-    isSuperAdmin ||
-    (userProfile?.role === 'UNIVERSITY_ADMIN' &&
-      (userProfile.assignedUniversity || userProfile.university)?.toLowerCase().trim() === (universityName || '').toLowerCase().trim())
-  );
+  const isThisUniAdmin = isSuperAdmin;
 
   const handleProposeChanges = async (e: React.FormEvent) => {
     e.preventDefault();

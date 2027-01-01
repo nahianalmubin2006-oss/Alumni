@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
+import { ClaimButton } from './ClaimProfile';
 import { AutoMore } from './AutoMore';
 import { CountUp } from '../motion/CountUp';
 import { useDrift, useTypedExamples } from '../motion/motion';
@@ -198,6 +199,7 @@ export const NotableList: React.FC<NotableListProps> = ({ people, loading, unive
                   {p.linkedin && <a href={p.linkedin} target="_blank" rel="noopener noreferrer" className="hover:underline">LinkedIn</a>}
                   <a href={p.wikipedia} target="_blank" rel="noopener noreferrer" className="hover:underline">Wikipedia</a>
                   {p.website && <a href={p.website} target="_blank" rel="noopener noreferrer" className="hover:underline">Website</a>}
+                  <ClaimButton target={{ id: `notable-${p.id}`, name: p.name, university: university || p.universities[0] || '', department: p.studied?.[university || p.universities[0]]?.slice(0, 200) || '', graduationYear: '' }} onNavigate={onNavigate} from={{ page: 'notableAlumni' }} className="text-slate-500 hover:underline cursor-pointer" />
                 </p>
               </div>
             </li>

@@ -3,7 +3,7 @@ import {
   type QueryConstraint,
 } from 'firebase/firestore';
 import { auth, db } from '../firebase';
-import type { AppNotification, UserProfile } from '../types';
+import type { AppNotification, NewsArticle, UserProfile } from '../types';
 import { newId, WAITS, type Answer, type Entry, type Kind } from './types';
 
 export const NAMES: Record<Kind, string> = { events: 'event', jobs: 'job', questions: 'question', memories: 'memory' };
@@ -110,9 +110,15 @@ export const report = (entry: Entry, uid: string, reason: string, answer?: Answe
     kind: entry.kind, entryId: entry.id, answerId: answer?.id || '', title: (answer?.text || entry.title).slice(0, 200), reason: reason.trim().slice(0, 500), byId: uid, createdAt: new Date().toISOString(),
   });
 
-/* ---------- For the site owner ---------- */
+/** Someone looks wrong: made-up details, or a name that is not theirs. */
+export const reportPerson = (person: { id: string; name: string }, uid: string, reason: string) =>
+  setDoc(doc(db, 'reports', `${person.id}_${uid}`), {
+    kind: 'members', entryId: person.id, answerId: '', title: person.name.slice(0, 200), reason: reason.trim().slice(0, 500), byId: uid, createdAt: new Date().toISOString(),
+  });
 
-export interface Report { id: string; kind: Kind; entryId: string; answerId: string; title: string; reason: string; byId: string; createdAt: string }
+/* ---------- For administrators ---------- */
+
+export interface Report { id: string; kind: Kind | 'members'; entryId: string; answerId: string; title: string; reason: string; byId: string; createdAt: string }
 const KINDS: Kind[] = ['events', 'jobs', 'questions', 'memories'];
 
 export async function loadForReview(): Promise<{ waiting: Entry[]; recent: Entry[]; reports: Report[] }> {
@@ -138,9 +144,18 @@ export async function decide(entry: Entry, approve: boolean) {
 }
 
 export async function settleReport(item: Report, remove: boolean) {
-  if (remove) {
+  if (remove && item.kind !== 'members') {
     if (item.answerId) await deleteDoc(doc(db, item.kind, item.entryId, 'answers', item.answerId));
     else await removeEntry({ id: item.entryId, kind: item.kind } as Entry);
   }
   await deleteDoc(doc(db, 'reports', item.id));
+}
+
+/** Stories that members wrote for the news page. */
+export const loadStories = async (): Promise<NewsArticle[]> =>
+  (await getDocs(query(collection(db, 'news'), where('status', '==', 'PENDING_APPROVAL'), limit(50)))).docs.map((d) => ({ ...(d.data() as NewsArticle), id: d.id }));
+
+export async function settleStory(story: NewsArticle, approve: boolean) {
+  await updateDoc(doc(db, 'news', story.id), { status: approve ? 'PUBLISHED' : 'ARCHIVED', updatedAt: new Date().toISOString() });
+  await notify({ recipientId: story.authorId, type: 'NEWS', actionUrl: '/news', title: approve ? 'Your story is online' : 'Your story was not put online', message: story.title.slice(0, 200) });
 }

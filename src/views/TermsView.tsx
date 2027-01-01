@@ -25,13 +25,18 @@ const SECTIONS: Array<[title: string, points: string[]]> = [
     'Messages open only for the two people who accepted each other. Other members and the administrators of this site cannot open them here. Still, do not send passwords or card numbers.',
     'Who is nearby is worked out from the city on your profile. We do not ask your phone where you are.',
   ]],
+  ['What administrators can do', [
+    'Administrators can close an account, give or take the badge, and remove what breaks these rules. Every such step is written down.',
+    'They cannot see your password, open your messages or your requests to others, or change what you wrote about yourself.',
+    'If a profile was opened for you, you can ask for it with “This is me”. An administrator checks that it is really you first. Only those who check can see the proof you send.',
+  ]],
   ['The verified badge', [
     'An administrator gives the badge after checking proof of study.',
     'Changing your name, university, department or graduation year removes the badge until it is checked again.',
   ]],
   ['Be good to each other', [
     'No pretending to be someone else, no harassment, no collecting people’s details in bulk.',
-    'An account that breaks this can be suspended.',
+    'An account that breaks this, or gives false details, can be closed. You see the reason when you log in.',
   ]],
   ['Where the information comes from', [
     'Well-known graduates are collected from Wikipedia and Wikidata. They have not joined AlumniSphere themselves.',

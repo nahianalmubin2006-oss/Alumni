@@ -295,13 +295,7 @@ export const DepartmentProfileView: React.FC<DepartmentProfileViewProps> = ({
       }));
   }, [batchRecords, departmentAlumni, uLower, dLower, normD, departmentName, universityName]);
 
-  // Institutional authorization: Super Admins or assigned Department Admins can propose changes
-  const isThisDeptAdmin = Boolean(
-    isSuperAdmin ||
-    (userProfile?.role === 'DEPARTMENT_ADMIN' &&
-      (userProfile.assignedUniversity || userProfile.university)?.toLowerCase().trim() === uLower &&
-      (userProfile.assignedDepartment || userProfile.department)?.toLowerCase().trim() === dLower)
-  );
+  const isThisDeptAdmin = isSuperAdmin;
 
   const handleProposeDeptChange = async (e: React.FormEvent) => {
     e.preventDefault();

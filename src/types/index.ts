@@ -314,13 +314,18 @@ export interface ProfileClaimRequest {
   requesterName: string;
   requesterEmail: string;
   targetAlumniId: string;
+  targetName: string;
   university: string;
   department: string;
-  studentId: string;
   graduationYear: string;
   proofUrl: string;
+  /** A phone number or office address, for when a question has to be asked another way. */
+  contact: string;
   notes: string;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  /** NEEDS_INFO: an administrator asked something, and the person has not answered yet. */
+  status: 'PENDING' | 'NEEDS_INFO' | 'APPROVED' | 'REJECTED';
+  question?: string;
+  answer?: string;
   createdAt: string;
   updatedAt: string;
   reviewedBy?: string;
@@ -366,34 +371,6 @@ export interface AppNotification {
   createdAt: string;
 }
 
-export interface AuditLog {
-  id: string;
-  actorId: string;
-  actorName: string;
-  actorEmail: string;
-  actorRole: Role;
-  action: string;
-  targetType: string;
-  targetId: string;
-  targetName?: string;
-  details: string;
-  createdAt: string;
-  severity?: 'INFO' | 'SUCCESS' | 'WARNING' | 'DANGER';
-  metadata?: Record<string, any>;
-}
-
-export interface AdminAssignment {
-  id: string;
-  userId: string;
-  userEmail: string;
-  userName: string;
-  role: 'UNIVERSITY_ADMIN' | 'DEPARTMENT_ADMIN';
-  university: string;
-  department?: string;
-  assignedBy: string;
-  createdAt: string;
-}
-
 export interface PlatformSetting {
   id: string;
   autoApproveStudents: boolean;
@@ -403,6 +380,9 @@ export interface PlatformSetting {
   maintenanceMode: boolean;
   /** False closes sign-up. Enforced by the Firestore rules. */
   allowRegistrations?: boolean;
+  /** One line on top of every page, such as news of a reunion. Empty when there is nothing to say. */
+  announcement?: string;
+  announcementLink?: string;
   defaultProfilePictures?: Array<{ id: string; name: string; url: string }>;
   updatedBy?: string;
   updatedAt?: string;

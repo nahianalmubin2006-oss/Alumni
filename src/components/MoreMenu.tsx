@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { ArrowRight, Handshake, Heart, LogOut, MapPin, MessageCircle, ScrollText, Smartphone, Users } from 'lucide-react';
+import { ArrowRight, Handshake, Heart, LogOut, MapPin, MessageCircle, ScrollText, ShieldCheck, Smartphone, Users } from 'lucide-react';
+import { useAdminPerson } from '../admin/useAdminPerson';
 import { useAuth } from '../context/AuthContext';
 import { profileProgress } from '../member/questions';
 import { motionAllowed } from '../motion/motion';
@@ -20,6 +21,7 @@ export const MoreMenu: React.FC<MoreMenuProps> = ({ onNavigate, darkMode, onTogg
   const { currentUser, userProfile, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const canInstall = useInstall();
+  const admin = useAdminPerson(open);
   const [explain, setExplain] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
@@ -58,6 +60,7 @@ export const MoreMenu: React.FC<MoreMenuProps> = ({ onNavigate, darkMode, onTogg
   };
 
   const rows: Array<{ id: string; label: string; icon: React.ReactNode; go: () => void; count?: number }> = [
+    ...(admin ? [{ id: 'admin', label: 'Admin panel', icon: <ShieldCheck />, go: () => go('admin') }] : []),
     { id: 'batch', label: 'Your batch', icon: <Users />, go: () => go('my-batch') },
     ...(currentUser ? [{ id: 'messages', label: 'Messages', icon: <MessageCircle />, go: () => go('messages'), count: unread }] : []),
     { id: 'network', label: 'Network and mentors', icon: <Handshake />, go: () => go('network'), count: waiting },
