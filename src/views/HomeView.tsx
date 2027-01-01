@@ -7,17 +7,11 @@ import { CommunityTiles } from '../components/community/CommunityTiles';
 import { CampusOrbit } from '../components/CampusOrbit';
 import { CardScene } from '../components/CardScene';
 import { BatchFinder } from '../components/BatchFinder';
-import { HeadlineRow, toFeedItem, useHeadlines } from '../components/Headlines';
-import { readNewsMemory, readerFrom } from '../utils/newsMemory';
-import { rankFeed } from '../utils/newsRanking';
 import { CapToss } from '../motion/CapToss';
 import { CountUp } from '../motion/CountUp';
-import { UniversityLogo } from '../components/UniversityLogo';
-import { isDepartmentMatch } from '../data/initialData';
 
 interface HomeViewProps {
   onNavigate: (page: string, params?: Record<string, string>) => void;
-  onSearch: (query: string) => void;
 }
 
 const FEATURED_UNIVERSITIES = [
@@ -41,30 +35,15 @@ const FEATURED_UNIVERSITIES = [
 
 const HEADLINE = 'Wherever life took you, your campus is here.';
 
-const SPOTLIGHT = [
-  { dept: 'Computer Science and Engineering', title: 'Computer Science and Engineering', note: 'First class graduated in 1994' },
-  { dept: 'Electrical & Electronic Engineering', title: 'Electrical and Electronic Engineering', note: 'Began as Applied Physics in 1965' },
-];
-
-export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
+export const HomeView: React.FC<HomeViewProps> = ({ onNavigate }) => {
   const { currentUser, userProfile } = useAuth();
   const { alumni, stats } = useData();
-  const { items: headlines, loading } = useHeadlines();
-  const picks = useMemo(
-    () => rankFeed(headlines.map(toFeedItem), readerFrom(userProfile, readNewsMemory(currentUser?.uid))).slice(0, 5),
-    [headlines, userProfile, currentUser?.uid]
-  );
 
   const isMember = Boolean(currentUser && userProfile?.university && userProfile.department);
 
   const approved = useMemo(() => alumni.filter((a) => a.status === 'APPROVED'), [alumni]);
 
-  const countries = useMemo(() => {
-    const counts = new Map<string, number>();
-    approved.forEach((a) => a.country && counts.set(a.country, (counts.get(a.country) || 0) + 1));
-    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
-  }, [approved]);
-  const mostInCountry = countries.find(([name]) => name !== 'Bangladesh')?.[1] || 1;
+  const countries = useMemo(() => new Set(approved.map((a) => a.country).filter(Boolean)).size, [approved]);
 
   return (
     <div className="pb-8">
@@ -103,7 +82,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
               totals={[
                 { value: stats.totalUniversities, label: 'universities' },
                 { value: approved.length, label: 'graduates' },
-                { value: countries.length, label: 'countries' },
+                { value: countries, label: 'countries' },
               ]}
               onOpen={(name) => onNavigate('universityDetail', { name })}
             />
@@ -135,64 +114,6 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
       <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-12 sm:pt-20">
         <h2 className="section-title">The people are still here</h2>
         <div className="mt-5 sm:mt-8"><CommunityTiles onNavigate={onNavigate} /></div>
-      </section>
-
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-12 sm:pt-20 grid lg:grid-cols-2 gap-3 sm:gap-5">
-        {SPOTLIGHT.map(({ dept, title, note }) => {
-          const people = approved.filter((a) => a.university === 'University of Dhaka' && isDepartmentMatch(a.department, dept));
-          return (
-            <button
-              key={dept}
-              type="button"
-              onClick={() => onNavigate('departmentProfile', { dept, uni: 'University of Dhaka' })}
-              data-arrive className="group rounded-3xl bg-blue-50 hover:bg-blue-100 transition-colors p-5 sm:p-8 text-left cursor-pointer flex flex-col justify-between gap-6 sm:gap-10"
-            >
-              <span className="flex items-start gap-4">
-                <UniversityLogo name="University of Dhaka" size="md" />
-                <span>
-                  <span className="display block text-xl sm:text-3xl font-bold navy leading-tight">{title}</span>
-                  <span className="block text-base text-slate-600 mt-1">University of Dhaka. {note}.</span>
-                </span>
-              </span>
-              <span className="flex items-center justify-between text-base font-semibold text-blue-700">
-                <span>Meet <CountUp value={people.length} /> graduates</span>
-                <ArrowRight className="w-5 h-5 transition-transform group-hover:translate-x-1" />
-              </span>
-            </button>
-          );
-        })}
-      </section>
-
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-14 sm:pt-20 grid lg:grid-cols-5 gap-12">
-        <div className="lg:col-span-3">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <h2 className="section-title">Campus news</h2>
-            <button type="button" onClick={() => onNavigate('news')} className="link-more">All news</button>
-          </div>
-          <div className="mt-4 divide-y divide-slate-200">
-            {picks.map(({ item, reason }) => <HeadlineRow key={item.id} item={item} reason={reason} />)}
-            {!loading && headlines.length === 0 && <p className="py-6 text-base text-slate-500">No headlines right now. Please check again later.</p>}
-            {loading && [0, 1, 2].map((i) => <div key={i} className="my-4 h-14 rounded-xl bg-slate-100 animate-pulse" />)}
-          </div>
-        </div>
-        <div className="lg:col-span-2">
-          <h2 className="section-title">Graduates abroad</h2>
-          <ul className="mt-6 space-y-3">
-            {countries.filter(([name]) => name !== 'Bangladesh').slice(0, 7).map(([name, count]) => (
-              <li key={name}>
-                <button type="button" onClick={() => onSearch(name)} className="group w-full text-left cursor-pointer">
-                  <span className="flex justify-between text-base">
-                    <span className="font-semibold text-slate-800 group-hover:text-blue-700">{name}</span>
-                    <span className="text-slate-500">{count}</span>
-                  </span>
-                  <span className="block h-1.5 mt-1.5 rounded-full bg-slate-200 overflow-hidden">
-                    <span data-grow className="block h-full origin-left rounded-full bg-blue-600" style={{ width: `${Math.max(4, (count / mostInCountry) * 100)}%` }} />
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
       </section>
     </div>
   );

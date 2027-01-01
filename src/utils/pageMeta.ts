@@ -33,7 +33,7 @@ const DESCRIPTIONS: Record<string, string> = {
   nearby: 'See which graduates of Bangladeshi universities live in your city.',
   news: 'Recent stories about universities in Bangladesh, their students and their graduates.',
   terms: 'How AlumniSphere works, what it keeps about you, and what others can see.',
-  creator: 'Why AlumniSphere exists and who it is for: one place where graduates of every university in Bangladesh can find each other.',
+  creator: 'AlumniSphere is built by Nahian Al Mubin, a computer science student in Bangladesh who wants every graduate to find their people again.',
 };
 
 /** What a search engine shows under the name of a page. */

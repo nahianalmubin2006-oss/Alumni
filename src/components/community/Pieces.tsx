@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Ellipsis, Share2 } from 'lucide-react';
+import { Ban, Check, CircleCheck, Ellipsis, Flag, Share2, Trash2, Undo2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
 import { addAnswer, closeEntry, loadAnswers, removeAnswer, removeEntry, report } from '../../community/store';
@@ -95,10 +95,10 @@ export const Menu: React.FC<{ entry: Entry; answer?: Answer; onGone: () => void;
       <button type="button" aria-label="More" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen(!open); }} className="entry-menu-dot"><Ellipsis className="w-5 h-5" /></button>
       {open && (
         <span className="entry-menu-list" onClick={(e) => e.stopPropagation()}>
-          {mine && !answer && entry.kind === 'jobs' && <button type="button" onClick={() => closeEntry(entry, !entry.closed).then(() => { onChanged?.({ ...entry, closed: !entry.closed }); setOpen(false); }, () => setFailed(true))}>{entry.closed ? 'Open it again' : 'It has been filled'}</button>}
-          {mine && !answer && entry.kind === 'events' && <button type="button" onClick={() => closeEntry(entry, !entry.closed).then(() => { onChanged?.({ ...entry, closed: !entry.closed }); setOpen(false); }, () => setFailed(true))}>{entry.closed ? 'It is happening after all' : 'Call it off'}</button>}
-          {(mine || isSuperAdmin) && (sure ? <button type="button" onClick={gone} className="is-danger">Yes, remove it</button> : <button type="button" onClick={() => setSure(true)} className="is-danger">Remove</button>)}
-          {!mine && <button type="button" onClick={() => { setReporting(true); setOpen(false); }}>Report</button>}
+          {mine && !answer && entry.kind === 'jobs' && <button type="button" onClick={() => closeEntry(entry, !entry.closed).then(() => { onChanged?.({ ...entry, closed: !entry.closed }); setOpen(false); }, () => setFailed(true))}>{entry.closed ? <><Undo2 /> Open it again</> : <><CircleCheck /> It has been filled</>}</button>}
+          {mine && !answer && entry.kind === 'events' && <button type="button" onClick={() => closeEntry(entry, !entry.closed).then(() => { onChanged?.({ ...entry, closed: !entry.closed }); setOpen(false); }, () => setFailed(true))}>{entry.closed ? <><Undo2 /> It is happening after all</> : <><Ban /> Call it off</>}</button>}
+          {(mine || isSuperAdmin) && (sure ? <button type="button" onClick={gone} className="is-danger is-sure"><Trash2 /> Yes, remove it</button> : <button type="button" onClick={() => setSure(true)} className="is-danger"><Trash2 /> Remove</button>)}
+          {!mine && <button type="button" onClick={() => { setReporting(true); setOpen(false); }}><Flag /> Report</button>}
           {failed && <span role="alert" className="block px-4 py-2 text-sm text-rose-700">That did not work. Try again.</span>}
         </span>
       )}

@@ -72,7 +72,7 @@ write('/news', 'news', {}, `<h1>Campus news</h1>${paragraph(pageDescription('new
 for (const [page, title] of [['community', 'You left campus. Its people are still here.'], ['events', 'Meet again'], ['jobs', 'Open a door for someone'], ['questions', 'Ask someone who knows'], ['nearby', 'Graduates near you']]) {
   write(`/${page}`, page, {}, `<h1>${escape(title)}</h1>${paragraph(pageDescription(page, {}))}`);
 }
-write('/creator', 'creator', {}, `<h1>About AlumniSphere</h1>${paragraph(pageDescription('creator', {}))}`);
+write('/creator', 'creator', {}, `<h1>Hi, I am Nahian.</h1>${paragraph(pageDescription('creator', {}))}`);
 write('/terms', 'terms', {}, `<h1>Terms and privacy</h1>${paragraph(pageDescription('terms', {}))}`);
 
 for (const [name, info] of universities) {

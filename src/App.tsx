@@ -340,13 +340,6 @@ export default function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  const handleSearch = (query: string) => {
-    setCurrentPage('search');
-    setPageParams({ query });
-    window.history.pushState({ page: 'search', params: { query } }, '', getUrlForPage('search', { query }));
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
   // ==========================================
   // ISOLATED ADMIN PORTAL ROUTING
   // ==========================================
@@ -406,7 +399,7 @@ export default function App() {
             <PageArrivals page={`${currentPage}?${JSON.stringify(pageParams)}`} />
             <main>
               {currentPage === 'home' && (
-                <HomeView onNavigate={handleNavigate} onSearch={handleSearch} />
+                <HomeView onNavigate={handleNavigate} />
               )}
 
               {currentPage === 'universities' && (
