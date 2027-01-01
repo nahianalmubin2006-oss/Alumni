@@ -1,8 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Heart, Search } from 'lucide-react';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
-import { useTypedExamples } from '../motion/motion';
+import { AutoMore } from '../components/AutoMore';
+import logoColors from '../data/logoColors.json';
+import { useSpotlight, useTypedExamples } from '../motion/motion';
+import { isReturning } from '../utils/returning';
 import { UniversityLogo } from '../components/UniversityLogo';
 import { getUniversityInfo, matchesUniversitySearch } from '../data/universityInfo';
 
@@ -13,6 +16,11 @@ interface UniversitiesViewProps {
 
 const TYPES = ['All', 'Public', 'Private', 'International'] as const;
 const PAGE_SIZE = 30;
+const COLORS = logoColors as Record<string, string>;
+
+/** How the list looked when a university was opened, so Back does not start from the top again. */
+let left: { search: string; type: (typeof TYPES)[number]; sortBy: 'known' | 'name' | 'oldest' | 'departments'; visible: number; scroll: number } | null = null;
+
 const key = (value?: string) => (value || '').trim().toLowerCase();
 const countBy = <T,>(rows: T[], get: (row: T) => string | undefined) => {
   const counts = new Map<string, number>();
@@ -23,10 +31,20 @@ const countBy = <T,>(rows: T[], get: (row: T) => string | undefined) => {
 export const UniversitiesView: React.FC<UniversitiesViewProps> = ({ onNavigate }) => {
   const { universities, departments, alumni, toggleFollowUniversity, isFollowingUniversity } = useData();
   const { currentUser } = useAuth();
-  const [search, setSearch] = useState('');
-  const [type, setType] = useState<(typeof TYPES)[number]>('All');
-  const [sortBy, setSortBy] = useState<'known' | 'name' | 'oldest' | 'departments'>('known');
-  const [visible, setVisible] = useState(PAGE_SIZE);
+  const [before] = useState(() => (isReturning() ? left : null));
+  const [search, setSearch] = useState(before?.search || '');
+  const [type, setType] = useState<(typeof TYPES)[number]>(before?.type || 'All');
+  const [sortBy, setSortBy] = useState<'known' | 'name' | 'oldest' | 'departments'>(before?.sortBy || 'known');
+  const [visible, setVisible] = useState(before?.visible || PAGE_SIZE);
+  const grid = useRef<HTMLUListElement>(null);
+  useSpotlight(grid, 1300);
+  useLayoutEffect(() => {
+    if (before) window.scrollTo({ top: before.scroll, behavior: 'instant' });
+  }, [before]);
+  const openUniversity = (name: string) => {
+    left = { search, type, sortBy, visible, scroll: window.scrollY };
+    onNavigate('universityDetail', { name });
+  };
   const searchBox = useTypedExamples(['BUET', 'Dhaka University', 'Sylhet', 'NSU', 'Rajshahi']);
 
   const rows = useMemo(() => {
@@ -108,12 +126,12 @@ export const UniversitiesView: React.FC<UniversitiesViewProps> = ({ onNavigate }
 
       <p className="mt-6 text-sm text-slate-500" aria-live="polite">{filtered.length} {filtered.length === 1 ? 'university' : 'universities'}</p>
 
-      <ul className="mt-3 grid grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
+      <ul ref={grid} data-lively className="campus-grid mt-3 grid grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
         {filtered.slice(0, visible).map((u) => {
           const following = isFollowingUniversity(u.name);
           return (
-            <li key={u.id} className="card relative group hover:border-blue-400 transition-colors">
-              <button type="button" onClick={() => onNavigate('universityDetail', { name: u.name })} className="w-full h-full px-3 pt-5 pb-4 sm:p-5 sm:pr-14 flex flex-col sm:flex-row items-center sm:items-start gap-3 sm:gap-4 text-center sm:text-left cursor-pointer">
+            <li key={`${type}-${sortBy}-${u.id}`} style={{ ['--campus' as string]: COLORS[u.name] }} className="card campus-card relative group">
+              <button type="button" onClick={() => openUniversity(u.name)} className="w-full h-full px-3 pt-5 pb-4 sm:p-5 sm:pr-14 flex flex-col sm:flex-row items-center sm:items-start gap-3 sm:gap-4 text-center sm:text-left cursor-pointer">
                 <UniversityLogo name={u.name} logoUrl={u.logoUrl} size="md" className="max-sm:w-20 max-sm:h-20 max-sm:rounded-3xl max-sm:border-0" />
                 <span className="min-w-0">
                   <span className="block text-[0.9375rem] sm:text-base font-bold text-slate-900 leading-snug group-hover:text-blue-700">{u.name}</span>
@@ -150,11 +168,7 @@ export const UniversitiesView: React.FC<UniversitiesViewProps> = ({ onNavigate }
           <button type="button" onClick={() => { setSearch(''); setType('All'); }} className="ml-2 link-more">Clear search</button>
         </p>
       )}
-      {filtered.length > visible && (
-        <div className="mt-10 text-center">
-          <button type="button" onClick={() => setVisible((v) => v + PAGE_SIZE)} className="btn btn-secondary">Show more</button>
-        </div>
-      )}
+      <AutoMore shown={Math.min(visible, filtered.length)} total={filtered.length} onMore={() => setVisible((v) => v + PAGE_SIZE)} />
     </div>
   );
 };

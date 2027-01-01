@@ -1227,3 +1227,338 @@ header.sticky {
 ::view-transition-new(root) {
   animation-duration: 0.22s;
 }
+
+/* ---------- News feed ---------- */
+.news-card {
+  overflow: hidden;
+}
+
+.news-avatar {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.875rem;
+}
+
+.news-topics {
+  display: flex;
+  gap: 0.5rem;
+  margin: 1rem -1rem 0;
+  padding: 0.25rem 1rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.news-topics::-webkit-scrollbar {
+  display: none;
+}
+
+.news-topics button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex-shrink: 0;
+  min-height: 2.5rem;
+  padding-inline: 0.875rem;
+  border-radius: 999px;
+  border: 1px solid #dbe2ef;
+  background: #ffffff;
+  color: #475069;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.news-topics button[aria-pressed='true'] {
+  background: var(--color-blue-700);
+  border-color: var(--color-blue-700);
+  color: #ffffff;
+}
+
+.news-pick {
+  margin-top: 1.25rem;
+  padding: 1.25rem;
+  border-radius: 1.5rem;
+  background: var(--color-blue-700);
+  color: #ffffff;
+}
+
+.news-feature {
+  --tone: #1f45a8;
+  --words: #ffffff;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  min-height: 13rem;
+  padding: 2rem 1.5rem;
+  overflow: hidden;
+  background: var(--tone);
+  color: var(--words);
+}
+
+.news-feature-achievements,
+.news-feature-scholarships {
+  --tone: #ffc23d;
+  --words: #0f1a3a;
+}
+
+.news-feature-research,
+.news-feature-jobs {
+  --tone: #0f1a3a;
+}
+
+.news-feature-title {
+  font-size: clamp(1.375rem, 5.4vw, 1.875rem);
+  font-weight: 750;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.news-feature-icon {
+  position: absolute;
+  z-index: -1;
+  right: -1.5rem;
+  bottom: -1.5rem;
+  width: 10rem;
+  height: 10rem;
+  opacity: 0.13;
+}
+
+.news-actions {
+  display: flex;
+  margin-top: 0.75rem;
+  padding: 0.25rem 0.5rem;
+  border-top: 1px solid #e7ebf2;
+}
+
+.news-actions > * {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  border-radius: 0.75rem;
+  color: #475069;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.news-actions > *:hover,
+.news-side-row:hover,
+.news-side-row[aria-pressed='true'] {
+  background: #eef3fd;
+}
+
+.news-actions > [aria-pressed='true'] {
+  color: var(--color-blue-700);
+}
+
+.news-side-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.5rem;
+  border-radius: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+@media (max-width: 1023px) {
+  .news-side {
+    order: -1;
+  }
+}
+
+.dark-mode .news-topics button {
+  background: #131b33;
+  border-color: #263255;
+  color: #a9b4cf;
+}
+
+.dark-mode .news-topics button[aria-pressed='true'] {
+  background: #2c3b66;
+  color: #ffffff;
+}
+
+.dark-mode .news-actions {
+  border-color: #263255;
+}
+
+.dark-mode .news-actions > * {
+  color: #a9b4cf;
+}
+
+.dark-mode .news-actions > *:hover,
+.dark-mode .news-side-row:hover,
+.dark-mode .news-side-row[aria-pressed='true'] {
+  background: #182240;
+}
+
+/* ---------- Choosing from a long list ---------- */
+.search-select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.search-select-check {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.search-list {
+  width: min(32rem, calc(100vw - 1.5rem));
+  max-width: none;
+  max-height: none;
+  margin: max(0.75rem, 8dvh) auto auto;
+  padding: 0;
+  border: 0;
+  border-radius: 1.5rem;
+  background: #ffffff;
+  color: #0f1a3a;
+  overflow: hidden;
+  box-shadow: 0 30px 80px rgba(6, 16, 46, 0.35);
+}
+
+.search-list::backdrop {
+  background: rgba(8, 15, 38, 0.55);
+}
+
+.search-list-box {
+  display: flex;
+  flex-direction: column;
+  max-height: min(36rem, 80dvh);
+}
+
+.search-list-rows {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 0.5rem 0.75rem;
+}
+
+.search-list-rows li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.25rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.875rem;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.search-list-rows li:hover,
+.search-list-rows li[data-active] {
+  background: #eef3fd;
+}
+
+/* On a phone the keyboard takes the lower half, so the list starts at the very top. */
+@media (max-width: 767px) {
+  .search-list {
+    margin-top: 0.75rem;
+  }
+}
+
+.dark-mode .search-list {
+  background: #131b33;
+  color: #e5e7eb;
+}
+
+.dark-mode .search-list-rows li:hover,
+.dark-mode .search-list-rows li[data-active] {
+  background: #182240;
+}
+
+/* ---------- University cards, each in the colour of its own logo ---------- */
+.campus-card {
+  --paper: #ffffff;
+  --campus: #1f45a8;
+  overflow: hidden;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--campus) 20%, var(--paper)) 0, color-mix(in srgb, var(--campus) 7%, var(--paper)) 4.5rem, var(--paper) 8rem);
+  border-color: color-mix(in srgb, var(--campus) 16%, var(--paper));
+}
+
+.dark-mode .campus-card {
+  --paper: #131b33;
+}
+
+/* Fills with the colour from the logo outwards when it is this card's turn, or under the pointer. */
+.campus-card::before {
+  content: '';
+  position: absolute;
+  top: 4rem;
+  left: 50%;
+  width: 150%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--campus);
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.1);
+  pointer-events: none;
+}
+
+.campus-card.is-lit {
+  border-color: var(--campus);
+}
+
+@media (min-width: 640px) {
+  .campus-card {
+    background: linear-gradient(100deg, color-mix(in srgb, var(--campus) 18%, var(--paper)) 0, var(--paper) 62%);
+  }
+
+  .campus-card::before {
+    top: 3rem;
+    left: 3rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .campus-card .logo-tile {
+    transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.5s ease;
+  }
+
+  .campus-card.is-lit .logo-tile {
+    transform: translateY(-4px) scale(1.12) rotate(-4deg);
+    box-shadow: 0 12px 24px color-mix(in srgb, var(--campus) 38%, transparent);
+  }
+
+  .campus-card.is-lit::before {
+    animation: campus-ripple 1.2s ease-out;
+  }
+
+  @keyframes campus-ripple {
+    from {
+      opacity: 0.32;
+      transform: translate(-50%, -50%) scale(0.1);
+    }
+    to {
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(1.3);
+    }
+  }
+
+  @media (hover: hover) {
+    .campus-card:hover {
+      border-color: var(--campus);
+    }
+
+    .campus-card:hover .logo-tile {
+      transform: scale(1.12) rotate(-4deg);
+      box-shadow: 0 12px 24px color-mix(in srgb, var(--campus) 38%, transparent);
+    }
+
+    .campus-card:hover::before {
+      animation: campus-ripple 0.9s ease-out;
+    }
+  }
+}

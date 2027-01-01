@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test:security": "tsx --test tests/security-rules.test.mjs tests/networking-mentorship.test.mjs tests/news-feed.test.mjs tests/notable-alumni.test.mjs tests/member-types.test.mjs tests/web-link.test.mjs tests/server-security.test.mjs",
+    "test:security": "tsx --test tests/security-rules.test.mjs tests/networking-mentorship.test.mjs tests/news-feed.test.mjs tests/news-ranking.test.mjs tests/name-search.test.mjs tests/notable-alumni.test.mjs tests/member-types.test.mjs tests/web-link.test.mjs tests/server-security.test.mjs",
     "test:rules": "tsx --test tests/firestore-rules.emulator.mjs",
     "build:site": "tsx scripts/build-news.ts && VITE_SERVERLESS=true vite build"
   },

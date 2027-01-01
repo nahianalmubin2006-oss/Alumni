@@ -4,6 +4,7 @@ import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
 import { HeadlineRow, useHeadlines } from '../components/Headlines';
 import { NotableList, NotableStrip, useNotableAlumni } from '../components/NotableAlumni';
+import { AutoMore } from '../components/AutoMore';
 import { CountUp } from '../motion/CountUp';
 import { MemberBadge } from '../components/MemberBadge';
 import { UniversityLogo } from '../components/UniversityLogo';
@@ -263,9 +264,7 @@ export const UniversityDetailView: React.FC<UniversityDetailViewProps> = ({ univ
               </li>
             ))}
           </ul>
-          {shownPeople.length > visiblePeople && (
-            <div className="mt-8 text-center"><button type="button" onClick={() => setVisiblePeople((v) => v + 24)} className="btn btn-secondary">Show more</button></div>
-          )}
+          <AutoMore shown={Math.min(visiblePeople, shownPeople.length)} total={shownPeople.length} onMore={() => setVisiblePeople((v) => v + 24)} />
           {shownPeople.length === 0 && (
             <div className="rounded-3xl bg-blue-50 p-8 text-center">
               <p className="text-lg font-bold navy">{filter ? `Nobody matches “${filter}”.` : `No graduates of ${university.name} have joined yet.`}</p>

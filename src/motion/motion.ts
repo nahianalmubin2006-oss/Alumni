@@ -43,7 +43,8 @@ export function useArrivals(page: string) {
         const grows = element.hasAttribute('data-grow');
         if (!grows && element.parentElement?.closest(ARRIVES)) return;
         // Results that change under someone's hands, such as while typing, just appear.
-        if (!isOpening && element.getBoundingClientRect().top < window.innerHeight) return;
+        const isLively = Boolean(element.parentElement?.hasAttribute('data-lively'));
+        if (!isOpening && !isLively && element.getBoundingClientRect().top < window.innerHeight) return;
         const animation = element.animate(
           grows
             ? [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }]
@@ -52,6 +53,7 @@ export function useArrivals(page: string) {
         );
         animation.pause();
         waiting.set(element, animation);
+        if (isLively) bloomLogo(element, animation);
         watcher.observe(element);
       });
     };
@@ -65,6 +67,27 @@ export function useArrivals(page: string) {
       waiting.forEach((animation) => animation.cancel());
     };
   }, [page]);
+}
+
+/** The logo of a card springs up once the card is there and the picture has really loaded. */
+function bloomLogo(card: Element, arrival: Animation) {
+  const picture = card.querySelector<HTMLImageElement>('.logo-tile img');
+  if (!picture) return;
+  const bloom = picture.animate(
+    [
+      { opacity: 0, transform: 'scale(0.3) rotate(-25deg)' },
+      { opacity: 1, transform: 'scale(1.14) rotate(5deg)', offset: 0.6 },
+      { opacity: 1, transform: 'none' },
+    ],
+    { duration: 700, easing: 'ease-out', fill: 'backwards' }
+  );
+  bloom.pause();
+  const loaded = picture.complete ? Promise.resolve() : new Promise<void>((resolve) => {
+    picture.addEventListener('load', () => resolve(), { once: true });
+    picture.addEventListener('error', () => resolve(), { once: true });
+  });
+  // A cancelled arrival means the page was left; the logo then simply shows.
+  Promise.all([arrival.finished, loaded]).then(() => bloom.play(), () => bloom.cancel());
 }
 
 /** Changes page with a soft cross-fade. A tapped logo travels to its place on the university page. */
@@ -152,8 +175,8 @@ export function useSpotlight<T extends HTMLElement>(ref: RefObject<T | null>, ev
       waited = 0;
       const box = list.getBoundingClientRect();
       const choices = [...list.children].filter((child) => {
-        const { left, right } = child.getBoundingClientRect();
-        return child !== lit && left >= Math.max(0, box.left - 1) && right <= Math.min(window.innerWidth, box.right + 1);
+        const { left, right, top, bottom } = child.getBoundingClientRect();
+        return child !== lit && top > 60 && bottom < window.innerHeight - 40 && left >= Math.max(0, box.left - 1) && right <= Math.min(window.innerWidth, box.right + 1);
       });
       lit?.classList.remove('is-lit');
       lit = choices[Math.floor(Math.random() * choices.length)] || null;

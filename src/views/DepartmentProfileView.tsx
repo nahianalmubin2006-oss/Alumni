@@ -43,6 +43,7 @@ import {
 import { Role, Batch } from '../types';
 
 import { HeadlineRow, useHeadlines } from '../components/Headlines';
+import { mentionsDepartment } from '../utils/newsRanking';
 import { UniversityLogo } from '../components/UniversityLogo';
 
 interface DepartmentProfileViewProps {
@@ -87,6 +88,10 @@ export const DepartmentProfileView: React.FC<DepartmentProfileViewProps> = ({
   const canMakePermanent = false;
 
   const { items: headlines, loading: newsLoading } = useHeadlines(universityName);
+  // News that names this department first, then the rest of its university.
+  const departmentNews = [...headlines]
+    .sort((a, b) => Number(mentionsDepartment(b.title, departmentName)) - Number(mentionsDepartment(a.title, departmentName)))
+    .slice(0, 5);
 
   const handleCreateDeptNews = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -958,7 +963,7 @@ export const DepartmentProfileView: React.FC<DepartmentProfileViewProps> = ({
       <section className="mt-14 max-w-3xl">
         <h2 className="section-title">In the news</h2>
         <div className="mt-2 divide-y divide-slate-200">
-          {headlines.slice(0, 5).map((item) => <HeadlineRow key={item.url} item={item} />)}
+          {departmentNews.map((item) => <HeadlineRow key={item.url} item={item} />)}
           {!newsLoading && headlines.length === 0 && <p className="py-4 text-base text-slate-600">No recent headlines about {universityName}.</p>}
         </div>
       </section>

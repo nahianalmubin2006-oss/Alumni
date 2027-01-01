@@ -1,9 +1,16 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { PenLine, Search } from 'lucide-react';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
 import { NewsArticle, NewsCategory } from '../types';
-import { HeadlineRow, formatNewsDate, useHeadlines } from '../components/Headlines';
+import { toFeedItem, useHeadlines } from '../components/Headlines';
+import { NewsCard, TOPIC_ICONS, shortName } from '../components/NewsCard';
+import { AutoMore } from '../components/AutoMore';
+import { SearchSelect } from '../components/SearchSelect';
+import { UniversityLogo } from '../components/UniversityLogo';
+import { HAS_SERVER } from '../hosting';
+import { readerFrom, useNewsMemory } from '../utils/newsMemory';
+import { TOPICS, rankFeed, topicOf, universityOf, type FeedItem, type RankedItem, type Topic } from '../utils/newsRanking';
 
 interface LiveNewsViewProps {
   onNavigate: (page: string, params?: Record<string, string>) => void;
@@ -22,6 +29,7 @@ const CATEGORIES: NewsCategory[] = [
   'General education news',
 ];
 
+const PAGE_SIZE = 12;
 const DEFAULT_IMAGE_HOST = 'images.unsplash.com';
 
 export const LiveNewsView: React.FC<LiveNewsViewProps> = ({ onNavigate }) => {
@@ -30,7 +38,14 @@ export const LiveNewsView: React.FC<LiveNewsViewProps> = ({ onNavigate }) => {
 
   const [university, setUniversity] = useState('');
   const [search, setSearch] = useState('');
-  const { items, live, loading } = useHeadlines(university);
+  const [tab, setTab] = useState<'For you' | 'Latest' | 'Saved'>('For you');
+  const [topic, setTopic] = useState<Topic | ''>('');
+  const [visible, setVisible] = useState(PAGE_SIZE);
+  const { memory, change, forget } = useNewsMemory(currentUser?.uid);
+  const reader = readerFrom(userProfile, memory);
+  const { items, live, loading } = useHeadlines();
+  // The reader's own university gets a search of its own, which finds more than the general one.
+  const { items: mine } = useHeadlines(university || reader.university);
 
   const [showSubmitModal, setShowSubmitModal] = useState(false);
   const [feedback, setFeedback] = useState('');
@@ -48,14 +63,100 @@ export const LiveNewsView: React.FC<LiveNewsViewProps> = ({ onNavigate }) => {
   const [deleteReason, setDeleteReason] = useState('');
 
   const universityNames = useMemo(() => Array.from(new Set(universities.map((u) => u.name))).sort(), [universities]);
-  const matches = (...values: Array<string | undefined>) => values.join(' ').toLowerCase().includes(search.trim().toLowerCase());
 
-  const headlines = items.filter((item) => matches(item.title, item.source));
   // Machine-written stories cannot be checked, so only stories written by people are listed.
-  const memberStories = news
-    .filter((n) => n.status === 'PUBLISHED' && !n.isAiGenerated && !['ai-news-bot', 'admin-system'].includes(n.authorId))
-    .filter((n) => (!university || n.university?.toLowerCase() === university.toLowerCase()) && matches(n.title, n.summary, n.university))
-    .sort((a, b) => (b.publishedAt || b.createdAt).localeCompare(a.publishedAt || a.createdAt));
+  const stories = useMemo(
+    () => news.filter((n) => n.status === 'PUBLISHED' && !n.isAiGenerated && !['ai-news-bot', 'admin-system'].includes(n.authorId)),
+    [news]
+  );
+  const everything = useMemo(() => {
+    const unique = new Map<string, FeedItem>();
+    stories.forEach((story) => unique.set(story.id, {
+      id: story.id,
+      storyId: story.id,
+      title: story.title,
+      summary: story.summary,
+      source: story.authorName,
+      publishedAt: story.publishedAt || story.createdAt,
+      university: story.university || undefined,
+      department: story.department || undefined,
+      category: story.category,
+      imageUrl: story.imageUrl && !story.imageUrl.includes(DEFAULT_IMAGE_HOST) ? story.imageUrl : undefined,
+    }));
+    [...items, ...mine].map(toFeedItem).forEach((item) => unique.has(item.id) || unique.set(item.id, item));
+    return [...unique.values()];
+  }, [items, mine, stories]);
+
+  // The order is settled once per visit. Opening or hiding a story must not move the others about.
+  const [habits, setHabits] = useState(memory);
+  const [since] = useState(memory.lastVisit);
+  const ranked = useMemo(() => {
+    const before = everything.filter((item) => !habits.hidden.includes(item.id));
+    return rankFeed(before, readerFrom(userProfile, { ...habits, university: memory.university }));
+  }, [everything, habits, userProfile, memory.university]);
+
+  const query = search.trim().toLowerCase();
+  const inUniversity = (item: FeedItem) => !university || universityOf(item)?.toLowerCase() === university.toLowerCase();
+  const source = tab === 'Saved'
+    ? memory.saved.map((item) => ({ item, topic: topicOf(item) }))
+    : tab === 'Latest' ? [...ranked].sort((a, b) => b.item.publishedAt.localeCompare(a.item.publishedAt)) : ranked;
+  const list: RankedItem[] = source.filter(({ item, topic: itemTopic }) =>
+    (!topic || itemTopic === topic) && inUniversity(item)
+    && (!query || [item.title, item.source, item.summary, universityOf(item)].join(' ').toLowerCase().includes(query)));
+  const shown = list.slice(0, visible);
+  const filtered = Boolean(university || query || topic);
+
+  // A coloured headline now and then, never on ordinary campus news, which may be sad.
+  const features = new Set<string>();
+  let plain = 2;
+  list.forEach(({ item, topic: itemTopic }) => {
+    plain += 1;
+    if (plain < 3 || itemTopic === 'Campus' || item.imageUrl) return;
+    features.add(item.id);
+    plain = 0;
+  });
+
+  const topicCounts = new Set<Topic>(ranked.map((entry) => entry.topic));
+  const inTheNews = useMemo(() => {
+    const counts = new Map<string, number>();
+    everything.forEach((item) => {
+      const name = universityOf(item);
+      if (name) counts.set(name, (counts.get(name) || 0) + 1);
+    });
+    return [...counts].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  }, [everything]);
+
+  // "New" means newer than the visit before this one.
+  useEffect(() => {
+    change((m) => ({ ...m, lastVisit: new Date().toISOString() }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser?.uid]);
+
+  const count = (values: Partial<Record<Topic, number>>, name: Topic, by: number) => ({ ...values, [name]: Math.max(0, (values[name] || 0) + by) });
+  const open = ({ item, topic: itemTopic }: RankedItem) => {
+    change((m) => m.opened.includes(item.id) ? m : { ...m, opened: [...m.opened, item.id], topics: count(m.topics, itemTopic, 1) });
+    if (item.storyId) onNavigate('newsDetail', { id: item.storyId });
+  };
+  const toggleSaved = ({ item }: RankedItem) => change((m) => ({
+    ...m,
+    saved: m.saved.some((other) => other.id === item.id) ? m.saved.filter((other) => other.id !== item.id) : [item, ...m.saved],
+  }));
+  const hide = ({ item, topic: itemTopic }: RankedItem) => change((m) => ({ ...m, hidden: [...m.hidden, item.id], lessOf: count(m.lessOf, itemTopic, 1) }));
+  const unhide = ({ item, topic: itemTopic }: RankedItem) => change((m) => ({ ...m, hidden: m.hidden.filter((id) => id !== item.id), lessOf: count(m.lessOf, itemTopic, -1) }));
+  const deletable = ({ item }: RankedItem) => {
+    const story = item.storyId && stories.find((n) => n.id === item.storyId);
+    return story && canUserManageArticle(story) ? () => setArticleToDelete(story) : undefined;
+  };
+  const pickUniversity = (name: string) => change((m) => ({ ...m, university: name || undefined }));
+  const clearFilters = () => { setUniversity(''); setSearch(''); setTopic(''); };
+  const startOver = () => {
+    forget();
+    setHabits({ topics: {}, lessOf: {}, opened: [], hidden: [], saved: [] });
+  };
+  const hasHabits = memory.opened.length + memory.hidden.length > 0;
+  const explanation = reader.university
+    ? `News about ${shortName(reader.university)}${reader.department ? ` and ${reader.department}` : ''} comes first, then universities you follow and topics you read. Every fourth story or so comes from somewhere else.`
+    : 'Newer stories, achievements and useful news come first. Choose your university and its news moves to the top.';
 
   const handleSubmitNews = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -102,7 +203,7 @@ export const LiveNewsView: React.FC<LiveNewsViewProps> = ({ onNavigate }) => {
         <div>
           <h1 className="page-title">Campus news</h1>
           <p className="mt-3 text-lg text-slate-600 max-w-xl">
-            {live ? 'Headlines from Bangladeshi news sites, refreshed every 30 minutes.' : 'Recent stories about Bangladeshi universities and their graduates.'}
+            {live ? `Headlines from Bangladeshi news sites, refreshed ${HAS_SERVER ? 'every 30 minutes' : 'every day'}.` : 'Recent stories about Bangladeshi universities and their graduates.'}
           </p>
         </div>
         <button type="button" onClick={() => (currentUser ? setShowSubmitModal(true) : onNavigate('account', { mode: 'login' }))} className="btn btn-primary">
@@ -112,64 +213,120 @@ export const LiveNewsView: React.FC<LiveNewsViewProps> = ({ onNavigate }) => {
 
       {feedback && <p role="status" className="mt-6 rounded-2xl bg-blue-50 text-blue-800 font-semibold px-5 py-4">{feedback}</p>}
 
-      <div className="mt-8 grid sm:grid-cols-2 gap-3">
-        <label className="relative block">
-          <span className="sr-only">Search headlines</span>
-          <Search className="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search headlines" className="account-input account-input-icon" />
-        </label>
-        <select aria-label="University" value={university} onChange={(e) => setUniversity(e.target.value)} className="account-input cursor-pointer">
-          <option value="">All universities</option>
-          {universityNames.map((name) => <option key={name} value={name}>{name}</option>)}
-        </select>
-      </div>
-
-      {loading ? (
-        <div className="mt-8 space-y-4">{[0, 1, 2, 3].map((i) => <div key={i} className="h-16 rounded-2xl bg-slate-100 animate-pulse" />)}</div>
-      ) : headlines.length > 0 ? (
-        <div className="mt-8 grid lg:grid-cols-5 gap-x-12 gap-y-6">
-          <div className="lg:col-span-2">
-            <div className="rounded-3xl bg-blue-50 p-6 sm:p-8 min-h-72 lg:sticky lg:top-24">
-              <HeadlineRow item={headlines[0]} large />
-            </div>
-          </div>
-          <div className="lg:col-span-3 divide-y divide-slate-200">
-            {headlines.slice(1).map((item) => <HeadlineRow key={item.url} item={item} />)}
-          </div>
-        </div>
-      ) : (
-        <p className="mt-10 text-base text-slate-600">
-          No recent headlines{university ? ` about ${university}` : ''}{search ? ` matching “${search}”` : ''}.
-          {(university || search) && (
-            <button type="button" onClick={() => { setUniversity(''); setSearch(''); }} className="ml-2 link-more">Show all news</button>
-          )}
-        </p>
-      )}
-
-      {memberStories.length > 0 && (
-        <section className="mt-16">
-          <h2 className="section-title">From our members</h2>
-          <div className="mt-6 grid sm:grid-cols-2 gap-5">
-            {memberStories.map((story) => (
-              <article key={story.id} className="card p-6 flex flex-col">
-                {story.imageUrl && !story.imageUrl.includes(DEFAULT_IMAGE_HOST) && (
-                  <img src={story.imageUrl} alt="" loading="lazy" className="w-full h-44 object-cover rounded-xl mb-5" />
-                )}
-                <h3 className="display text-xl font-bold navy leading-snug">
-                  <button type="button" onClick={() => onNavigate('newsDetail', { id: story.id })} className="text-left hover:text-blue-700 cursor-pointer">{story.title}</button>
-                </h3>
-                <p className="mt-2 text-base text-slate-600 line-clamp-3 flex-1">{story.summary}</p>
-                <div className="mt-4 flex items-center justify-between gap-3 text-sm text-slate-500">
-                  <span>{[story.authorName, formatNewsDate(story.publishedAt || story.createdAt)].filter(Boolean).join(', ')}</span>
-                  {canUserManageArticle(story) && (
-                    <button type="button" onClick={() => setArticleToDelete(story)} className="font-semibold text-rose-600 hover:underline cursor-pointer">Delete</button>
-                  )}
-                </div>
-              </article>
+      <div className="mt-8 lg:mt-10 grid lg:grid-cols-[minmax(0,40rem)_minmax(0,1fr)] gap-5 lg:gap-12 justify-center">
+        <div className="min-w-0">
+          <div className="segmented" role="group" aria-label="Order of the news">
+            {(['For you', 'Latest', 'Saved'] as const).map((name) => (
+              <button key={name} type="button" aria-pressed={tab === name} onClick={() => { setTab(name); setVisible(PAGE_SIZE); }}>
+                {name}{name === 'Saved' && memory.saved.length > 0 ? ` (${memory.saved.length})` : ''}
+              </button>
             ))}
           </div>
-        </section>
-      )}
+
+          <div className="news-topics" role="group" aria-label="Topic">
+            {TOPICS.filter((name) => topicCounts.has(name)).map((name) => {
+              const Icon = TOPIC_ICONS[name];
+              return (
+                <button key={name} type="button" aria-pressed={topic === name} onClick={() => { setTopic(topic === name ? '' : name); setVisible(PAGE_SIZE); }}>
+                  <Icon className="w-4 h-4" /> {name}
+                </button>
+              );
+            })}
+          </div>
+
+          {tab === 'For you' && !reader.university && !university && !loading && (
+            <div className="news-pick">
+              <p className="display text-xl font-bold">Which university is yours?</p>
+              <p className="mt-1 text-base opacity-85">Its news will come first. The choice stays on this device.</p>
+              <div className="mt-4 text-[#0f1a3a]"><SearchSelect kind="university" label="Your university" value="" options={universityNames} onChange={pickUniversity} /></div>
+            </div>
+          )}
+
+          {loading ? (
+            <div className="mt-5 space-y-5">{[0, 1, 2].map((i) => <div key={i} className="h-44 rounded-3xl bg-slate-100 animate-pulse" />)}</div>
+          ) : shown.length > 0 ? (
+            <div className="mt-5 space-y-5">
+              {shown.map((entry) => (
+                memory.hidden.includes(entry.item.id) ? (
+                  <p key={entry.item.id} role="status" className="rounded-2xl bg-slate-100 text-slate-600 px-5 py-4 flex items-center justify-between gap-4">
+                    <span>Hidden. You will see less {entry.topic.toLowerCase()} next time.</span>
+                    <button type="button" onClick={() => unhide(entry)} className="link-more">Undo</button>
+                  </p>
+                ) : (
+                  <NewsCard
+                    key={entry.item.id}
+                    entry={tab === 'For you' ? entry : { ...entry, reason: undefined }}
+                    feature={features.has(entry.item.id)}
+                    isNew={Boolean(since && entry.item.publishedAt > since)}
+                    saved={memory.saved.some((item) => item.id === entry.item.id)}
+                    onOpen={() => open(entry)}
+                    onSave={() => toggleSaved(entry)}
+                    onHide={() => hide(entry)}
+                    onDelete={deletable(entry)}
+                  />
+                )
+              ))}
+              <AutoMore shown={shown.length} total={list.length} onMore={() => setVisible((v) => v + PAGE_SIZE)} />
+              {list.length <= visible && (
+                <p className="py-4 text-center text-base text-slate-500">{tab === 'Saved' ? 'These are all your saved stories.' : 'You are all caught up.'}</p>
+              )}
+            </div>
+          ) : (
+            <p className="mt-8 text-base text-slate-600">
+              {tab === 'Saved' && !filtered ? 'Tap Save on a story and it will wait for you here.' : 'No stories match this.'}
+              {filtered && <button type="button" onClick={clearFilters} className="ml-2 link-more">Show all news</button>}
+            </p>
+          )}
+        </div>
+
+        <aside className="news-side">
+          <div className="lg:sticky lg:top-24 lg:space-y-8">
+            <div className="grid grid-cols-2 lg:grid-cols-1 gap-3">
+              <label className="relative block">
+                <span className="sr-only">Search headlines</span>
+                <Search className="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
+                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search" aria-label="Search headlines" className="account-input account-input-icon" />
+              </label>
+              <SearchSelect kind="university" label="Show one university" value={university} options={universityNames} onChange={setUniversity} emptyOption="All universities" />
+            </div>
+
+            {inTheNews.length > 1 && (
+              <div className="max-lg:hidden">
+                <h2 className="text-lg font-bold navy">Most in the news</h2>
+                <ul className="mt-3 space-y-1">
+                  {inTheNews.map(([name, count]) => (
+                    <li key={name}>
+                      <button type="button" aria-pressed={university === name} onClick={() => setUniversity(university === name ? '' : name)} className="news-side-row">
+                        <UniversityLogo name={name} size="sm" />
+                        <span className="min-w-0 flex-1 truncate font-semibold">{name}</span>
+                        <span className="text-sm text-slate-500">{count}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <div className="max-lg:hidden text-sm text-slate-500 leading-relaxed">
+              <h2 className="text-lg font-bold navy">How your feed is ordered</h2>
+              <p className="mt-2">{explanation}</p>
+              <p className="mt-2">What you open, save and hide stays on this device.</p>
+              <p className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
+                {!userProfile?.university && memory.university && <button type="button" onClick={() => pickUniversity('')} className="link-more">Change university</button>}
+                {hasHabits && <button type="button" onClick={startOver} className="link-more">Start over</button>}
+              </p>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <div className="lg:hidden mt-6 text-sm text-slate-500 leading-relaxed">
+        <p>{explanation} What you open, save and hide stays on this device.</p>
+        <p className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
+          {!userProfile?.university && memory.university && <button type="button" onClick={() => pickUniversity('')} className="link-more">Change university</button>}
+          {hasHabits && <button type="button" onClick={startOver} className="link-more">Start over</button>}
+        </p>
+      </div>
 
       {showSubmitModal && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">

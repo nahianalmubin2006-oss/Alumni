@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { DataProvider, useData } from './context/DataContext';
 import { AdminProvider, useAdmin } from './context/AdminContext';
+import { setReturning } from './utils/returning';
 import { changePage, useArrivals } from './motion/motion';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
@@ -176,6 +177,7 @@ export default function App() {
   };
 
   const handleNavigate = (page: string, params: Record<string, string> = {}) => {
+    setReturning(false);
     let targetPage = page;
     const targetParams = { ...params };
     if (page.includes('?')) {
@@ -206,6 +208,7 @@ export default function App() {
   };
 
   const handleBack = () => {
+    setReturning(true);
     // If navigation history stack has a previous page, return to it
     if (navHistory.length > 0) {
       const prev = navHistory[navHistory.length - 1];
@@ -247,6 +250,7 @@ export default function App() {
     }
 
     const handlePopState = (event: PopStateEvent) => {
+      setReturning(true);
       if (event.state && event.state.page) {
         setCurrentPage(event.state.page);
         setPageParams(event.state.params || {});

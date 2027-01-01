@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, UserPlus, Users } from 'lucide-react';
 import { CountUp } from '../motion/CountUp';
+import { SearchSelect } from './SearchSelect';
 import { useData } from '../context/DataContext';
 
 interface BatchFinderProps {
@@ -62,30 +63,24 @@ export const BatchFinder: React.FC<BatchFinderProps> = ({ onNavigate }) => {
       <p className="text-sm text-slate-500 mt-0.5">See who is already here, then add yourself.</p>
 
       <div className="grid grid-cols-6 gap-3 mt-4">
-        <label className="col-span-6 block">
+        <div className="col-span-6">
           <span className="text-xs font-bold text-slate-600 block mb-1">University</span>
-          <select
-            className={fieldClass}
+          <SearchSelect
+            kind="university"
+            label="University"
             value={university}
-            onChange={(e) => {
-              setUniversity(e.target.value);
+            options={universityNames}
+            onChange={(name) => {
+              setUniversity(name);
               setDepartment('');
             }}
-          >
-            {universityNames.map((name) => (
-              <option key={name} value={name}>{name}</option>
-            ))}
-          </select>
-        </label>
-        <label className="col-span-4 min-w-0 block">
+            className={fieldClass}
+          />
+        </div>
+        <div className="col-span-4 min-w-0">
           <span className="text-xs font-bold text-slate-600 block mb-1">Department</span>
-          <select className={fieldClass} value={department} onChange={(e) => setDepartment(e.target.value)}>
-            <option value="">Choose your department</option>
-            {departmentNames.map((name) => (
-              <option key={name} value={name}>{name}</option>
-            ))}
-          </select>
-        </label>
+          <SearchSelect kind="department" label="Department" value={department} options={departmentNames} onChange={setDepartment} className={fieldClass} />
+        </div>
         <label className="col-span-2 min-w-0 block">
           <span className="text-xs font-bold text-slate-600 block mb-1"><span className="hidden sm:inline">Graduation year</span><span className="sm:hidden">Year</span></span>
           <select className={fieldClass} value={year} onChange={(e) => setYear(e.target.value)}>

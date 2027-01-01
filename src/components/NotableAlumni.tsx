@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
+import { AutoMore } from './AutoMore';
 import { CountUp } from '../motion/CountUp';
 import { useDrift, useTypedExamples } from '../motion/motion';
 import { getUniversityInfo, matchesUniversitySearch } from '../data/universityInfo';
@@ -204,11 +205,7 @@ export const NotableList: React.FC<NotableListProps> = ({ people, loading, unive
         })}
       </ul>
       {shown.length === 0 && <p className="mt-6 text-base text-slate-600">Nobody matches that search.</p>}
-      {shown.length > visible && (
-        <div className="mt-8 text-center">
-          <button type="button" onClick={() => setVisible((v) => v + PAGE_SIZE)} className="btn btn-secondary">Show more</button>
-        </div>
-      )}
+      <AutoMore shown={page.length} total={shown.length} onMore={() => setVisible((v) => v + PAGE_SIZE)} upTo={240} />
       {credits.length > 0 && (
         <details className="mt-8 text-sm text-slate-500">
           <summary className="cursor-pointer">Photo credits</summary>

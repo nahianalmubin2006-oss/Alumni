@@ -3,6 +3,7 @@ import { HAS_SERVER } from '../hosting';
 import { shrinkImage } from '../utils/shrinkImage';
 import { useAuth, SUPER_ADMIN_EMAIL } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
+import { SearchSelect } from '../components/SearchSelect';
 import { ALL_DIRECTORY_UNIVERSITIES, RAW_DEPARTMENT_CATALOG, getUniversityLogo, universityInitials } from '../data/initialData';
 import { ProfileType, PostReactionType } from '../types';
 import { DigitalIDCard } from '../components/DigitalIDCard';
@@ -70,6 +71,9 @@ interface AccountViewProps {
   onBack?: () => void;
   pageParams?: Record<string, string>;
 }
+
+const UNIVERSITY_NAMES = ALL_DIRECTORY_UNIVERSITIES.map((u) => u.name);
+const DEPARTMENT_NAMES = Array.from(new Set(RAW_DEPARTMENT_CATALOG.map((d) => d.name)));
 
 export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pageParams }) => {
   const {
@@ -967,38 +971,12 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
 
                       <div>
                         <label className="text-[11px] font-bold text-slate-600 block mb-1">University *</label>
-                        <select
-                          value={university}
-                          onChange={(e) => setUniversity(e.target.value)}
-                          required
-                          className="account-input py-1.5 text-xs bg-white"
-                        >
-                          <option value="" disabled>-- Select University --</option>
-                          {ALL_DIRECTORY_UNIVERSITIES.map((u) => (
-                            <option key={u.name} value={u.name}>
-                              {u.name}
-                            </option>
-                          ))}
-                          <option value="OTHER">Other / Custom University</option>
-                        </select>
+                        <SearchSelect kind="university" label="University" value={university} options={UNIVERSITY_NAMES} onChange={setUniversity} onOther={(typed) => { setUniversity('OTHER'); setCustomUniversity(typed); }} required className="py-1.5 text-xs" />
                       </div>
 
                       <div>
                         <label className="text-[11px] font-bold text-slate-600 block mb-1">Department *</label>
-                        <select
-                          value={department}
-                          onChange={(e) => setDepartment(e.target.value)}
-                          required
-                          className="account-input py-1.5 text-xs bg-white"
-                        >
-                          <option value="" disabled>-- Select Department --</option>
-                          {RAW_DEPARTMENT_CATALOG.map((d) => (
-                            <option key={d.name} value={d.name}>
-                              {d.name}
-                            </option>
-                          ))}
-                          <option value="OTHER">Other / Custom Department</option>
-                        </select>
+                        <SearchSelect kind="department" label="Department" value={department} options={DEPARTMENT_NAMES} onChange={setDepartment} onOther={(typed) => { setDepartment('OTHER'); setCustomDepartment(typed); }} required className="py-1.5 text-xs" />
                       </div>
                     </div>
 
@@ -1865,20 +1843,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                   {/* University selection */}
                   <div>
                     <label className="text-xs font-bold text-slate-600 block mb-1">University Institution *</label>
-                    <select
-                      value={university}
-                      onChange={(e) => {
-                        setUniversity(e.target.value);
-                      }}
-                      required
-                      className="account-input bg-white cursor-pointer"
-                    >
-                      <option value="" disabled>-- Select Your University --</option>
-                      {ALL_DIRECTORY_UNIVERSITIES.map((u) => (
-                        <option key={u.name} value={u.name}>{u.name}</option>
-                      ))}
-                      <option value="OTHER">Other / Custom University</option>
-                    </select>
+                    <SearchSelect kind="university" label="University" value={university} options={UNIVERSITY_NAMES} onChange={setUniversity} onOther={(typed) => { setUniversity('OTHER'); setCustomUniversity(typed); }} required />
                     {university === 'OTHER' && (
                       <input
                         value={customUniversity}
@@ -1893,18 +1858,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                   {/* Department selection */}
                   <div>
                     <label className="text-xs font-bold text-slate-600 block mb-1">Academic Department *</label>
-                    <select
-                      value={department}
-                      onChange={(e) => setDepartment(e.target.value)}
-                      required
-                      className="account-input bg-white cursor-pointer"
-                    >
-                      <option value="" disabled>-- Select Your Department --</option>
-                      {RAW_DEPARTMENT_CATALOG.map((d) => (
-                        <option key={d.name} value={d.name}>{d.name}</option>
-                      ))}
-                      <option value="OTHER">Other / Custom Department</option>
-                    </select>
+                    <SearchSelect kind="department" label="Department" value={department} options={DEPARTMENT_NAMES} onChange={setDepartment} onOther={(typed) => { setDepartment('OTHER'); setCustomDepartment(typed); }} required />
                     {department === 'OTHER' && (
                       <input
                         value={customDepartment}
@@ -2240,19 +2194,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
 
                     <div>
                       <label className="text-xs font-bold text-slate-600 block mb-1">Select University from Directory *</label>
-                      <select
-                        value={university}
-                        onChange={(e) => {
-                          setUniversity(e.target.value);
-                        }}
-                        className="account-input bg-white cursor-pointer"
-                      >
-                        <option value="" disabled>-- Select University --</option>
-                        {ALL_DIRECTORY_UNIVERSITIES.map((u) => (
-                          <option key={u.name} value={u.name}>{u.name}</option>
-                        ))}
-                        <option value="OTHER">Other Institution (Manual Entry)</option>
-                      </select>
+                      <SearchSelect kind="university" label="University" value={university} options={UNIVERSITY_NAMES} onChange={setUniversity} onOther={(typed) => { setUniversity('OTHER'); setCustomUniversity(typed); }} />
                       {university === 'OTHER' && (
                         <input
                           value={customUniversity}
@@ -2265,17 +2207,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
 
                     <div>
                       <label className="text-xs font-bold text-slate-600 block mb-1">Academic Department *</label>
-                      <select
-                        value={department}
-                        onChange={(e) => setDepartment(e.target.value)}
-                        className="account-input bg-white cursor-pointer"
-                      >
-                        <option value="" disabled>-- Select Department --</option>
-                        {RAW_DEPARTMENT_CATALOG.map((d) => (
-                          <option key={d.name} value={d.name}>{d.name}</option>
-                        ))}
-                        <option value="OTHER">Other Department (Manual Entry)</option>
-                      </select>
+                      <SearchSelect kind="department" label="Department" value={department} options={DEPARTMENT_NAMES} onChange={setDepartment} onOther={(typed) => { setDepartment('OTHER'); setCustomDepartment(typed); }} />
                       {department === 'OTHER' && (
                         <input
                           value={customDepartment}
@@ -2940,20 +2872,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                   <div className="grid sm:grid-cols-2 gap-4">
                     <div>
                       <label className="text-xs font-bold text-slate-600 block mb-1">University *</label>
-                      <select
-                        value={university}
-                        onChange={(e) => setUniversity(e.target.value)}
-                        required
-                        className="account-input bg-white cursor-pointer"
-                      >
-                        <option value="" disabled>-- Select University --</option>
-                        {ALL_DIRECTORY_UNIVERSITIES.map((u) => (
-                          <option key={u.name} value={u.name}>
-                            {u.name}
-                          </option>
-                        ))}
-                        <option value="OTHER">Other / Custom University</option>
-                      </select>
+                      <SearchSelect kind="university" label="University" value={university} options={UNIVERSITY_NAMES} onChange={setUniversity} onOther={(typed) => { setUniversity('OTHER'); setCustomUniversity(typed); }} required />
                       {university === 'OTHER' && (
                         <input
                           value={customUniversity}
@@ -2967,20 +2886,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
 
                     <div>
                       <label className="text-xs font-bold text-slate-600 block mb-1">Faculty / Department *</label>
-                      <select
-                        value={department}
-                        onChange={(e) => setDepartment(e.target.value)}
-                        required
-                        className="account-input bg-white cursor-pointer"
-                      >
-                        <option value="" disabled>-- Select Department --</option>
-                        {RAW_DEPARTMENT_CATALOG.map((d) => (
-                          <option key={d.name} value={d.name}>
-                            {d.name}
-                          </option>
-                        ))}
-                        <option value="OTHER">Other / Custom Department</option>
-                      </select>
+                      <SearchSelect kind="department" label="Department" value={department} options={DEPARTMENT_NAMES} onChange={setDepartment} onOther={(typed) => { setDepartment('OTHER'); setCustomDepartment(typed); }} required />
                       {department === 'OTHER' && (
                         <input
                           value={customDepartment}

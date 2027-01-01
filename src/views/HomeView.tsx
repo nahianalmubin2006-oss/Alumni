@@ -3,7 +3,9 @@ import { ArrowRight, Handshake, Search, TrendingUp } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { BatchFinder } from '../components/BatchFinder';
-import { HeadlineRow, useHeadlines } from '../components/Headlines';
+import { HeadlineRow, toFeedItem, useHeadlines } from '../components/Headlines';
+import { readNewsMemory, readerFrom } from '../utils/newsMemory';
+import { rankFeed } from '../utils/newsRanking';
 import { CapToss } from '../motion/CapToss';
 import { CountUp } from '../motion/CountUp';
 import { useDrift, useSpotlight } from '../motion/motion';
@@ -46,6 +48,10 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
   const { currentUser, userProfile } = useAuth();
   const { alumni, stats } = useData();
   const { items: headlines, loading } = useHeadlines();
+  const picks = useMemo(
+    () => rankFeed(headlines.map(toFeedItem), readerFrom(userProfile, readNewsMemory(currentUser?.uid))).slice(0, 5),
+    [headlines, userProfile, currentUser?.uid]
+  );
 
   const logoWall = useDrift<HTMLUListElement>();
   useSpotlight(logoWall);
@@ -165,7 +171,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
             <button type="button" onClick={() => onNavigate('news')} className="link-more">All news</button>
           </div>
           <div className="mt-4 divide-y divide-slate-200">
-            {headlines.slice(0, 5).map((item) => <HeadlineRow key={item.url} item={item} />)}
+            {picks.map(({ item, reason }) => <HeadlineRow key={item.id} item={item} reason={reason} />)}
             {!loading && headlines.length === 0 && <p className="py-6 text-base text-slate-500">No headlines right now. Please check again later.</p>}
             {loading && [0, 1, 2].map((i) => <div key={i} className="my-4 h-14 rounded-xl bg-slate-100 animate-pulse" />)}
           </div>
