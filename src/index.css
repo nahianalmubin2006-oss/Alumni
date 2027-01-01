@@ -2095,3 +2095,14 @@ main .uppercase {
     font-size: 0.8125rem;
   }
 }
+
+/* ---------- Logo ---------- */
+.logo-gate { fill: var(--color-blue-600); }
+.logo-person { fill: var(--color-marigold); transform-box: fill-box; transform-origin: center; }
+
+.dark-mode .logo-gate,
+.logo-white .logo-gate { fill: #ffffff; }
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  button:hover > .logo-mark .logo-person { animation: art-bob 0.5s ease-in-out; }
+}

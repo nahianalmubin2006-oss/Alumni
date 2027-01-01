@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { LogoMark } from '../../components/Logo';
 import { useAdmin } from '../../context/AdminContext';
 import { AdminUniversityManagement } from '../../components/admin/AdminUniversityManagement';
 import { HAS_SERVER } from '../../hosting';
@@ -608,9 +609,7 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
             </button>
           )}
 
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center font-black text-white text-base shadow-sm">
-            A
-          </div>
+          <LogoMark className="w-9 h-9" />
           <div>
             <div className="flex items-center gap-2">
               <span className="font-extrabold text-sm tracking-tight text-white">

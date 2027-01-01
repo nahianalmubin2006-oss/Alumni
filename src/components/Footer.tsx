@@ -1,4 +1,5 @@
 import React from 'react';
+import { LogoMark } from './Logo';
 import { useAuth } from '../context/AuthContext';
 import { ArrowUp } from 'lucide-react';
 
@@ -19,6 +20,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
     <div className="max-w-7xl mx-auto px-5 sm:px-6 pt-12 pb-8">
       <div className="grid grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1fr] gap-x-6 gap-y-10">
         <div className="col-span-2 lg:col-span-1">
+          <LogoMark className="w-16 h-16 mb-5 logo-white" />
           <p className="display text-2xl sm:text-3xl font-bold leading-tight text-balance max-w-xs">{currentUser ? 'Know someone from your batch? Send them this page.' : 'Your batch is waiting for you.'}</p>
           <button type="button" onClick={() => onNavigate('account')} className="btn btn-join mt-5">{currentUser ? 'Open my profile' : 'Add my profile'}</button>
         </div>

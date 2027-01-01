@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { LogoMark } from './Logo';
 import { useAuth, SUPER_ADMIN_EMAIL } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { Role } from '../types';
@@ -161,9 +162,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             onClick={() => onNavigate('home')}
             className="flex items-center gap-2.5 text-left focus:outline-none cursor-pointer"
           >
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center display font-extrabold text-lg">
-              A
-            </div>
+            <LogoMark className="w-9 h-9 sm:w-10 sm:h-10" />
             <div>
               <div className="display font-extrabold navy tracking-tight text-lg leading-tight">
                 AlumniSphere
