@@ -15,6 +15,8 @@ import {
   limit,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
+import { plainKey } from '../member/belonging';
+import { batchId, checkFact, departmentId, findBatch, findDepartment, readChange } from '../member/facts';
 import { useAuth } from './AuthContext';
 import {
   University,
@@ -217,7 +219,7 @@ const adminHeaders = () => ({
 });
 
 /** The parts of a university or department that a change request may touch. */
-const REQUESTABLE_FIELDS = ['overview', 'location', 'website', 'shortName', 'achievements', 'description'];
+const REQUESTABLE_FIELDS = ['overview', 'location', 'website', 'shortName', 'achievements', 'description', 'established'];
 function requestedChanges(newValue: string): Record<string, string> {
   const parsed = JSON.parse(newValue) as Record<string, unknown>;
   return Object.fromEntries(
@@ -1746,12 +1748,45 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
           ...parsed,
           updatedAt: new Date().toISOString(),
         }, { merge: true });
+      } else if (req.targetType === 'BATCH' && req.university && req.department) {
+        // The place is worked out here from what the administrator saw, never from an id that was sent in.
+        const sent = readChange(req.newValue);
+        const year = String(sent.year || '');
+        const existing = findBatch(batches, req.university, req.department, year);
+        const changes = Object.fromEntries((['batchName', 'studentsCount', 'historicalMilestones'] as const)
+          .filter((field) => sent[field] !== undefined)
+          .map((field) => [field, checkFact(field, String(sent[field])).value])
+          .filter(([, value]) => value !== undefined));
+        if (/^\d{4}$/.test(year) && Object.keys(changes).length > 0) {
+          const id = existing?.id || batchId(req.university, req.department, year);
+          await setDoc(doc(db, 'batches', id), {
+            year, university: req.university, department: req.department,
+            studentsCount: 0, employedRate: 0, higherStudyRate: 0, internationalRate: 0, entrepreneursRate: 0,
+            ...Object.fromEntries(Object.entries(existing || {}).filter(([, value]) => value !== undefined)),
+            id, ...changes, addedBy: req.requesterName, updatedAt: new Date().toISOString(),
+          });
+        }
+      } else if (req.targetType === 'DEPARTMENT' && req.university && readChange(req.newValue).newDepartment) {
+        const name = String(checkFact('newDepartment', String(readChange(req.newValue).newDepartment)).value || '');
+        if (name && !findDepartment(departments, req.university, name)) {
+          const id = departmentId(req.university, name);
+          await setDoc(doc(db, 'departments', id), {
+            id, name, university: req.university,
+            group: RAW_DEPARTMENT_CATALOG.find((d) => plainKey(d.name) === plainKey(name))?.group || 'Other',
+            status: 'Active', alumniCount: 0, employmentRate: 0, addedBy: req.requesterName, updatedAt: new Date().toISOString(),
+          });
+        }
       } else if (req.targetType === 'DEPARTMENT' && req.targetId) {
         const parsed = requestedChanges(req.newValue);
-        await setDoc(doc(db, 'departments', req.targetId), {
-          id: req.targetId,
-          name: req.targetTitle,
+        const listed = req.university && req.department ? findDepartment(departments, req.university, req.department) : undefined;
+        const id = listed?.id || req.targetId;
+        await setDoc(doc(db, 'departments', id), {
+          id,
+          name: listed?.name || req.department || req.targetTitle,
+          ...(req.university ? { university: req.university } : {}),
+          ...(listed?.group ? { group: listed.group } : {}),
           ...parsed,
+          addedBy: req.requesterName,
           updatedAt: new Date().toISOString(),
         }, { merge: true });
       }
@@ -1761,8 +1796,8 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     await addDoc(collection(db, 'notifications'), {
       recipientId: req.requesterId,
-      title: 'Change Request Approved ✓',
-      message: `Your changes for "${req.targetTitle}" have been approved and published.`,
+      title: 'Your addition is live',
+      message: `Thank you. What you added about ${req.targetTitle} is now on the site, with your name beside it.`,
       type: 'CHANGE_REQUEST',
       read: false,
       actionUrl: '/account',
@@ -1786,8 +1821,8 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     await addDoc(collection(db, 'notifications'), {
       recipientId: req.requesterId,
-      title: 'Change Request Rejected',
-      message: `Your proposed changes for "${req.targetTitle}" were declined.${comment ? ` Reviewer note: ${comment}` : ''}`,
+      title: 'We could not use your addition',
+      message: `What you sent about ${req.targetTitle} could not be confirmed.${comment ? ` Note: ${comment}` : ''}`,
       type: 'CHANGE_REQUEST',
       read: false,
       actionUrl: '/account',

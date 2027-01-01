@@ -99,6 +99,8 @@ function getInitialPageFromPath(): { page: string; params: Record<string, string
 
   if (pathname.startsWith('/admin/dashboard')) return { page: 'admin-dashboard', params: {} };
   if (pathname === '/admin') return { page: 'admin-login', params: {} };
+  // The short address in an invitation.
+  if (pathname === '/join') return { page: 'account', params: { mode: 'signup', ...params } };
   if (pathname === '/search') return { page: 'search', params: { query: params.query || params.q || '' } };
 
   const match = Object.entries(PAGE_PATHS).find(([, path]) => path === pathname);

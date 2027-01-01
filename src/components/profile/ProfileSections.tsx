@@ -1,76 +1,15 @@
 import React from 'react';
-import { ArrowRight, Check, Plus, X } from 'lucide-react';
+import { ArrowRight, Check, X } from 'lucide-react';
+import { Face } from '../Face';
 import { AlumniRecord, UserProfile } from '../../types';
 
 export type EditSection = 'visuals' | 'academic' | 'career' | 'skills' | 'bio';
 type Navigate = (page: string, params?: Record<string, string>) => void;
 
-export interface ProfileStep {
-  label: string;
-  done: boolean;
-  section: EditSection;
-}
-
-/** The details batchmates look for. Drives both the percentage and the to-do list. */
-export function getProfileSteps(profile: UserProfile): ProfileStep[] {
-  const isAlumni = profile.profileType === 'Alumni';
-  return [
-    { label: 'University and department', done: Boolean(profile.university && profile.department), section: 'academic' },
-    { label: 'Add a photo', done: Boolean(profile.photoUrl), section: 'visuals' },
-    isAlumni
-      ? { label: 'Add your job', done: Boolean(profile.jobRole || profile.company), section: 'career' }
-      : { label: 'Add your current year', done: Boolean(profile.studentYear), section: 'academic' },
-    { label: 'Write a short bio', done: Boolean(profile.bio?.trim()), section: 'bio' },
-    { label: 'Add your skills', done: Boolean(profile.skills?.length), section: 'skills' },
-    { label: 'Link your LinkedIn', done: Boolean(profile.linkedin), section: 'career' },
-  ];
-}
-
-export const ProfileProgress: React.FC<{ profile: UserProfile; onEdit: (section: EditSection) => void }> = ({
-  profile,
-  onEdit,
-}) => {
-  const steps = getProfileSteps(profile);
-  const remaining = steps.filter((step) => !step.done);
-  if (remaining.length === 0) return null;
-  const percent = Math.round(((steps.length - remaining.length) / steps.length) * 100);
-
-  return (
-    <section className="card p-5 sm:p-6" aria-label="Finish your profile">
-      <div className="flex items-baseline justify-between gap-4">
-        <h2 className="text-lg font-black navy">Help batchmates recognise you</h2>
-        <span className="text-sm font-bold text-blue-700 shrink-0">{percent}% done</span>
-      </div>
-      <div
-        role="progressbar"
-        aria-label="Profile completion"
-        aria-valuenow={percent}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        className="h-2 rounded-full bg-slate-100 mt-3 overflow-hidden"
-      >
-        <div className="h-full rounded-full bg-blue-600 transition-all" style={{ width: `${percent}%` }} />
-      </div>
-      <div className="flex flex-wrap gap-2 mt-4">
-        {remaining.map((step) => (
-          <button
-            key={step.label}
-            type="button"
-            onClick={() => onEdit(step.section)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 transition cursor-pointer"
-          >
-            <Plus className="w-4 h-4" /> {step.label}
-          </button>
-        ))}
-      </div>
-    </section>
-  );
-};
-
 const Section: React.FC<{ title: string; onEdit?: () => void; children: React.ReactNode }> = ({ title, onEdit, children }) => (
   <section className="card p-5 sm:p-6">
     <div className="flex items-center justify-between gap-3 mb-4">
-      <h2 className="text-lg font-black navy">{title}</h2>
+      <h2 className="display text-xl font-bold navy">{title}</h2>
       {onEdit && (
         <button type="button" onClick={onEdit} aria-label={`Edit ${title}`} className="text-sm font-bold text-blue-600 hover:underline cursor-pointer">
           Edit
@@ -85,8 +24,8 @@ const Details: React.FC<{ rows: Array<[string, React.ReactNode]> }> = ({ rows })
   <dl className="divide-y divide-slate-100">
     {rows.map(([label, value]) => (
       <div key={label} className="grid sm:grid-cols-3 gap-x-4 gap-y-0.5 py-3 first:pt-0 last:pb-0">
-        <dt className="text-sm text-slate-500">{label}</dt>
-        <dd className="sm:col-span-2 text-sm font-semibold text-slate-900 break-words min-w-0">
+        <dt className="text-base text-slate-500">{label}</dt>
+        <dd className="sm:col-span-2 text-base font-semibold text-slate-900 break-words min-w-0">
           {value || <span className="font-normal text-slate-400">Not added yet</span>}
         </dd>
       </div>
@@ -119,13 +58,7 @@ const PersonRow: React.FC<{ person: AlumniRecord; onNavigate: Navigate }> = ({ p
     onClick={() => onNavigate('alumniProfile', { id: person.id, name: person.name })}
     className="w-full flex items-center gap-3 p-2 -mx-2 rounded-xl text-left hover:bg-slate-50 transition cursor-pointer min-w-0"
   >
-    <span className="avatar w-11 h-11 rounded-full overflow-hidden shrink-0 flex items-center justify-center text-sm font-bold">
-      {person.photoUrl ? (
-        <img src={person.photoUrl} alt="" className="w-full h-full object-cover" />
-      ) : (
-        person.name.split(' ').filter(Boolean).map((w) => w[0]).join('').slice(0, 2)
-      )}
-    </span>
+    <Face name={person.name} photo={person.photoUrl} className="w-11 h-11 text-sm" />
     <span className="min-w-0">
       <span className="block text-sm font-bold text-slate-900 truncate">{person.name}</span>
       <span className="block text-sm text-slate-500 truncate">

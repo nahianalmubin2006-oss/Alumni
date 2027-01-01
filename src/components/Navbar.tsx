@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { profileProgress } from '../member/questions';
+import { Face } from './Face';
 import { LogoMark } from './Logo';
 import { useAuth, SUPER_ADMIN_EMAIL } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
@@ -163,7 +165,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             className="flex items-center gap-2.5 text-left focus:outline-none cursor-pointer"
           >
             <LogoMark className="w-9 h-9 sm:w-10 sm:h-10" />
-            <div>
+            {/* On a narrow phone a member's face and bell need the room; the gate is enough. */}
+            <div className={currentUser ? 'max-[430px]:sr-only' : ''}>
               <div className="display font-extrabold navy tracking-tight text-lg leading-tight">
                 AlumniSphere
               </div>
@@ -327,26 +330,15 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
           )}
 
-          {/* Role Status Pill if logged in */}
-          {currentUser && (
+          {currentUser && userProfile && (
             <button
+              type="button"
               onClick={() => onNavigate('account')}
-              className="hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-soft bg-white text-xs font-semibold hover:border-blue-300 transition cursor-pointer"
+              aria-label={`Your profile, ${profileProgress(userProfile).percent}% done`}
+              className="nav-me"
+              style={{ ['--done' as string]: `${profileProgress(userProfile).percent}%` }}
             >
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  userProfile?.status === 'APPROVED' ? 'bg-emerald-500' : 'bg-amber-400 animate-pulse'
-                }`}
-              />
-              <span className="navy truncate max-w-[120px]">
-                {userProfile?.isVerifiedAlumni
-                  ? 'Verified Alumni'
-                  : userProfile?.profileType === 'Alumni'
-                  ? 'Alumni'
-                  : userProfile?.profileType === 'Student'
-                  ? 'Student'
-                  : userProfile?.name || 'Member'}
-              </span>
+              <Face key={userProfile.photoUrl || 'none'} name={userProfile.name} photo={userProfile.photoUrl} className="w-9 h-9 text-sm" />
             </button>
           )}
 

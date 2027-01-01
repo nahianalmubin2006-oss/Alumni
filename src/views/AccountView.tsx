@@ -64,7 +64,13 @@ import {
 } from 'lucide-react';
 
 import { ProfileHeader } from '../components/profile/ProfileHeader';
-import { ProfileBatchmates, ProfileOverview, ProfileProgress } from '../components/profile/ProfileSections';
+import { BatchSeats } from '../components/member/BatchSeats';
+import { CampusFacts } from '../components/member/CampusFacts';
+import { ProfileBuilder } from '../components/member/ProfileBuilder';
+import { placeTaken } from '../member/belonging';
+import { rememberInviter, thankInviter } from '../member/invited';
+import { Face } from '../components/Face';
+import { ProfileBatchmates, ProfileOverview } from '../components/profile/ProfileSections';
 
 interface AccountViewProps {
   onNavigate: (page: string, params?: Record<string, string>) => void;
@@ -166,6 +172,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
       if (!known) setCustomDepartment(pageParams.dept);
     }
     if (pageParams?.year) setGraduationYear(pageParams.year);
+    if (pageParams?.by) rememberInviter(pageParams.by);
     if (pageParams?.step) {
       const stepNum = parseInt(pageParams.step, 10);
       if (stepNum >= 1 && stepNum <= 5) {
@@ -199,7 +206,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
   >('overview');
 
   // Executive profile decoration and customization states
-  const [coverTheme, setCoverTheme] = useState<'classic' | 'modern' | 'sapphire' | 'emerald' | 'royal' | 'midnight' | 'crimson' | 'aurora' | 'cyber'>('sapphire');
+  const [coverTheme, setCoverTheme] = useState<'campus' | 'classic' | 'modern' | 'sapphire' | 'emerald' | 'royal' | 'midnight' | 'crimson' | 'aurora' | 'cyber'>('campus');
   const [mentorshipOpen, setMentorshipOpen] = useState(true);
   const [publicDirectoryVisible, setPublicDirectoryVisible] = useState(true);
   const [skills, setSkills] = useState<string[]>([]);
@@ -232,8 +239,8 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
   const [graduationYear, setGraduationYear] = useState('');
   const [jobRole, setJobRole] = useState('');
   const [company, setCompany] = useState('');
-  const [country, setCountry] = useState('Bangladesh');
-  const [city, setCity] = useState('Dhaka');
+  const [country, setCountry] = useState('');
+  const [city, setCity] = useState('');
   const [bio, setBio] = useState('');
   const [linkedin, setLinkedin] = useState('');
 
@@ -263,11 +270,11 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
       setGraduationYear(userProfile.graduationYear || '');
       setJobRole(userProfile.jobRole || '');
       setCompany(userProfile.company || '');
-      setCountry(userProfile.country || 'Bangladesh');
-      setCity(userProfile.city || 'Dhaka');
+      setCountry(userProfile.country || '');
+      setCity(userProfile.city || '');
       setBio(userProfile.bio || '');
       setLinkedin(userProfile.linkedin || '');
-      setCoverTheme(userProfile.coverTheme || 'sapphire');
+      setCoverTheme(userProfile.coverTheme || 'campus');
       setMentorshipOpen(userProfile.mentorshipOpen !== false);
       setPublicDirectoryVisible(userProfile.publicDirectoryVisible !== false);
       setSkills(Array.isArray(userProfile.skills) ? userProfile.skills : []);
@@ -298,6 +305,16 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
   }, [userProfile]);
 
   const COVER_THEMES = [
+    {
+      id: 'campus' as const,
+      name: 'My university',
+      desc: 'The colour and crest of your own campus',
+      imageUrl: '',
+      gradient: 'from-blue-900 via-blue-800 to-blue-950',
+      accent: '#1f45a8',
+      ring: 'ring-blue-500/50',
+      badge: 'bg-blue-500/20 text-blue-200 border-blue-400/30',
+    },
     {
       id: 'classic' as const,
       name: 'Collegiate Oxford Gothic Quad',
@@ -419,6 +436,24 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
       ? 'digitalid'
       : profileTab;
 
+  // Someone who came through a friend's invitation starts with that friend's batch already filled in.
+  const inviter = pageParams?.by ? alumni.find((a) => a.userId === pageParams.by && a.status === 'APPROVED') : undefined;
+  useEffect(() => {
+    if (!inviter || pageParams?.uni || university) return;
+    setProfileType('Alumni');
+    setUniversity(ALL_DIRECTORY_UNIVERSITIES.some((u) => u.name === inviter.university) ? inviter.university : 'OTHER');
+    setCustomUniversity(inviter.university);
+    setDepartment(RAW_DEPARTMENT_CATALOG.some((d) => d.name === inviter.department) ? inviter.department : 'OTHER');
+    setCustomDepartment(inviter.department);
+    setGraduationYear(String(inviter.graduationYear || ''));
+    // Only when the inviter becomes known; what the visitor changes afterwards is left alone.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inviter?.id]);
+
+  useEffect(() => {
+    if (userProfile) void thankInviter(userProfile);
+  }, [userProfile]);
+
   const isAlumni = userProfile?.profileType === 'Alumni';
 
   const handleToggleMentorship = async () => {
@@ -447,7 +482,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
     }
   };
 
-  const handleSelectCoverTheme = async (themeId: 'classic' | 'modern' | 'sapphire' | 'emerald' | 'royal' | 'midnight' | 'crimson' | 'aurora' | 'cyber') => {
+  const handleSelectCoverTheme = async (themeId: 'campus' | 'classic' | 'modern' | 'sapphire' | 'emerald' | 'royal' | 'midnight' | 'crimson' | 'aurora' | 'cyber') => {
     setCoverTheme(themeId);
     try {
       await updateProfileData({ coverTheme: themeId });
@@ -595,13 +630,13 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
     setGraduationYear(userProfile.graduationYear || '');
     setJobRole(userProfile.jobRole || '');
     setCompany(userProfile.company || '');
-    setCountry(userProfile.country || 'Bangladesh');
-    setCity(userProfile.city || 'Dhaka');
+    setCountry(userProfile.country || '');
+    setCity(userProfile.city || '');
     setBio(userProfile.bio || '');
     setLinkedin(userProfile.linkedin || '');
     setDegreeTitle(userProfile.degreeTitle || '');
     setPortfolioUrl(userProfile.portfolioUrl || '');
-    setCoverTheme(userProfile.coverTheme || 'sapphire');
+    setCoverTheme(userProfile.coverTheme || 'campus');
     setMentorshipOpen(userProfile.mentorshipOpen !== false);
     setPublicDirectoryVisible(userProfile.publicDirectoryVisible !== false);
     setSkills(Array.isArray(userProfile.skills) ? userProfile.skills : []);
@@ -716,7 +751,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
       });
       setPassword('');
       setConfirmPassword('');
-      setSuccessMsg('Welcome to AlumniSphere! We sent a link to your email. Open it to confirm the address is yours.');
+      setSuccessMsg('You are in. We also sent a link to your email, to confirm the address is yours.');
 
       if (isWizard) {
         setWizardStep(5); // Show digital receipt stage
@@ -881,8 +916,13 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
       {/* The signed-in profile card carries its own heading. */}
       {(!currentUser || !userProfile) && (
         <div className="phone-band [--page-top:1.5rem] sm:text-center">
-          <h1 className="page-title">Welcome to AlumniSphere</h1>
-          <p className="text-slate-500 mt-2 text-lg sm:mx-auto max-w-xl">Log in, or add your profile so your batchmates can find you.</p>
+          {inviter && <Face name={inviter.name} photo={inviter.photoUrl} className="w-16 h-16 text-xl mb-3" />}
+          <h1 className="page-title">{inviter ? `${inviter.name} saved you a seat` : 'Welcome to AlumniSphere'}</h1>
+          <p className="text-slate-500 mt-2 text-lg sm:mx-auto max-w-xl">
+            {inviter
+              ? `${[inviter.department, inviter.graduationYear && `class of ${inviter.graduationYear}`].filter(Boolean).join(', ')}. Your details are filled in below; change them if they are not yours.`
+              : 'Log in, or add your profile so your batchmates can find you.'}
+          </p>
         </div>
       )}
 
@@ -903,6 +943,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
         <div className="space-y-5">
           <ProfileHeader
             profile={userProfile}
+            standing={placeTaken(alumni, userProfile)}
             photo={userProfile.photoUrl || photoUrl || defaultProfilePictures[0]?.url}
             isUploadingPhoto={isUploadingPhoto}
             onUploadPhoto={handleUploadProfilePhoto}
@@ -1049,7 +1090,13 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                 </div>
               )}
 
-          <ProfileProgress profile={userProfile} onEdit={enterEditMode} />
+          <ProfileBuilder />
+          {userProfile.university && (
+            <div className="grid lg:grid-cols-2 gap-5 items-start">
+              <BatchSeats onNavigate={onNavigate} />
+              <CampusFacts history />
+            </div>
+          )}
 
           <nav aria-label="Profile sections" className="card p-1.5 sm:sticky sm:top-20 z-30 flex gap-1 overflow-x-auto">
             {([

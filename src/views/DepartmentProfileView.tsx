@@ -44,6 +44,8 @@ import { Role, Batch } from '../types';
 
 import { HeadlineRow, useHeadlines } from '../components/Headlines';
 import { mentionsDepartment } from '../utils/newsRanking';
+import { KnowThisPlace } from '../components/member/CampusFacts';
+import { findDepartment } from '../member/facts';
 import { StatTile } from '../components/StatTile';
 import { UniversityLogo } from '../components/UniversityLogo';
 
@@ -65,6 +67,7 @@ export const DepartmentProfileView: React.FC<DepartmentProfileViewProps> = ({
     alumni: alumniRecords,
     students: studentRecords,
     batches: batchRecords,
+    departments: departmentRecords,
     submitChangeRequest,
     createNewsArticle,
   } = useData();
@@ -445,6 +448,8 @@ export const DepartmentProfileView: React.FC<DepartmentProfileViewProps> = ({
     alert('Change request submitted for Super Admin review!');
   };
 
+  const record = findDepartment(departmentRecords, universityName, departmentName);
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
       <div className="phone-band phone-band-center">
@@ -480,11 +485,18 @@ export const DepartmentProfileView: React.FC<DepartmentProfileViewProps> = ({
       </header>
       </div>
 
-      {alumni === 0 && (
-        <p className="mt-10 rounded-3xl bg-blue-50 p-6 sm:p-8 text-lg font-semibold navy">
-          No graduates of this department have joined yet. Be the first, and your batchmates will find you here.
-        </p>
+      {record && (record.description || record.established || record.website) && (
+        <div className="mt-8 max-w-3xl">
+          {record.description && <p className="text-lg text-slate-700 leading-relaxed">{record.description}</p>}
+          <p className="mt-2 text-base text-slate-500 flex flex-wrap gap-x-5 gap-y-1">
+            {record.established && <span>Started in {record.established}</span>}
+            {record.website && <a href={record.website} target="_blank" rel="noopener noreferrer" className="link-more">Department website</a>}
+            {record.addedBy && <span>Written down by {record.addedBy}</span>}
+          </p>
+        </div>
       )}
+
+      <KnowThisPlace university={universityName} department={departmentName} onNavigate={onNavigate} className="mt-8" />
 
       {/* Metrics */}
       {alumni > 0 && (

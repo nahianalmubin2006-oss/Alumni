@@ -47,7 +47,7 @@ export interface UserProfile {
   bio?: string;
   photoUrl?: string;
   coverUrl?: string;
-  coverTheme?: 'classic' | 'modern' | 'sapphire' | 'emerald' | 'royal' | 'midnight' | 'crimson' | 'aurora' | 'cyber';
+  coverTheme?: 'campus' | 'classic' | 'modern' | 'sapphire' | 'emerald' | 'royal' | 'midnight' | 'crimson' | 'aurora' | 'cyber';
   mentorshipOpen?: boolean;
   skills?: string[];
   publicDirectoryVisible?: boolean;
@@ -137,6 +137,10 @@ export interface Department {
     industry: number;
   };
   achievements?: string;
+  /** Facts that members sent in and an administrator checked. */
+  established?: string;
+  website?: string;
+  addedBy?: string;
   createdAt?: string;
   updatedAt?: string;
   sourceUrl?: string;
@@ -162,6 +166,7 @@ export interface Batch {
   intakeCapacity?: number;
   observedSample?: number;
   historicalMilestones?: string;
+  addedBy?: string;
   createdAt?: string;
   updatedAt?: string;
 }

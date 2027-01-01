@@ -27,6 +27,7 @@ import {
   Trash2,
   ShieldAlert,
 } from 'lucide-react';
+import { CampusCover } from '../components/member/CampusCover';
 import { hasJoined, isMentor } from '../utils/hasJoined';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
@@ -43,11 +44,6 @@ import { MemberBadge } from '../components/MemberBadge';
 import { DigitalIDCard } from '../components/DigitalIDCard';
 import { getUniversityLogo, universityInitials } from '../data/initialData';
 import goldCrestMedallion from '../assets/images/academic_crest_gold_1791743732343.jpg';
-import oxfordGothicBanner from '../assets/images/campus_oxford_gothic_1791743675787.jpg';
-import techQuadBanner from '../assets/images/campus_tech_quad_1791743699365.jpg';
-import emeraldHeritageBanner from '../assets/images/campus_heritage_emerald_1791744473729.jpg';
-import crimsonQuadBanner from '../assets/images/campus_crimson_quad_1791744501154.jpg';
-import nightSapphireBanner from '../assets/images/campus_night_sapphire_1791744524534.jpg';
 
 interface AlumniProfileViewProps {
   alumniId?: string;
@@ -304,22 +300,6 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
   const [showDigitalPass, setShowDigitalPass] = useState(false);
-
-  // Determine architectural campus banner for this profile
-  const campusBanner = useMemo(() => {
-    const uniText = (profile.university || '').toLowerCase();
-    const deptText = (profile.department || '').toLowerCase();
-    if (uniText.includes('engineering') || uniText.includes('science') || uniText.includes('tech') || deptText.includes('computer')) {
-      return techQuadBanner;
-    }
-    if (uniText.includes('dhaka') || uniText.includes('jahangirnagar')) {
-      return oxfordGothicBanner;
-    }
-    if (uniText.includes('north south') || uniText.includes('brac')) {
-      return nightSapphireBanner;
-    }
-    return emeraldHeritageBanner;
-  }, [profile.university, profile.department]);
 
   // Prepared userProfile object for DigitalIDCard
   const userProfileForCard = useMemo<UserProfile>(() => ({
@@ -591,12 +571,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
       <div className="card overflow-hidden bg-white shadow-xl border border-slate-200/80 rounded-3xl">
         {/* Collegiate Cover Banner */}
         <div className="h-44 sm:h-56 md:h-64 relative overflow-hidden bg-slate-900 rounded-t-3xl">
-          <img
-            src={campusBanner}
-            alt={profile.university}
-            className="w-full h-full object-cover filter brightness-90 contrast-105"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/30 to-black/25" />
+          <CampusCover university={profile.university} />
 
           {/* Cover Top Badges & Quick Action Toolbar */}
           <div className="absolute top-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2 z-10">
@@ -606,12 +581,6 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
                 <span>{memberType}</span>
               </span>
 
-              {profile.university && (
-                <span className="text-[11px] font-bold text-emerald-200 bg-emerald-950/70 backdrop-blur-md px-3.5 py-1 rounded-full border border-emerald-400/40 flex items-center gap-1.5 shadow-xs">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                  <span className="truncate max-w-[200px] sm:max-w-none">{profile.university}</span>
-                </span>
-              )}
             </div>
 
             <div className="flex items-center gap-2">
@@ -626,7 +595,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
                 title="Toggle Digital Campus Pass"
               >
                 <QrCode className="w-3.5 h-3.5" />
-                <span>{showDigitalPass ? 'Hide Digital Pass' : 'View Digital Pass'}</span>
+                <span>{showDigitalPass ? 'Hide ID card' : 'ID card'}</span>
               </button>
             </div>
           </div>
@@ -671,7 +640,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
               {/* Profile Info & Status Indicators */}
               <div className="min-w-0 flex-1 pb-1 space-y-2">
                 <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-                  <h1 className="max-w-full break-words text-2xl sm:text-3xl font-black navy tracking-tight">{profile.name}</h1>
+                  <h1 className="display max-w-full break-words text-3xl sm:text-4xl font-bold navy">{profile.name}</h1>
 
                   {/* Institutional Verification Badge */}
                   <MemberBadge type={memberType} verified={profile.isVerified} />
@@ -690,8 +659,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
                 <div className="flex flex-wrap items-center gap-y-1 gap-x-3 text-xs text-slate-500 mt-2">
                   <span className="flex items-center gap-1">
                     <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                    <span>Residence / Location:</span>
-                    <b className="text-slate-700">{place || 'Not added'}</b>
+                    <b className="text-slate-700">{place || 'Place not added'}</b>
                   </span>
                   <span>•</span>
                   {profile.university && (

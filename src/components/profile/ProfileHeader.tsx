@@ -1,6 +1,7 @@
+import { CampusCover } from '../member/CampusCover';
 import { MemberBadge } from '../MemberBadge';
 import React, { useState } from 'react';
-import { BadgeCheck, Camera, Check, ExternalLink, GraduationCap, LogOut, MapPin, Palette, Pencil, Share2, X } from 'lucide-react';
+import { BadgeCheck, Camera, Check, ExternalLink, GraduationCap, LogOut, MapPin, Palette, Pencil, Share2, Sparkle, X } from 'lucide-react';
 import { UserProfile } from '../../types';
 
 export interface CoverTheme {
@@ -12,6 +13,8 @@ export interface CoverTheme {
 
 interface ProfileHeaderProps {
   profile: UserProfile;
+  /** What makes this member special here, such as being the first of a batch. */
+  standing?: string;
   photo?: string;
   isUploadingPhoto: boolean;
   onUploadPhoto: (file: File) => void | Promise<void>;
@@ -24,10 +27,11 @@ interface ProfileHeaderProps {
 }
 
 const secondaryButton =
-  'inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-slate-700 bg-white border border-slate-200 hover:border-blue-400 hover:text-blue-700 transition cursor-pointer';
+  'btn btn-secondary';
 
 export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   profile,
+  standing,
   photo,
   isUploadingPhoto,
   onUploadPhoto,
@@ -61,15 +65,14 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   return (
     <section className="card rounded-3xl overflow-hidden" aria-label="Your profile">
       <div className="relative h-36 sm:h-52 bg-slate-900">
-        {activeTheme.imageUrl && (
-          <img src={activeTheme.imageUrl} alt="" className="absolute inset-0 w-full h-full object-cover" />
-        )}
-        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/50 to-transparent" />
+        {activeTheme.imageUrl
+          ? <><img src={activeTheme.imageUrl} alt="" className="absolute inset-0 w-full h-full object-cover" /><div className="absolute inset-0 bg-gradient-to-t from-slate-950/50 to-transparent" /></>
+          : <CampusCover university={profile.university} />}
         <button
           type="button"
           onClick={() => setShowThemes((open) => !open)}
           aria-expanded={showThemes}
-          className="absolute top-3 right-3 sm:top-4 sm:right-4 inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-white bg-slate-950/60 hover:bg-slate-950/80 transition cursor-pointer"
+          className="absolute z-10 top-3 left-3 sm:top-4 sm:left-4 inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-white bg-slate-950/60 hover:bg-slate-950/80 transition cursor-pointer"
         >
           {showThemes ? <X className="w-4 h-4" /> : <Palette className="w-4 h-4" />}
           <span>{showThemes ? 'Close' : 'Change cover'}</span>
@@ -77,7 +80,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
       </div>
 
       {showThemes && (
-        <div className="grid grid-cols-3 sm:grid-cols-9 gap-2 px-5 pt-3 pb-16 sm:px-8 sm:pb-20">
+        <div className="grid grid-cols-3 sm:grid-cols-10 gap-2 px-5 pt-3 pb-16 sm:px-8 sm:pb-20">
           {themes.map((theme) => (
             <button
               key={theme.id}
@@ -93,7 +96,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
                 theme.id === activeTheme.id ? 'ring-2 ring-blue-600' : 'hover:ring-2 hover:ring-slate-300'
               }`}
             >
-              {theme.imageUrl && <img src={theme.imageUrl} alt="" className="w-full h-full object-cover" />}
+              {theme.imageUrl ? <img src={theme.imageUrl} alt="" className="w-full h-full object-cover" /> : <CampusCover university={profile.university} />}
               <span className="absolute inset-0 mix-blend-color opacity-40" style={{ backgroundColor: theme.accent }} />
             </button>
           ))}
@@ -133,7 +136,8 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
           </div>
 
           <div className="min-w-0 flex-1 pt-4 sm:pt-5">
-            <h1 className="text-3xl sm:text-4xl font-black navy tracking-tight leading-tight flex flex-wrap items-center gap-x-3 gap-y-1">
+            {standing && <p className="profile-place"><Sparkle className="w-4 h-4" aria-hidden="true" /> {standing}</p>}
+            <h1 className="display text-3xl sm:text-5xl font-bold navy leading-tight flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="break-words min-w-0">{profile.name}</span>
               {(isAlumni || profile.profileType === 'Student') && <MemberBadge type={profile.profileType} verified={profile.isVerifiedAlumni} />}
             </h1>
@@ -168,11 +172,11 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5 mt-6">
+        <div className="profile-actions grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5 mt-6">
           <button
             type="button"
             onClick={onEdit}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 transition cursor-pointer"
+            className="btn btn-primary"
           >
             <Pencil className="w-4 h-4" /> Edit profile
           </button>

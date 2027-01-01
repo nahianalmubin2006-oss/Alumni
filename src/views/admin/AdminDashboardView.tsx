@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { describeChange } from '../../member/facts';
 import { LogoMark } from '../../components/Logo';
 import { useAdmin } from '../../context/AdminContext';
 import { AdminUniversityManagement } from '../../components/admin/AdminUniversityManagement';
@@ -1334,13 +1335,14 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                           </div>
                           <div className="text-xs text-slate-400 mt-1">
                             Requested by {cr.requesterName} ({cr.requesterEmail})
+                            {(cr.university || cr.department) && <span className="block mt-0.5">About: {[cr.department, cr.university].filter(Boolean).join(', ')}</span>}
                           </div>
                           <div className="text-xs text-slate-300 mt-2 space-y-1">
                             <div>
                               <span className="text-slate-500">Current:</span> {cr.oldValue}
                             </div>
                             <div>
-                              <span className="text-emerald-400 font-bold">Proposed:</span> {cr.newValue}
+                              <span className="text-emerald-400 font-bold">Proposed:</span> {describeChange(cr.newValue)}
                             </div>
                             <div>
                               <span className="text-slate-500">Reason:</span> {cr.reason}

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import Chart from 'chart.js/auto';
+import { KnowThisPlace } from '../components/member/CampusFacts';
 import { PageHead } from '../components/PageHead';
 import { StatTile } from '../components/StatTile';
 import { useData } from '../context/DataContext';
@@ -384,8 +385,10 @@ export const DepartmentBatchView: React.FC<DepartmentBatchViewProps> = ({
       </PageHead>
 
       {batchInfo?.historicalMilestones && (
-        <p className="mt-6 rounded-2xl bg-blue-50 text-blue-900 px-5 py-4 text-base"><b>To remember:</b> {batchInfo.historicalMilestones}</p>
+        <p className="mt-6 rounded-2xl bg-blue-50 text-blue-900 px-5 py-4 text-base"><b>To remember:</b> {batchInfo.historicalMilestones}{batchInfo.addedBy && <span className="block mt-1 text-sm opacity-75">Written down by {batchInfo.addedBy}</span>}</p>
       )}
+
+      <KnowThisPlace university={universityName} department={departmentName} year={batchYear} onNavigate={onNavigate} className="mt-6" />
 
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mt-7">
         <StatTile value={studentsCount} label="seats in the batch" />

@@ -4,6 +4,7 @@ import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
 import { HeadlineRow, useHeadlines } from '../components/Headlines';
 import { NotableList, NotableStrip, useNotableAlumni } from '../components/NotableAlumni';
+import { KnowThisPlace } from '../components/member/CampusFacts';
 import { AutoMore } from '../components/AutoMore';
 import { CountUp } from '../motion/CountUp';
 import { MemberBadge } from '../components/MemberBadge';
@@ -194,6 +195,8 @@ export const UniversityDetailView: React.FC<UniversityDetailViewProps> = ({ univ
           </div>
         ))}
       </dl>
+
+      <KnowThisPlace university={university.name} onNavigate={onNavigate} className="mt-8 sm:mt-10" />
 
       <NotableStrip
         people={notable}

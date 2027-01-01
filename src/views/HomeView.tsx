@@ -2,6 +2,9 @@ import React, { useMemo } from 'react';
 import { ArrowRight, Handshake, Search, TrendingUp } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
+import { BatchSeats } from '../components/member/BatchSeats';
+import { CampusFacts } from '../components/member/CampusFacts';
+import { ProfileBuilder } from '../components/member/ProfileBuilder';
 import { BatchFinder } from '../components/BatchFinder';
 import { HeadlineRow, toFeedItem, useHeadlines } from '../components/Headlines';
 import { readNewsMemory, readerFrom } from '../utils/newsMemory';
@@ -53,6 +56,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
     [headlines, userProfile, currentUser?.uid]
   );
 
+  const isMember = Boolean(currentUser && userProfile?.university && userProfile.department);
   const logoWall = useDrift<HTMLUListElement>();
   useSpotlight(logoWall);
 
@@ -81,7 +85,9 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
             <p className="mt-4 sm:mt-5 text-[1.0625rem] sm:text-lg leading-relaxed text-white/85 max-w-xl">
               AlumniSphere brings together graduates of universities across Bangladesh. Find old friends, guide a junior, and see where a degree can lead.
             </p>
-            {currentUser ? (
+            {isMember ? (
+              <BatchSeats onNavigate={onNavigate} className="mt-7 max-w-xl" />
+            ) : currentUser ? (
               <div className="mt-8">
                 <p className="text-lg">Welcome back, <b>{userProfile?.name || 'friend'}</b>.</p>
                 <button type="button" onClick={() => onNavigate('account', { tab: 'overview' })} className="btn btn-join mt-4">
@@ -117,6 +123,13 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
           </div>
         </div>
       </section>
+
+      {isMember && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-10 sm:pt-16 space-y-5">
+          <ProfileBuilder compact />
+          <CampusFacts />
+        </section>
+      )}
 
       <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-12 sm:pt-20">
         <h2 className="section-title">What you can do here</h2>

@@ -228,7 +228,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       graduationYear: pending?.graduationYear || listed?.graduationYear || '',
       jobRole: pending?.jobRole || listed?.jobRole || '',
       company: pending?.company || listed?.company || '',
-      country: pending?.country || listed?.country || 'Bangladesh',
+      country: pending?.country || listed?.country || '',
       city: pending?.city || listed?.city || '',
       bio: pending?.bio || listed?.bio || '',
       photoUrl: pending?.photoUrl || user.photoURL || '',
