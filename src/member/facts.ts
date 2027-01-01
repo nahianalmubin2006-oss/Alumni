@@ -1,4 +1,5 @@
 import { getUniversityInfo } from '../data/universityInfo';
+import { unitOf } from '../data/faculties';
 import type { Batch, ChangeRequest, Department, UserProfile } from '../types';
 import { webLink } from '../utils/webLink';
 import { plainKey } from './belonging';
@@ -52,10 +53,10 @@ export function missingFacts(profile: UserProfile, known: Known, scope: 'batch' 
     const about = { target: 'DEPARTMENT' as const, targetId: listed?.id || departmentId(university, department), targetTitle: `${department}, ${short}` };
     if (!listed?.established) facts.push({ ...about, field: 'established', number: true, ask: `When did ${department} start at ${short}?`, why: 'Nobody has written this down here yet.', placeholder: 'e.g. 1974' });
     if (!listed?.description) facts.push({ ...about, field: 'description', long: true, ask: `How would you describe ${department} at ${short} to a new student?`, why: 'You know it from the inside. A website does not.', placeholder: 'One or two honest sentences' });
-    if (!listed?.website) facts.push({ ...about, field: 'website', ask: 'Does your department have a website or page?', why: 'New students ask for this all the time.', placeholder: 'https://' });
+    if (!listed?.website) facts.push({ ...about, field: 'website', ask: `Does your ${unitOf(university)} have a website or page?`, why: 'New students ask for this all the time.', placeholder: 'https://' });
   }
   if (scope === 'all') {
-    facts.push({ field: 'newDepartment', target: 'DEPARTMENT', targetId: 'new', targetTitle: `A missing department at ${short}`, ask: `Is a department of ${short} missing from our list?`, why: 'Its graduates cannot find themselves until it is there.', placeholder: 'e.g. Robotics and Mechatronics' });
+    facts.push({ field: 'newDepartment', target: 'DEPARTMENT', targetId: 'new', targetTitle: `A missing ${unitOf(university)} at ${short}`, ask: `Is a ${unitOf(university)} of ${short} missing from our list?`, why: 'Its graduates cannot find themselves until it is there.', placeholder: 'e.g. Robotics and Mechatronics' });
   }
 
   // Not asked again while an answer is waiting. A missing department can be reported more than once.

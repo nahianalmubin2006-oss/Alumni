@@ -4,6 +4,7 @@ import { SearchSelect } from '../components/SearchSelect';
 import { Sheet } from '../components/community/Sheet';
 import { UniversityLogo } from '../components/UniversityLogo';
 import { useData } from '../context/DataContext';
+import { capital, unitOf, unitsOf } from '../data/faculties';
 import { getUniversityInfo } from '../data/universityInfo';
 import { checkFact, describeChange, findBatch, findDepartment } from '../member/facts';
 import type { ChangeRequest } from '../types';
@@ -68,7 +69,7 @@ const DepartmentPage: React.FC<SectionProps & { university: string; name: string
   if (seat === undefined) return <Loading />;
   return (
     <>
-      {seat && me.role !== 'DEPARTMENT_ADMIN' && <p className="admin-talk">{seat.name} looks after this department. {me.role === 'UNIVERSITY_ADMIN' && (seat.open ? 'You may edit it too.' : 'What you write here goes to them first.')}</p>}
+      {seat && me.role !== 'DEPARTMENT_ADMIN' && <p className="admin-talk">{seat.name} looks after this {unitOf(university)}. {me.role === 'UNIVERSITY_ADMIN' && (seat.open ? 'You may edit it too.' : 'What you write here goes to them first.')}</p>}
       {seat && me.role === 'DEPARTMENT_ADMIN' && (
         <div className="admin-talk flex flex-wrap items-center justify-between gap-3">
           <span>{seat.open ? 'Your university’s admin may edit this department directly.' : 'Your university’s admin has to ask you before changing anything here.'}</span>
@@ -122,7 +123,7 @@ export const Campus: React.FC<SectionProps> = (props) => {
         await saveUniversity(me, name, { location: '' }, { type: newType });
         setUniversity(name);
       } else {
-        if (subjects.some((n) => plainKey(n) === plainKey(name))) throw new Error('This department is already in the list.');
+        if (subjects.some((n) => plainKey(n) === plainKey(name))) throw new Error(`This ${unitOf(university)} is already in the list.`);
         await saveDepartment(me, university, name, groupOf(name), { status: 'Active' });
         setDepartment(name);
       }
@@ -155,14 +156,14 @@ export const Campus: React.FC<SectionProps> = (props) => {
               onSave={async (changes) => { await saveUniversity(me, university, changes); say('Saved. It is on the site now.'); }} />
           </section>
           <section className="admin-card">
-            <div className="flex items-center justify-between gap-3"><h2 className="display text-xl font-bold">Departments ({subjects.length})</h2><button type="button" onClick={() => setAdding('department')} className="btn btn-secondary"><Plus className="w-4 h-4" /> Add</button></div>
+            <div className="flex items-center justify-between gap-3"><h2 className="display text-xl font-bold">{capital(unitsOf(university))} ({subjects.length})</h2><button type="button" onClick={() => setAdding('department')} className="btn btn-secondary"><Plus className="w-4 h-4" /> Add</button></div>
             <ul className="admin-list admin-scroll mt-3">{subjects.map((name) => <li key={name}><button type="button" onClick={() => setDepartment(name)} className="admin-person"><span className="flex-1 font-semibold">{name}</span><ChevronRight className="w-5 h-5 text-slate-400" /></button></li>)}</ul>
           </section>
         </div>
       )}
       {department && <Sheet key={department} title={department} onClose={() => setDepartment('')}><div className="p-5 sm:p-6 pt-2 sm:pt-2 admin-scroll"><DepartmentPage {...props} university={university} name={department} /></div></Sheet>}
       {adding && (
-        <Sheet title={adding === 'university' ? 'A new university' : 'A new department'} onClose={() => setAdding(null)}>
+        <Sheet title={adding === 'university' ? 'A new university' : `A new ${unitOf(university)}`} onClose={() => setAdding(null)}>
           <form onSubmit={add} className="p-5 sm:p-6 pt-2 sm:pt-2">
             <Field label="Full name" hint="It cannot be renamed later, because every profile points to it."><input autoFocus required minLength={3} maxLength={180} value={newName} onChange={(e) => setNewName(e.target.value)} className="account-input text-base" /></Field>
             {adding === 'university' && <Field label="Kind"><select value={newType} onChange={(e) => setNewType(e.target.value)} className="account-input text-base"><option>Public</option><option>Private</option><option>International</option></select></Field>}

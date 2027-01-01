@@ -1,4 +1,5 @@
 import React from 'react';
+import { unitOf } from '../data/faculties';
 import { BadgeCheck, Handshake } from 'lucide-react';
 import { getUniversityInfo } from '../data/universityInfo';
 import type { AlumniRecord } from '../types';
@@ -26,7 +27,7 @@ export const GradCard: React.FC<{ person: AlumniRecord; onOpen: () => void; your
           <span className="block text-[0.9375rem] text-slate-500 leading-snug mt-2">{[person.department, getUniversityInfo(person.university)?.short || person.university].filter(Boolean).join(', ')}</span>
           <span className="grad-tags">
             {person.country && <span>{person.country}</span>}
-            {yours && <span className="is-yours">Your department</span>}
+            {yours && <span className="is-yours">Your {unitOf(person.university)}</span>}
             {isMentor(person) && <span className="is-mentor"><Handshake className="w-3.5 h-3.5" /> Mentor</span>}
           </span>
         </span>

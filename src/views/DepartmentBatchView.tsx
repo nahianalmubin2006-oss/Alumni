@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { unitOf } from '../data/faculties';
 import { Bars, countOf, fieldOf } from '../components/Bars';
 import { GradCard } from '../components/GradCard';
 import { KnowThisPlace } from '../components/member/CampusFacts';
@@ -117,7 +118,7 @@ export const DepartmentBatchView: React.FC<DepartmentBatchViewProps> = ({ depart
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10">
       <PageHead
         title={batchInfo?.batchName || `Class of ${batchYear}`}
-        back={{ label: 'Back to the department', onClick: () => (onBack ? onBack() : onNavigate('departmentProfile', { dept: departmentName, uni: universityName })) }}
+        back={{ label: `Back to the ${unitOf(universityName)}`, onClick: () => (onBack ? onBack() : onNavigate('departmentProfile', { dept: departmentName, uni: universityName })) }}
         text={[departmentName, universityName, batchInfo?.sessionName ? `session ${batchInfo.sessionName}` : `class of ${batchYear}`].join(', ')}
       >
         <button type="button" onClick={join} className="btn btn-join">This is my batch</button>

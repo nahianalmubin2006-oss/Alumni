@@ -1,4 +1,5 @@
 import { MyClaims } from '../components/ClaimProfile';
+import { capital, degreeOf, facultiesOf, hasFaculties, unitOf } from '../data/faculties';
 import React, { useEffect, useState } from 'react';
 import { HAS_SERVER } from '../hosting';
 import { shrinkImage } from '../utils/shrinkImage';
@@ -131,7 +132,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
       if (!known) setCustomUniversity(pageParams.uni);
     }
     if (pageParams?.dept) {
-      const known = RAW_DEPARTMENT_CATALOG.some((d) => d.name === pageParams.dept);
+      const known = RAW_DEPARTMENT_CATALOG.some((d) => d.name === pageParams.dept) || facultiesOf(pageParams.uni).includes(pageParams.dept);
       setDepartment(known ? pageParams.dept : 'OTHER');
       if (!known) setCustomDepartment(pageParams.dept);
     }
@@ -236,7 +237,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
       const currentUni = userProfile.university || '';
       const currentDept = userProfile.department || '';
       const hasUniInList = ALL_DIRECTORY_UNIVERSITIES.some((u) => u.name === currentUni);
-      const hasDeptInList = RAW_DEPARTMENT_CATALOG.some((d) => d.name === currentDept);
+      const hasDeptInList = RAW_DEPARTMENT_CATALOG.some((d) => d.name === currentDept) || facultiesOf(currentUni).includes(currentDept);
 
       if (currentUni && !hasUniInList) {
         setUniversity('OTHER');
@@ -378,7 +379,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
     setProfileType('Alumni');
     setUniversity(ALL_DIRECTORY_UNIVERSITIES.some((u) => u.name === inviter.university) ? inviter.university : 'OTHER');
     setCustomUniversity(inviter.university);
-    setDepartment(RAW_DEPARTMENT_CATALOG.some((d) => d.name === inviter.department) ? inviter.department : 'OTHER');
+    setDepartment(facultiesOf(inviter.university).includes(inviter.department) || RAW_DEPARTMENT_CATALOG.some((d) => d.name === inviter.department) ? inviter.department : 'OTHER');
     setCustomDepartment(inviter.department);
     setGraduationYear(String(inviter.graduationYear || ''));
     // Only when the inviter becomes known; what the visitor changes afterwards is left alone.
@@ -671,6 +672,12 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
     }
   };
 
+  /** A department of one university is rarely a faculty of another, so that answer is asked again. */
+  const chooseUniversity = (name: string) => {
+    if (hasFaculties(name) !== hasFaculties(university) || (hasFaculties(name) && !facultiesOf(name).includes(department))) setDepartment('');
+    setUniversity(name);
+  };
+
   const handleVerificationSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser || !userProfile) return;
@@ -748,13 +755,13 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                 </div>
                 <div>
                   <span className="field-label">University</span>
-                  <SearchSelect kind="university" label="University" value={university} options={UNIVERSITY_NAMES} onChange={setUniversity} onOther={(typed) => { setUniversity('OTHER'); setCustomUniversity(typed); }} required />
+                  <SearchSelect kind="university" label="University" value={university} options={UNIVERSITY_NAMES} onChange={chooseUniversity} onOther={(typed) => { setUniversity('OTHER'); setCustomUniversity(typed); }} required />
                   {university === 'OTHER' && <input value={customUniversity} onChange={(e) => setCustomUniversity(e.target.value)} required aria-label="Name of your university" placeholder="Name of your university" className="account-input mt-2" />}
                 </div>
                 <div>
-                  <span className="field-label">Department</span>
-                  <SearchSelect kind="department" label="Department" value={department} options={DEPARTMENT_NAMES} onChange={setDepartment} onOther={(typed) => { setDepartment('OTHER'); setCustomDepartment(typed); }} required />
-                  {department === 'OTHER' && <input value={customDepartment} onChange={(e) => setCustomDepartment(e.target.value)} required aria-label="Name of your department" placeholder="Name of your department" className="account-input mt-2" />}
+                  <span className="field-label">{capital(unitOf(university))}</span>
+                  <SearchSelect kind="department" noun={unitOf(university)} note={(name) => degreeOf(university, name)} label={capital(unitOf(university))} value={department} options={hasFaculties(university) && facultiesOf(university).length ? facultiesOf(university) : DEPARTMENT_NAMES} onChange={setDepartment} onOther={(typed) => { setDepartment('OTHER'); setCustomDepartment(typed); }} required />
+                  {department === 'OTHER' && <input value={customDepartment} onChange={(e) => setCustomDepartment(e.target.value)} required aria-label={`Name of your ${unitOf(university)}`} placeholder={`Name of your ${unitOf(university)}`} className="account-input mt-2" />}
                 </div>
                 <label className="block">
                   <span className="field-label">{profileType === 'Student' ? 'Which year are you in?' : 'Which year did you graduate?'}</span>
@@ -1403,7 +1410,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                   {/* University selection */}
                   <div>
                     <label className="field-label block mb-1">University Institution *</label>
-                    <SearchSelect kind="university" label="University" value={university} options={UNIVERSITY_NAMES} onChange={setUniversity} onOther={(typed) => { setUniversity('OTHER'); setCustomUniversity(typed); }} required />
+                    <SearchSelect kind="university" label="University" value={university} options={UNIVERSITY_NAMES} onChange={chooseUniversity} onOther={(typed) => { setUniversity('OTHER'); setCustomUniversity(typed); }} required />
                     {university === 'OTHER' && (
                       <input
                         value={customUniversity}
@@ -1417,15 +1424,15 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
 
                   {/* Department selection */}
                   <div>
-                    <label className="field-label block mb-1">Academic Department *</label>
-                    <SearchSelect kind="department" label="Department" value={department} options={DEPARTMENT_NAMES} onChange={setDepartment} onOther={(typed) => { setDepartment('OTHER'); setCustomDepartment(typed); }} required />
+                    <label className="field-label block mb-1">{capital(unitOf(university))} *</label>
+                    <SearchSelect kind="department" noun={unitOf(university)} note={(name) => degreeOf(university, name)} label={capital(unitOf(university))} value={department} options={hasFaculties(university) && facultiesOf(university).length ? facultiesOf(university) : DEPARTMENT_NAMES} onChange={setDepartment} onOther={(typed) => { setDepartment('OTHER'); setCustomDepartment(typed); }} required />
                     {department === 'OTHER' && (
                       <input
                         value={customDepartment}
                         onChange={(e) => setCustomDepartment(e.target.value)}
                         required
                         className="account-input mt-2"
-                        placeholder="Enter your exact Department name"
+                        placeholder={`Name of your ${unitOf(university)}`}
                       />
                     )}
                   </div>

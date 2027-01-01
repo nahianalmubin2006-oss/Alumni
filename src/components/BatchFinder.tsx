@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { capital, degreeOf, unitOf } from '../data/faculties';
 import { ArrowRight, UserPlus, Users } from 'lucide-react';
 import { CountUp } from '../motion/CountUp';
 import { SearchSelect } from './SearchSelect';
@@ -78,8 +79,8 @@ export const BatchFinder: React.FC<BatchFinderProps> = ({ onNavigate }) => {
           />
         </div>
         <div className="col-span-4 min-w-0">
-          <span className="text-xs font-bold text-slate-600 block mb-1">Department</span>
-          <SearchSelect kind="department" label="Department" value={department} options={departmentNames} onChange={setDepartment} className={fieldClass} />
+          <span className="text-xs font-bold text-slate-600 block mb-1">{capital(unitOf(university))}</span>
+          <SearchSelect kind="department" noun={unitOf(university)} note={(name) => degreeOf(university, name)} label={capital(unitOf(university))} value={department} options={departmentNames} onChange={setDepartment} className={fieldClass} />
         </div>
         <label className="col-span-2 min-w-0 block">
           <span className="text-xs font-bold text-slate-600 block mb-1"><span className="hidden sm:inline">Graduation year</span><span className="sm:hidden">Year</span></span>
@@ -141,7 +142,7 @@ export const BatchFinder: React.FC<BatchFinderProps> = ({ onNavigate }) => {
           className="btn btn-secondary flex-1"
         >
           <Users className="w-4 h-4" />
-          <span>{ready ? 'See my batch' : 'Pick department and year'}</span>
+          <span>{ready ? 'See my batch' : `Pick ${unitOf(university)} and year`}</span>
           {ready && <ArrowRight className="w-4 h-4" />}
         </button>
       </div>

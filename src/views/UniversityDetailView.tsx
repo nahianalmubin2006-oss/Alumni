@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { capital, degreeOf, hasFaculties, unitOf, unitsOf } from '../data/faculties';
 import { ArrowLeft, ExternalLink, Heart, Search } from 'lucide-react';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
@@ -75,6 +76,8 @@ export const UniversityDetailView: React.FC<UniversityDetailViewProps> = ({ univ
     graduates.forEach((a) => {
       if (a.department && !unique.has(departmentKey(a.department))) unique.set(departmentKey(a.department), { name: a.department, group: 'Other' });
     });
+    // Six faculties need no headings to find one's way.
+    if (hasFaculties(university.name)) return unique.size ? [{ group: '', names: [...unique.values()].map(({ name }) => name) }] : [];
     const groups = new Map<string, string[]>();
     unique.forEach(({ name, group }) => groups.set(group, [...(groups.get(group) || []), name]));
     return Array.from(groups.entries())
@@ -97,7 +100,7 @@ export const UniversityDetailView: React.FC<UniversityDetailViewProps> = ({ univ
     ['Founded', info?.established],
     ['Type', university.type],
     ['Location', place],
-    ['Departments', departmentTotal ? <CountUp value={departmentTotal} /> : ''],
+    [capital(unitsOf(university.name)), departmentTotal ? <CountUp value={departmentTotal} /> : ''],
     ['Graduates here', graduates.length ? <CountUp value={graduates.length} /> : ''],
     ['Batches', batchTotal ? <CountUp value={batchTotal} /> : ''],
   ];
@@ -203,7 +206,7 @@ export const UniversityDetailView: React.FC<UniversityDetailViewProps> = ({ univ
 
       <div ref={sectionsRef} className="mt-10 scroll-mt-24 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="segmented" role="group" aria-label="Sections">
-          <button type="button" aria-pressed={tab === 'departments'} onClick={() => setTab('departments')}>Departments</button>
+          <button type="button" aria-pressed={tab === 'departments'} onClick={() => setTab('departments')}>{capital(unitsOf(university.name))}</button>
           <button type="button" aria-pressed={tab === 'graduates'} onClick={() => setTab('graduates')}>Graduates</button>
           <button type="button" aria-pressed={tab === 'notable'} onClick={() => setTab('notable')}>Well-known</button>
           <button type="button" aria-pressed={tab === 'news'} onClick={() => setTab('news')}>News</button>
@@ -212,7 +215,7 @@ export const UniversityDetailView: React.FC<UniversityDetailViewProps> = ({ univ
           <label className="relative sm:w-72">
             <span className="sr-only">Filter</span>
             <Search className="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
-            <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={tab === 'departments' ? 'Find a department' : 'Name, company or year'} className="account-input account-input-icon" />
+            <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={tab === 'departments' ? `Find a ${unitOf(university.name)}` : 'Name, company or year'} className="account-input account-input-icon" />
           </label>
         )}
       </div>
@@ -221,7 +224,7 @@ export const UniversityDetailView: React.FC<UniversityDetailViewProps> = ({ univ
         <div className="mt-8 space-y-10">
           {shownGroups.map(({ group, names }) => (
             <section key={group}>
-              <h2 className="text-lg font-bold navy">{GROUP_LABELS[group] || 'Other departments'}</h2>
+              {group && <h2 className="text-lg font-bold navy">{GROUP_LABELS[group] || `Other ${unitsOf(university.name)}`}</h2>}
               <ul className="mt-3 grid sm:grid-cols-2 lg:grid-cols-3 gap-x-8 border-t border-slate-200">
                 {names.map((name) => {
                   const count = graduatesIn(name);
@@ -232,7 +235,7 @@ export const UniversityDetailView: React.FC<UniversityDetailViewProps> = ({ univ
                         onClick={() => onNavigate('departmentProfile', { dept: name, uni: university.name })}
                         className="w-full py-3.5 flex items-baseline justify-between gap-3 text-left text-base font-medium text-slate-800 hover:text-blue-700 cursor-pointer"
                       >
-                        <span>{name}</span>
+                        <span>{name}{degreeOf(university.name, name) && <span className="block text-sm font-normal text-slate-500">{degreeOf(university.name, name)}</span>}</span>
                         {count > 0 && <span className="text-sm text-slate-500 shrink-0">{count}</span>}
                       </button>
                     </li>
@@ -242,9 +245,9 @@ export const UniversityDetailView: React.FC<UniversityDetailViewProps> = ({ univ
             </section>
           ))}
           {departmentTotal === 0 && (
-            <p className="text-base text-slate-600 max-w-xl">We do not have a checked department list for this university yet. Graduates can still join and type their department.</p>
+            <p className="text-base text-slate-600 max-w-xl">We do not have a checked list of {unitsOf(university.name)} for this university yet. Graduates can still join and type theirs.</p>
           )}
-          {departmentTotal > 0 && shownGroups.length === 0 && <p className="text-base text-slate-600">No department matches “{filter}”.</p>}
+          {departmentTotal > 0 && shownGroups.length === 0 && <p className="text-base text-slate-600">No {unitOf(university.name)} matches “{filter}”.</p>}
         </div>
       )}
 

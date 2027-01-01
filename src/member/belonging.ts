@@ -1,3 +1,4 @@
+import { unitOf } from '../data/faculties';
 import { getUniversityInfo } from '../data/universityInfo';
 import { hasJoined } from '../utils/hasJoined';
 import { uniquePeople } from '../utils/uniquePeople';
@@ -23,7 +24,7 @@ export function placeTaken(alumni: AlumniRecord[], profile: UserProfile): string
   const batch = batchmates(alumni, profile.university, profile.department, profile.graduationYear);
   if (profile.graduationYear && earlier(batch) === 0) return `First of the class of ${profile.graduationYear}`;
   const place = earlier(batchmates(alumni, profile.university, profile.department)) + 1;
-  return place === 1 ? 'First from the department' : `Number ${place} from the department`;
+  return place === 1 ? `First from the ${unitOf(profile.university)}` : `Number ${place} from the ${unitOf(profile.university)}`;
 }
 
 /** Where a university stands among those whose graduates have come, and how far the next one is. */

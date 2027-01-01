@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { unitOf } from '../../data/faculties';
 import { ArrowRight, Check, Clock, UserPlus } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
@@ -134,7 +135,7 @@ export const KnowThisPlace: React.FC<KnowThisPlaceProps> = ({ university, depart
   return (
     <section className={`seats sm:flex sm:items-center sm:justify-between sm:gap-8 ${className || ''}`}>
       <div>
-        <h2 className="display text-2xl sm:text-3xl font-bold leading-tight text-balance">{here === 0 ? `Be the first from ${year ? `the class of ${year}` : department ? 'this department' : short}` : `${here} from ${short} ${here === 1 ? 'is' : 'are'} here. Are you one of them?`}</h2>
+        <h2 className="display text-2xl sm:text-3xl font-bold leading-tight text-balance">{here === 0 ? `Be the first from ${year ? `the class of ${year}` : department ? `this ${unitOf(university)}` : short}` : `${here} from ${short} ${here === 1 ? 'is' : 'are'} here. Are you one of them?`}</h2>
         <p className="mt-2 text-base opacity-85">{here === 0 ? 'Whoever comes next will find your name at the top.' : 'Add yourself, and old friends can find you.'}</p>
       </div>
       <button

@@ -1,0 +1,96 @@
+{
+ "Bangladesh Agricultural University": {
+  "source": "https://en.wikipedia.org/wiki/Bangladesh_Agricultural_University",
+  "faculties": [
+   ["Veterinary Science", "Agriculture", "DVM"],
+   ["Agriculture", "Agriculture", "BSc in Agriculture"],
+   ["Animal Husbandry", "Agriculture", "BSc in Animal Husbandry"],
+   ["Agricultural Economics and Rural Sociology", "Agriculture", "BSc in Agricultural Economics"],
+   ["Agricultural Engineering and Technology", "Engineering", "BSc in Agricultural, Food or Bioinformatics Engineering"],
+   ["Fisheries", "Agriculture", "BSc in Fisheries"]
+  ]
+ },
+ "Gazipur Agricultural University": {
+  "source": "https://en.wikipedia.org/wiki/Gazipur_Agricultural_University",
+  "faculties": [
+   ["Agriculture", "Agriculture", "BS in Agriculture"],
+   ["Fisheries", "Agriculture", "BS in Fisheries"],
+   ["Veterinary Medicine and Animal Science", "Agriculture", "DVM"],
+   ["Agricultural Economics and Rural Development", "Agriculture", "BS in Agricultural Economics"],
+   ["Forestry and Environment", "Agriculture"],
+   ["Agricultural and Bioresources Engineering", "Engineering"]
+  ]
+ },
+ "Sher-e-Bangla Agricultural University": {
+  "source": "https://en.wikipedia.org/wiki/Sher-e-Bangla_Agricultural_University",
+  "faculties": [
+   ["Agriculture", "Agriculture", "BSc in Agriculture"],
+   ["Agribusiness Management", "Agriculture", "BBA in Agribusiness, BSc in Agricultural Economics"],
+   ["Animal Science and Veterinary Medicine", "Agriculture", "BSc in Veterinary Science and Animal Husbandry"],
+   ["Fisheries, Aquaculture and Marine Science", "Agriculture", "BSc in Fisheries"]
+  ]
+ },
+ "Chittagong Veterinary and Animal Sciences University": {
+  "source": "https://cvasu.ac.bd/cvasu-at-a-glance",
+  "faculties": [
+   ["Veterinary Medicine", "Agriculture", "DVM"],
+   ["Food Science and Technology", "Agriculture", "BSc in Food Science and Technology"],
+   ["Fisheries", "Agriculture", "BSc in Fisheries"],
+   ["Biotechnology and Genetic Engineering", "Science"]
+  ]
+ },
+ "Sylhet Agricultural University": {
+  "source": "https://en.wikipedia.org/wiki/Sylhet_Agricultural_University",
+  "faculties": [
+   ["Veterinary, Animal and Biomedical Sciences", "Agriculture", "DVM"],
+   ["Agriculture", "Agriculture", "BSc in Agriculture"],
+   ["Fisheries", "Agriculture", "BSc in Fisheries"],
+   ["Agricultural Economics and Business Studies", "Agriculture", "BSc in Agricultural Economics"],
+   ["Agricultural Engineering and Technology", "Engineering", "BSc in Agricultural Engineering"],
+   ["Biotechnology and Genetic Engineering", "Science"]
+  ]
+ },
+ "Khulna Agricultural University": {
+  "source": "https://en.wikipedia.org/wiki/Khulna_Agricultural_University",
+  "faculties": [
+   ["Veterinary, Animal and Biomedical Sciences", "Agriculture", "BSc in Veterinary Science and Animal Husbandry"],
+   ["Agriculture", "Agriculture", "BSc in Agriculture"],
+   ["Fisheries and Ocean Sciences", "Agriculture", "BSc in Fisheries or Oceanography"],
+   ["Agricultural Economics and Agribusiness Studies", "Agriculture", "BSc in Agricultural Economics"],
+   ["Agricultural Engineering and Technology", "Engineering", "BSc in Agricultural or Biocomputing Engineering"],
+   ["Food Sciences and Safety", "Agriculture", "BSc in Food Engineering or Food Safety Management"],
+   ["Environment, Disaster Risks and Agro-Climatic Studies", "Agriculture", "BSc in Disaster Management"]
+  ]
+ },
+ "Hobiganj Agricultural University": {
+  "source": "https://en.wikipedia.org/wiki/Habiganj_Agricultural_University",
+  "faculties": [
+   ["Agriculture", "Agriculture", "BSc in Agriculture"],
+   ["Veterinary Medicine and Animal Science", "Agriculture"],
+   ["Fisheries", "Agriculture", "BSc in Fisheries"],
+   ["Science and Technology", "Science"]
+  ]
+ },
+ "Kurigram Agricultural University": {
+  "source": "https://kuriau.edu.bd",
+  "faculties": [
+   ["Agriculture", "Agriculture", "BSc in Agriculture"],
+   ["Fisheries", "Agriculture", "BSc in Fisheries"]
+  ]
+ },
+ "Exim Bank Agricultural University, Bangladesh": {
+  "source": "https://en.wikipedia.org/wiki/Exim_Bank_Agricultural_University_Bangladesh",
+  "faculties": [
+   ["Agriculture", "Agriculture", "BSc in Agriculture"],
+   ["Agricultural Economics and Rural Development", "Agriculture"],
+   ["Business Administration", "Business"],
+   ["Law", "Law"]
+  ]
+ },
+ "Shariatpur Agricultural University": {
+  "source": "",
+  "faculties": [
+
+  ]
+ }
+}

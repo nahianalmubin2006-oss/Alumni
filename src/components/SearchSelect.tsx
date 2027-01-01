@@ -18,13 +18,17 @@ interface SearchSelectProps {
   onOther?: (typed: string) => void;
   required?: boolean;
   className?: string;
+  /** What a department is called at this university, when it is called something else. */
+  noun?: 'department' | 'faculty';
+  /** A second line under a name. It can be searched for as well: "DVM" finds Veterinary Science. */
+  note?: (name: string) => string;
 }
 
 const shortOf = (name: string) => getUniversityInfo(name)?.short || '';
 
 /** A list of names with a search box on top. It opens over the page, so nothing around it can cut it off. */
 export const SearchSelect: React.FC<SearchSelectProps> = ({
-  kind, label, value, options, onChange, placeholder = `Choose your ${kind}`, emptyOption, onOther, required, className = '',
+  kind, noun, note, label, value, options, onChange, placeholder = `Choose your ${noun || kind}`, emptyOption, onOther, required, className = '',
 }) => {
   const dialog = useRef<HTMLDialogElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -33,12 +37,12 @@ export const SearchSelect: React.FC<SearchSelectProps> = ({
   const [active, setActive] = useState(0);
   const id = useId();
 
-  const found = useMemo(() => (open ? searchNames(options, query, kind === 'university' ? shortOf : undefined) : []), [open, options, query, kind]);
+  const found = useMemo(() => (open ? searchNames(options, query, kind === 'university' ? shortOf : note) : []), [open, options, query, kind, note]);
   const typed = query.trim();
   const rows: Array<{ key: string; text: string; choose: () => void; other?: boolean }> = [
     ...(emptyOption && !typed ? [{ key: '', text: emptyOption, choose: () => onChange('') }] : []),
     ...found.map((name) => ({ key: name, text: name, choose: () => onChange(name) })),
-    ...(onOther ? [{ key: '+', text: typed ? `Not listed? Use “${typed}”` : `My ${kind} is not in this list`, choose: () => onOther(typed), other: true }] : []),
+    ...(onOther ? [{ key: '+', text: typed ? `Not listed? Use “${typed}”` : `My ${noun || kind} is not in this list`, choose: () => onOther(typed), other: true }] : []),
   ];
 
   useEffect(() => {
@@ -114,8 +118,8 @@ export const SearchSelect: React.FC<SearchSelectProps> = ({
                   aria-expanded="true"
                   aria-controls={`${id}-list`}
                   aria-activedescendant={rows[active] ? `${id}-${active}` : undefined}
-                  aria-label={`Search ${kind === 'university' ? 'universities' : 'departments'}`}
-                  placeholder={kind === 'university' ? 'Type a name, e.g. BUP or Dhaka' : 'Type a name, e.g. CSE or Law'}
+                  aria-label={`Search ${kind === 'university' ? 'universities' : noun === 'faculty' ? 'faculties' : 'departments'}`}
+                  placeholder={kind === 'university' ? 'Type a name, e.g. BUP or Dhaka' : noun === 'faculty' ? 'Type a name or degree, e.g. DVM' : 'Type a name, e.g. CSE or Law'}
                   value={query}
                   onChange={(e) => { setQuery(e.target.value); setActive(0); if (list.current) list.current.scrollTop = 0; }}
                   onKeyDown={handleKeys}
@@ -124,7 +128,7 @@ export const SearchSelect: React.FC<SearchSelectProps> = ({
               </div>
               <button type="button" onClick={close} aria-label="Close" className="w-11 h-11 shrink-0 rounded-full flex items-center justify-center text-slate-500 hover:bg-slate-100 cursor-pointer"><X className="w-5 h-5" /></button>
             </div>
-            {typed && found.length === 0 && <p role="status" className="px-5 pb-3 text-base text-slate-600">No {kind} matches “{typed}”.</p>}
+            {typed && found.length === 0 && <p role="status" className="px-5 pb-3 text-base text-slate-600">No {noun || kind} matches “{typed}”.</p>}
             <ul ref={list} id={`${id}-list`} role="listbox" aria-label={label} className="search-list-rows">
               {rows.map((row, index) => {
                 const chosen = row.key === value;
@@ -144,6 +148,7 @@ export const SearchSelect: React.FC<SearchSelectProps> = ({
                     <span className="min-w-0 flex-1">
                       <span className="block font-semibold leading-snug">{row.text}</span>
                       {kind === 'university' && !row.other && shortOf(row.key) && <span className="block text-sm text-slate-500">{shortOf(row.key)}</span>}
+                      {note && !row.other && note(row.key) && <span className="block text-sm text-slate-500">{note(row.key)}</span>}
                     </span>
                     {chosen && <Check className="w-5 h-5 shrink-0 text-blue-700" aria-hidden="true" />}
                   </li>

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
+import { capital, degreeOf, hasFaculties, unitOf } from '../data/faculties';
 import {
   universityInitials,
   getUniversityLogo,
@@ -337,9 +338,10 @@ export const DepartmentProfileView: React.FC<DepartmentProfileViewProps> = ({
         <UniversityLogo name={universityName} size="xl" />
         <div className="min-w-0 flex-1">
           <h1 className="page-title">{departmentName}</h1>
-          <button type="button" onClick={() => onNavigate('universityDetail', { name: universityName })} className="mt-3 text-lg text-slate-600 hover:text-blue-700 hover:underline underline-offset-4 text-left cursor-pointer">
-            {universityName}
+          <button type="button" onClick={() => onNavigate('universityDetail', { name: universityName })} className="mt-3 text-lg text-slate-600 hover:text-blue-700 hover:underline underline-offset-4 text-center sm:text-left cursor-pointer">
+            {hasFaculties(universityName) ? `Faculty at ${universityName}` : universityName}
           </button>
+          {degreeOf(universityName, departmentName) && <p className="mt-1 text-base text-slate-500">Gives the degree {degreeOf(universityName, departmentName)}</p>}
           <div className="mt-6 flex flex-wrap gap-2.5">
             {!currentUser && (
               <button type="button" onClick={() => onNavigate('account', { mode: 'signup', type: 'Alumni', uni: universityName, dept: departmentName })} className="btn btn-primary">
@@ -362,7 +364,7 @@ export const DepartmentProfileView: React.FC<DepartmentProfileViewProps> = ({
           {record.description && <p className="text-lg text-slate-700 leading-relaxed">{record.description}</p>}
           <p className="mt-2 text-base text-slate-500 flex flex-wrap gap-x-5 gap-y-1">
             {record.established && <span>Started in {record.established}</span>}
-            {record.website && <a href={record.website} target="_blank" rel="noopener noreferrer" className="link-more">Department website</a>}
+            {record.website && <a href={record.website} target="_blank" rel="noopener noreferrer" className="link-more">{capital(unitOf(universityName))} website</a>}
             {record.addedBy && <span>Written down by {record.addedBy}</span>}
           </p>
         </div>

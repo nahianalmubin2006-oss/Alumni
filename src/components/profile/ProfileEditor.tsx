@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { capital, degreeOf, facultiesOf, hasFaculties, unitOf } from '../../data/faculties';
 import { Check, Plus, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { ALL_DIRECTORY_UNIVERSITIES, RAW_DEPARTMENT_CATALOG } from '../../data/initialData';
@@ -89,8 +90,8 @@ export const ProfileEditor: React.FC<{ part: EditPart | 'all'; onClose: () => vo
             ))}
           </div>
         )}
-        <div><span className="field-label">University</span><SearchSelect kind="university" label="University" value={draft.university || ''} options={UNIVERSITIES} onChange={(university) => set({ university })} onOther={(university) => university && set({ university })} /></div>
-        <div><span className="field-label">Department</span><SearchSelect kind="department" label="Department" value={draft.department || ''} options={DEPARTMENTS} onChange={(department) => set({ department })} onOther={(department) => department && set({ department })} /></div>
+        <div><span className="field-label">University</span><SearchSelect kind="university" label="University" value={draft.university || ''} options={UNIVERSITIES} onChange={(university) => set(hasFaculties(university) !== hasFaculties(draft.university) ? { university, department: '' } : { university })} onOther={(university) => university && set({ university })} /></div>
+        <div><span className="field-label">{capital(unitOf(draft.university))}</span><SearchSelect kind="department" noun={unitOf(draft.university)} note={(name) => degreeOf(draft.university, name)} label={capital(unitOf(draft.university))} value={draft.department || ''} options={facultiesOf(draft.university).length ? facultiesOf(draft.university) : DEPARTMENTS} onChange={(department) => set({ department })} onOther={(department) => department && set({ department })} /></div>
         <div className="grid grid-cols-2 gap-4">
           {isStudent
             ? <>{field('studentYear', 'Current year', { placeholder: 'e.g. 3rd year', max: 60 })}{field('expectedGraduation', 'Finishing in', { placeholder: 'e.g. 2028', max: 10, numeric: true })}</>
@@ -143,7 +144,7 @@ export const ProfileEditor: React.FC<{ part: EditPart | 'all'; onClose: () => vo
     })) as Partial<UserProfile>;
 
     if (names.includes('name') && !changes.name) return setProblem('Your name cannot be empty.');
-    if (names.includes('university') && (!changes.university || !changes.department)) return setProblem('Choose your university and department.');
+    if (names.includes('university') && (!changes.university || !changes.department)) return setProblem(`Choose your university and ${unitOf(changes.university || draft.university)}.`);
     if (!isStudent && changes.graduationYear && !/^(19|20)\d\d$/.test(changes.graduationYear)) return setProblem('Write the year you graduated, such as 2016.');
     for (const link of ['linkedin', 'portfolioUrl'] as const) {
       if (changes[link] && !webLink(changes[link])) return setProblem('One of the links does not look like a web address.');

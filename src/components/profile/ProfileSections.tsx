@@ -1,4 +1,5 @@
 import React from 'react';
+import { unitOf } from '../../data/faculties';
 import { Check, LogOut } from 'lucide-react';
 import { BatchLink } from '../member/BatchLink';
 import type { EditPart } from './ProfileEditor';
@@ -150,7 +151,7 @@ export const ProfileBatchmates: React.FC<BatchmatesProps> = ({ profile, peers, o
       )}
 
       {others.length > 0 && (
-        <Section title="Other batches in your department">
+        <Section title={`Other batches in your ${unitOf(others[0].university)}`}>
           <div className={grid}>
             {(showAll ? others : others.slice(0, 12)).map((p) => <PersonRow key={p.id} person={p} onNavigate={onNavigate} />)}
           </div>

@@ -1,4 +1,5 @@
 import type { Department } from '../types';
+import { FACULTY_SEEDS } from './faculties';
 import listed from './universityDepartments.json';
 
 export type VerifiedDepartmentSeed = Pick<Department, 'name' | 'university' | 'group'> & {
@@ -187,4 +188,4 @@ export const LISTED_DEPARTMENT_SEEDS: VerifiedDepartmentSeed[] = Object.entries(
   listed as unknown as Record<string, { source: string; departments: Array<[string, VerifiedDepartmentSeed['group']]> }>
 ).flatMap(([university, { source: sourceUrl, departments }]) =>
   departments.map(([name, group]) => ({ name, university, group, sourceUrl }))
-);
+).concat(FACULTY_SEEDS);

@@ -4,6 +4,7 @@ import { Sheet } from '../components/community/Sheet';
 import { Face } from '../components/Face';
 import { SearchSelect } from '../components/SearchSelect';
 import { plainKey } from '../member/belonging';
+import { capital, degreeOf, unitOf } from '../data/faculties';
 import { useData } from '../context/DataContext';
 import { mayAppoint, ROLE_NAMES, WORKS, type AdminPerson, type AdminRole, type Work } from './powers';
 import { appoint, dismiss, findByEmail, loadAdmins, loadMembers, setWork, type Member } from './store';
@@ -90,7 +91,7 @@ const Appoint: React.FC<SectionProps & { prove: () => Promise<void>; taken: stri
             {role === 'CO_ADMIN' ? <WorkList can={can} onChange={setCan} /> : (
               <>
                 <div className="mt-4"><p className="text-base font-semibold mb-1.5">University</p><SearchSelect kind="university" label="University" value={university} options={names} onChange={(name) => { setUniversity(name); setDepartment(''); }} /></div>
-                {role === 'DEPARTMENT_ADMIN' && university && <div className="mt-4"><p className="text-base font-semibold mb-1.5">Department</p><SearchSelect kind="department" label="Department" value={department} options={subjects} onChange={setDepartment} /></div>}
+                {role === 'DEPARTMENT_ADMIN' && university && <div className="mt-4"><p className="text-base font-semibold mb-1.5">{capital(unitOf(university))}</p><SearchSelect kind="department" noun={unitOf(university)} note={(name) => degreeOf(university, name)} label={capital(unitOf(university))} value={department} options={subjects} onChange={setDepartment} /></div>}
               </>
             )}
             <button type="button" disabled={!ready || busy} onClick={go} className="btn btn-primary mt-6">{busy ? 'One moment…' : 'Appoint'}</button>

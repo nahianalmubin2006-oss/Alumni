@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { hasFaculties, unitOf, unitsOf } from '../data/faculties';
 import { BadgeCheck, Handshake, LayoutGrid, List, Search, SlidersHorizontal, X } from 'lucide-react';
 import { AutoMore } from '../components/AutoMore';
 import { Odometer } from '../components/CountHero';
@@ -252,7 +253,7 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate }) => {
           <div className="card p-5 sm:p-7 mt-4">
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div><span className="field-label">University</span><SearchSelect kind="university" label="University" value={filters.university} options={universityCounts.map(([name]) => name)} emptyOption="All universities" placeholder="All universities" onChange={(university) => set({ university })} /></div>
-              <div><span className="field-label">Department</span><SearchSelect kind="department" label="Department" value={filters.department} options={departmentCounts.map(([name]) => name)} emptyOption="All departments" placeholder="All departments" onChange={(department) => set({ department })} /></div>
+              <div><span className="field-label">{hasFaculties(filters.university) ? 'Faculty' : 'Department'}</span><SearchSelect kind="department" noun={unitOf(filters.university)} label={hasFaculties(filters.university) ? 'Faculty' : 'Department'} value={filters.department} options={departmentCounts.map(([name]) => name)} emptyOption={`All ${unitsOf(filters.university)}`} placeholder={`All ${unitsOf(filters.university)}`} onChange={(department) => set({ department })} /></div>
               <Pick label="Country" value={filters.country} empty="All countries" options={countries.map(([name, count]) => [name, `${name} (${count})`])} onChange={(country) => set({ country })} />
               <Pick label="Subject area" value={filters.group} empty="All subjects" options={GROUPS} onChange={(group) => set({ group })} />
               <Pick label="Field of work" value={filters.sector} empty="All fields" options={sectors.map(([name, count]) => [name, `${name} (${count})`])} onChange={(sector) => set({ sector })} />

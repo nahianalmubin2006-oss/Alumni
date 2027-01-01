@@ -1,4 +1,5 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { unitOf, unitsOf } from '../data/faculties';
 import { Heart, Search } from 'lucide-react';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
@@ -156,7 +157,7 @@ export const UniversitiesView: React.FC<UniversitiesViewProps> = ({ onNavigate }
                   {u.place && <span className="hidden sm:block text-sm text-slate-500">{u.place}</span>}
                   <span className="block text-[0.8125rem] sm:text-sm font-semibold text-blue-700 sm:text-slate-700 mt-1.5 sm:mt-2.5">
                     {[
-                      u.departmentTotal > 0 && `${u.departmentTotal} departments`,
+                      u.departmentTotal > 0 && `${u.departmentTotal} ${u.departmentTotal === 1 ? unitOf(u.name) : unitsOf(u.name)}`,
                       u.alumniTotal > 0 && `${u.alumniTotal} ${u.alumniTotal === 1 ? 'graduate' : 'graduates'} here`,
                     ].filter(Boolean).join(' · ') || 'Be the first graduate to join'}
                   </span>

@@ -9,6 +9,7 @@ import universityInfo from '../src/data/universityInfo.json';
 import universityDepartments from '../src/data/universityDepartments.json';
 import notable from '../src/data/notableAlumni.json';
 import { RAW_DEPARTMENT_CATALOG } from '../src/data/initialData';
+import { capital, degreeOf, facultiesOf, unitsOf } from '../src/data/faculties';
 import { WHY } from '../src/data/why';
 import { pageDescription, universityPath } from '../src/utils/pageMeta';
 import { pageTitle } from '../src/utils/pageTitle';
@@ -83,7 +84,7 @@ write('/why', 'why', {}, `<h1>${escape(why.title)}</h1>${paragraph(why.intro)}${
 write('/terms', 'terms', {}, `<h1>Terms and privacy</h1>${paragraph(pageDescription('terms', {}))}`);
 
 for (const [name, info] of universities) {
-  const departments = departmentsOf[name]?.departments || [];
+  const departments = departmentsOf[name]?.departments || facultiesOf(name).map((faculty): [string, string] => [degreeOf(name, faculty) ? `${faculty}: ${degreeOf(name, faculty)}` : faculty, '']);
   const graduates = people.filter((p) => p.universities.includes(name)).slice(0, 12);
   write(universityPath(name), 'universityDetail', { name }, [
     `<h1>${escape(name)}</h1>`,
@@ -91,7 +92,7 @@ for (const [name, info] of universities) {
     paragraph(info.summary),
     info.summary && info.wikipedia ? `<p>${link(info.wikipedia, 'From Wikipedia')}</p>` : '',
     info.website ? `<p>${link(info.website, 'Official website')}</p>` : '',
-    departments.length ? `<h2>Departments</h2>${list(departments.map(([department]) => escape(department)))}` : '',
+    departments.length ? `<h2>${capital(unitsOf(name))}</h2>${list(departments.map(([department]) => escape(department)))}` : '',
     graduates.length ? `<h2>They studied here</h2>${list(graduates.map((p) => escape(`${p.name}: ${p.about}`)))}` : '',
   ].join(''));
 }
