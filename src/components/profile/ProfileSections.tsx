@@ -2,6 +2,7 @@ import React from 'react';
 import { Check, LogOut } from 'lucide-react';
 import { BatchLink } from '../member/BatchLink';
 import type { EditPart } from './ProfileEditor';
+import { Journey } from './Journey';
 import { ProfileStory } from './ProfileStory';
 import { Face } from '../Face';
 import { AlumniRecord, UserProfile } from '../../types';
@@ -74,6 +75,10 @@ export const ProfileOverview: React.FC<OverviewProps> = ({
   const isAlumni = profile.profileType === 'Alumni';
   return (
     <div className="space-y-5">
+      <Journey
+        name={profile.name} ids={[profile.uid, profile.id]} university={profile.university} city={profile.city} country={profile.country}
+        year={isAlumni ? profile.graduationYear : undefined} onAddPlace={() => onEdit('place')}
+      />
       <section className="card p-5 sm:p-8" aria-label="About you">
         <ProfileStory
           person={{

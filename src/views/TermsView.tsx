@@ -28,7 +28,7 @@ const SECTIONS: Array<[title: string, points: string[]]> = [
   ['Where the information comes from', [
     'Well-known graduates are collected from Wikipedia and Wikidata. They have not joined AlumniSphere themselves.',
     'Some other profiles were collected from public sources. If one is yours and you want it changed or removed, write to us.',
-    'University logos belong to their universities. Some descriptions are from Wikipedia (CC BY-SA).',
+    'University logos belong to their universities. Some descriptions are from Wikipedia (CC BY-SA). City positions on the globe are from GeoNames (CC BY).',
   ]],
 ];
 

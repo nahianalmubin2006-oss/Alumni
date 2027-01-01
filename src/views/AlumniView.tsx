@@ -1,1803 +1,348 @@
-import React, { useEffect, useRef, useState, useMemo } from 'react';
-import Chart from 'chart.js/auto';
-import {
-  ArrowLeft,
-  Search,
-  Building2,
-  GraduationCap,
-  Calendar,
-  Globe,
-  SlidersHorizontal,
-  X,
-  RotateCcw,
-  Filter,
-  CheckCircle2,
-  Sparkles,
-  LayoutGrid,
-  List,
-  Check,
-  ChevronRight,
-  UserCheck,
-  Briefcase,
-  Layers,
-  ArrowUpDown,
-  Handshake,
-  Users,
-} from 'lucide-react';
-import { MemberBadge } from '../components/MemberBadge';
-import { useAuth } from '../context/AuthContext';
-import { Face } from '../components/Face';
-import { isMentor } from '../utils/hasJoined';
-import { getUniversityInfo } from '../data/universityInfo';
-import { useData } from '../context/DataContext';
-import { RAW_DEPARTMENT_CATALOG, ALL_DIRECTORY_UNIVERSITIES, isDepartmentMatch } from '../data/initialData';
-import { useTypedExamples } from '../motion/motion';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { BadgeCheck, Handshake, LayoutGrid, List, Search, SlidersHorizontal, X } from 'lucide-react';
 import { AutoMore } from '../components/AutoMore';
-import { uniquePeople } from '../utils/uniquePeople';
+import { Odometer } from '../components/CountHero';
+import { Face } from '../components/Face';
+import { SearchSelect } from '../components/SearchSelect';
+import { YearWall } from '../components/YearWall';
+import { useAuth } from '../context/AuthContext';
+import { useData } from '../context/DataContext';
+import { ALL_DIRECTORY_UNIVERSITIES, RAW_DEPARTMENT_CATALOG, isDepartmentMatch } from '../data/initialData';
+import { getUniversityInfo } from '../data/universityInfo';
+import { CountUp } from '../motion/CountUp';
+import { Globe } from '../motion/Globe';
+import { useTypedExamples } from '../motion/motion';
 import { AlumniRecord } from '../types';
+import { loadPlaces, type Places } from '../utils/geo';
+import { isMentor } from '../utils/hasJoined';
+import { uniquePeople } from '../utils/uniquePeople';
 
 interface AlumniViewProps {
   onNavigate: (page: string, params?: Record<string, string>) => void;
   onBack?: () => void;
 }
 
-export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate, onBack }) => {
+const PAGE_SIZE = 18;
+const DHAKA: [number, number] = [23.81, 90.41];
+
+const NO_FILTERS = {
+  university: '', type: '', department: '', group: '', country: '', sector: '',
+  from: '', to: '', verified: false, mentor: false,
+};
+type Filters = typeof NO_FILTERS;
+
+const GROUPS: Array<[value: string, label: string]> = [
+  ['Engineering', 'Engineering and technology'], ['Business', 'Business'], ['Science', 'Science'], ['Health', 'Medicine and health'],
+  ['Arts', 'Arts and social sciences'], ['Law', 'Law'], ['Agriculture', 'Agriculture'],
+];
+
+const SORTS = {
+  'name-asc': 'Name, A to Z', 'name-desc': 'Name, Z to A', 'year-newest': 'Newest graduates first', 'year-oldest': 'Oldest graduates first',
+  'university-asc': 'University', 'dept-asc': 'Department',
+};
+type Sort = keyof typeof SORTS;
+
+const same = (a?: string, b?: string) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase();
+
+const yearOf = (person: AlumniRecord): number | null => {
+  const found = /\b(19|20)\d\d\b/.exec(`${person.graduationYear || ''} ${person.batch || ''}`);
+  return found ? Number(found[0]) : null;
+};
+
+const TYPE_OF = new Map(ALL_DIRECTORY_UNIVERSITIES.map((u) => [u.name.toLowerCase(), String(u.type)]));
+const GROUP_OF = new Map(RAW_DEPARTMENT_CATALOG.flatMap((d) => [d.name, ...d.aliases].map((name) => [name.toLowerCase(), String(d.group)] as [string, string])));
+
+const tally = (values: Array<string | undefined>) => {
+  const counts = new Map<string, number>();
+  values.forEach((value) => value && counts.set(value, (counts.get(value) || 0) + 1));
+  return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+};
+
+const Pick: React.FC<{ label: string; value: string; empty: string; options: Array<[value: string, label: string]>; onChange: (value: string) => void }> = ({ label, value, empty, options, onChange }) => (
+  <label className="block">
+    <span className="field-label">{label}</span>
+    <select value={value} onChange={(event) => onChange(event.target.value)} className="account-input">
+      <option value="">{empty}</option>
+      {options.map(([key, text]) => <option key={key} value={key}>{text}</option>)}
+    </select>
+  </label>
+);
+
+export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate }) => {
   const { currentUser, userProfile, isSuperAdmin, isUniversityAdmin } = useAuth();
-  const { universities, alumni, stats, allUsers, loadingData } = useData();
-
-  // Legacy student records may exist in the alumni collection. Never list a profile
-  const alumniOnly = useMemo(() => uniquePeople(alumni).filter((record) => {
-    if ((record as any).profileType === 'Student') return false;
-    const linkedUserId = record.userId || record.id;
-    const linkedProfile = allUsers.find((user) => user.uid === linkedUserId || user.id === linkedUserId);
-    return linkedProfile?.profileType !== 'Student';
-  }), [alumni, allUsers]);
-
-  const uChartCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const dChartCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const uChartInstance = useRef<Chart | null>(null);
-  const dChartInstance = useRef<Chart | null>(null);
-  const directoryRef = useRef<HTMLDivElement | null>(null);
-
-  const [selectedUni, setSelectedUni] = useState('');
-  const [selectedDept, setSelectedDept] = useState('');
-  const [alumniSearch, setAlumniSearch] = useState('');
-  const [countryFilter, setCountryFilter] = useState('All');
-  const [sectorFilter, setSectorFilter] = useState('All');
-  const [universityFilter, setUniversityFilter] = useState('All');
-  const [universityTypeFilter, setUniversityTypeFilter] = useState<'All' | 'Public' | 'Private' | 'International'>('All');
-  const [departmentFilter, setDepartmentFilter] = useState('All');
-  const [deptGroupFilter, setDeptGroupFilter] = useState<string>('All');
-  const [yearFilter, setYearFilter] = useState('All');
-  const [yearMin, setYearMin] = useState<string>('');
-  const [yearMax, setYearMax] = useState<string>('');
-  const [useYearRange, setUseYearRange] = useState(false);
-  const [verifiedOnly, setVerifiedOnly] = useState(false);
-  const [mentorshipOnly, setMentorshipOnly] = useState(false);
-  const [directorySort, setDirectorySort] = useState('name-asc');
-  const [directoryPage, setDirectoryPage] = useState(1);
-  const [directoryPageSize, setDirectoryPageSize] = useState(18);
+  const { universities, alumni, allUsers, loadingData } = useData();
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
+  const [typed, setTyped] = useState('');
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<Sort>('name-asc');
+  const [pages, setPages] = useState(1);
+  const [open, setOpen] = useState(false);
+  const [asList, setAsList] = useState(false);
+  const [places, setPlaces] = useState<Places | null>(null);
+  const results = useRef<HTMLDivElement>(null);
   const searchBox = useTypedExamples(['Software Engineer', 'Rahman', 'Professor', 'Canada', '2007']);
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
 
-  // Debounce the search input to avoid excessive re-filtering
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(alumniSearch);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [alumniSearch]);
-
-  // Sorted universities by alumni count
-  const universityRankings = useMemo(() => {
-    return universities
-      .map((u) => {
-        const liveCount = alumniOnly.filter(
-          (a) => (!a.status || a.status.toUpperCase() === 'APPROVED') && a.university?.toLowerCase() === u.name.toLowerCase()
-        ).length;
-        return {
-          name: u.name,
-          type: u.type,
-          alumni: liveCount || u.alumniCount || 0,
-        };
-      })
-      .sort((a, b) => b.alumni - a.alumni);
-  }, [universities, alumniOnly]);
-
-  // Sorted departments by aggregated alumni
-  const departmentRankings = useMemo(() => {
-    return RAW_DEPARTMENT_CATALOG.map((d) => {
-      const dName = d.name.toLowerCase().trim();
-      const deptAlumni = alumniOnly.filter(
-        (a) => (!a.status || a.status.toUpperCase() === 'APPROVED') && (a.department || '').toLowerCase().trim() === dName
-      );
-      const liveCount = deptAlumni.length;
-      const unisCount = new Set(deptAlumni.map((a) => (a.university || '').toLowerCase().trim()).filter(Boolean)).size;
-      return {
-        name: d.name,
-        group: d.group,
-        alumni: liveCount,
-        universitiesCount: unisCount,
-      };
-    }).sort((a, b) => b.alumni - a.alumni);
-  }, [alumniOnly]);
-
-  const top5Unis = universityRankings.slice(0, 5);
-  const top5Depts = departmentRankings.slice(0, 5);
-
-  // Initialize charts
-  useEffect(() => {
-    if (!uChartCanvasRef.current || !dChartCanvasRef.current) return;
-
-    if (uChartInstance.current) uChartInstance.current.destroy();
-    if (dChartInstance.current) dChartInstance.current.destroy();
-
-    const top10Unis = universityRankings.slice(0, 10);
-    const top10Depts = departmentRankings.slice(0, 10);
-
-    uChartInstance.current = new Chart(uChartCanvasRef.current, {
-      type: 'doughnut',
-      data: {
-        labels: top10Unis.map((u) => u.name),
-        datasets: [
-          {
-            data: top10Unis.map((u) => u.alumni),
-            backgroundColor: [
-              '#1f45a8', '#345cc6', '#3b82f6', '#60a5fa', '#93c5fd',
-              '#10b981', '#059669', '#34d399', '#6ee7b7', '#a7f3d0'
-            ],
-            borderWidth: 0,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        cutout: '58%',
-        plugins: {
-          legend: {
-            position: 'bottom',
-            labels: {
-              usePointStyle: true,
-              boxWidth: 8,
-              font: { size: 10 },
-            },
-          },
-        },
-      },
-    });
-
-    dChartInstance.current = new Chart(dChartCanvasRef.current, {
-      type: 'doughnut',
-      data: {
-        labels: top10Depts.map((d) => d.name),
-        datasets: [
-          {
-            data: top10Depts.map((d) => d.alumni),
-            backgroundColor: [
-              '#0284c7', '#0ea5e9', '#38bdf8', '#7dd3fc', '#bae6fd',
-              '#f59e0b', '#d97706', '#b45309', '#78350f', '#fbbf24'
-            ],
-            borderWidth: 0,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        cutout: '58%',
-        plugins: {
-          legend: {
-            position: 'bottom',
-            labels: {
-              usePointStyle: true,
-              boxWidth: 8,
-              font: { size: 10 },
-            },
-          },
-        },
-      },
-    });
-
-    return () => {
-      if (uChartInstance.current) uChartInstance.current.destroy();
-      if (dChartInstance.current) dChartInstance.current.destroy();
-    };
-  }, [universityRankings, departmentRankings]);
-
-  // Helper to parse 4-digit graduation year reliably
-  const getGraduationYear = (record: AlumniRecord): number | null => {
-    const raw = (record.graduationYear || record.batch || '').trim();
-    if (!raw) return null;
-    const match = raw.match(/\b(19\d\d|20\d\d)\b/);
-    if (match) return parseInt(match[1], 10);
-    const parsed = parseInt(raw, 10);
-    return !isNaN(parsed) && parsed >= 1950 && parsed <= 2050 ? parsed : null;
-  };
-
-  // Fast mapping of university to its type (Public, Private, International)
-  const universityTypeLookup = useMemo(() => {
-    const map = new Map<string, string>();
-    ALL_DIRECTORY_UNIVERSITIES.forEach((u) => map.set(u.name.toLowerCase(), u.type));
-    universities.forEach((u) => {
-      if (u.name && u.type) map.set(u.name.toLowerCase(), u.type);
-    });
-    return map;
-  }, [universities]);
-
-  // Fast mapping of department to its academic group
-  const departmentGroupLookup = useMemo(() => {
-    const map = new Map<string, string>();
-    RAW_DEPARTMENT_CATALOG.forEach((d) => {
-      map.set(d.name.toLowerCase(), d.group);
-      d.aliases.forEach((al) => map.set(al.toLowerCase(), d.group));
-    });
-    return map;
+    let left = false;
+    loadPlaces().then((loaded) => !left && setPlaces(loaded)).catch(() => undefined);
+    return () => { left = true; };
   }, []);
 
-  const approvedAlumni = useMemo(
-    () => alumniOnly.filter((a) => !a.status || a.status.toUpperCase() === 'APPROVED'),
-    [alumniOnly]
-  );
-
-  // Filter and sort only approved alumni, then paginate the result set.
-  const filteredAlumni = useMemo(() => {
-    const query = debouncedSearch.trim().toLowerCase();
-    const filtered = approvedAlumni.filter((a) => {
-      // 0. Privacy filter: if publicDirectoryVisible is explicitly false, only visible to owner or admins
-      if (a.publicDirectoryVisible === false) {
-        const isOwner = Boolean(currentUser && (currentUser.uid === a.userId || currentUser.uid === a.id));
-        if (!isOwner && !isSuperAdmin && !isUniversityAdmin) return false;
-      }
-
-      // 1. Verified filter
-      if (verifiedOnly && !a.isVerified) return false;
-
-      // 1b. Mentorship availability filter
-      if (mentorshipOnly && !isMentor(a)) return false;
-
-      // 2. University filter
-      if (universityFilter !== 'All' && a.university?.toLowerCase() !== universityFilter.toLowerCase()) {
-        return false;
-      }
-
-      // 3. University type filter
-      if (universityTypeFilter !== 'All') {
-        const uType = a.university ? universityTypeLookup.get(a.university.toLowerCase()) : null;
-        if (uType !== universityTypeFilter) return false;
-      }
-
-      // 4. Department filter
-      if (departmentFilter !== 'All') {
-        const matchesDept =
-          a.department?.toLowerCase() === departmentFilter.toLowerCase() ||
-          isDepartmentMatch(a.department || '', departmentFilter);
-        if (!matchesDept) return false;
-      }
-
-      // 5. Department group filter
-      if (deptGroupFilter !== 'All') {
-        const dGroup = a.department ? departmentGroupLookup.get(a.department.toLowerCase()) : null;
-        if (dGroup !== deptGroupFilter) return false;
-      }
-
-      // 6. Graduation year filter
-      const yr = getGraduationYear(a);
-      if (useYearRange) {
-        const min = parseInt(yearMin, 10);
-        const max = parseInt(yearMax, 10);
-        if (!isNaN(min) && (yr === null || yr < min)) return false;
-        if (!isNaN(max) && (yr === null || yr > max)) return false;
-      } else if (yearFilter !== 'All') {
-        if (yearFilter === '2020+') {
-          if (yr === null || yr < 2020) return false;
-        } else if (yearFilter === '2015-2019') {
-          if (yr === null || yr < 2015 || yr > 2019) return false;
-        } else if (yearFilter === '2010-2014') {
-          if (yr === null || yr < 2010 || yr > 2014) return false;
-        } else if (yearFilter === 'before-2010') {
-          if (yr === null || yr >= 2010) return false;
-        } else {
-          const targetYear = parseInt(yearFilter, 10);
-          const rawYearStr = a.graduationYear || a.batch || '';
-          const matchesNum = !isNaN(targetYear) && yr === targetYear;
-          const matchesStr = rawYearStr.includes(yearFilter);
-          if (!matchesNum && !matchesStr) return false;
-        }
-      }
-
-      // 7. Country filter
-      if (countryFilter !== 'All' && a.country !== countryFilter) {
-        return false;
-      }
-
-      // 8. Sector filter
-      if (sectorFilter !== 'All' && (a.sector || 'Other') !== sectorFilter) {
-        return false;
-      }
-
-      // 9. Search query (multi-field including sector, specialization, degree)
-      if (query) {
-        const hay = [
-          a.name,
-          a.university,
-          a.department,
-          a.jobRole,
-          a.company,
-          a.country,
-          a.city,
-          a.batch,
-          a.batchNumber ? `batch ${a.batchNumber}` : '',
-          a.academicSession,
-          a.studentId,
-          a.degreeTitle,
-          a.bio,
-          a.graduationYear,
-          a.sector,
-          a.specialization,
-          a.degree,
-          a.notes,
-        ]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase();
-        if (!hay.includes(query)) return false;
-      }
-
-      return true;
-    });
-
-    return filtered.sort((a, b) => {
-      const nameA = (a.name || '').toLowerCase();
-      const nameB = (b.name || '').toLowerCase();
-      const universityA = (a.university || '').toLowerCase();
-      const universityB = (b.university || '').toLowerCase();
-      const deptA = (a.department || '').toLowerCase();
-      const deptB = (b.department || '').toLowerCase();
-      const yearA = getGraduationYear(a) || 0;
-      const yearB = getGraduationYear(b) || 0;
-
-      switch (directorySort) {
-        case 'name-desc': return nameB.localeCompare(nameA);
-        case 'university-asc': return universityA.localeCompare(universityB) || nameA.localeCompare(nameB);
-        case 'dept-asc': return deptA.localeCompare(deptB) || nameA.localeCompare(nameB);
-        case 'year-newest': return yearB - yearA || nameA.localeCompare(nameB);
-        case 'year-oldest': return yearA - yearB || nameA.localeCompare(nameB);
-        default: return nameA.localeCompare(nameB);
-      }
-    });
-  }, [
-    approvedAlumni,
-    debouncedSearch,
-    countryFilter,
-    sectorFilter,
-    universityFilter,
-    universityTypeFilter,
-    departmentFilter,
-    deptGroupFilter,
-    yearFilter,
-    yearMin,
-    yearMax,
-    useYearRange,
-    verifiedOnly,
-    mentorshipOnly,
-    directorySort,
-    universityTypeLookup,
-    departmentGroupLookup,
-    currentUser,
-    isSuperAdmin,
-    isUniversityAdmin,
-  ]);
-
-  const uniqueCountries = useMemo(
-    () => Array.from(new Set(approvedAlumni.map((a) => a.country).filter((value): value is string => Boolean(value))).values()).sort(),
-    [approvedAlumni]
-  );
-
-  const uniqueSectors = useMemo(
-    () => Array.from(new Set(approvedAlumni.map((a) => a.sector).filter((value): value is string => Boolean(value))).values()).sort(),
-    [approvedAlumni]
-  );
-
-  const universityOptions = useMemo(() => {
-    const counts = new Map<string, number>();
-    approvedAlumni.forEach((a) => {
-      if (a.university) {
-        if (universityTypeFilter === 'All' || universityTypeLookup.get(a.university.toLowerCase()) === universityTypeFilter) {
-          counts.set(a.university, (counts.get(a.university) || 0) + 1);
-        }
-      }
-    });
-    return Array.from(counts.entries())
-      .map(([name, count]) => ({
-        name,
-        count,
-        type: universityTypeLookup.get(name.toLowerCase()) || 'University',
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [approvedAlumni, universityTypeFilter, universityTypeLookup]);
-
-  const departmentOptions = useMemo(() => {
-    const counts = new Map<string, number>();
-    approvedAlumni.forEach((a) => {
-      if (a.department) {
-        const matchesUni = universityFilter === 'All' || a.university?.toLowerCase() === universityFilter.toLowerCase();
-        const matchesGroup = deptGroupFilter === 'All' || departmentGroupLookup.get(a.department.toLowerCase()) === deptGroupFilter;
-        if (matchesUni && matchesGroup) {
-          counts.set(a.department, (counts.get(a.department) || 0) + 1);
-        }
-      }
-    });
-    return Array.from(counts.entries())
-      .map(([name, count]) => ({
-        name,
-        count,
-        group: departmentGroupLookup.get(name.toLowerCase()) || 'Other',
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [approvedAlumni, universityFilter, deptGroupFilter, departmentGroupLookup]);
-
-  const graduationYearOptions = useMemo(() => {
-    const counts = new Map<number, number>();
-    approvedAlumni.forEach((a) => {
-      const yr = getGraduationYear(a);
-      if (yr) {
-        counts.set(yr, (counts.get(yr) || 0) + 1);
-      }
-    });
-    return Array.from(counts.entries())
-      .map(([year, count]) => ({ year: String(year), numYear: year, count }))
-      .sort((a, b) => b.numYear - a.numYear);
-  }, [approvedAlumni]);
-
-  const activeFiltersCount = useMemo(() => {
-    let count = 0;
-    if (alumniSearch.trim()) count++;
-    if (universityFilter !== 'All') count++;
-    if (universityTypeFilter !== 'All') count++;
-    if (departmentFilter !== 'All') count++;
-    if (deptGroupFilter !== 'All') count++;
-    if (useYearRange ? (Boolean(yearMin) || Boolean(yearMax)) : yearFilter !== 'All') count++;
-    if (countryFilter !== 'All') count++;
-    if (sectorFilter !== 'All') count++;
-    if (verifiedOnly) count++;
-    if (mentorshipOnly) count++;
-    return count;
-  }, [
-    alumniSearch,
-    universityFilter,
-    universityTypeFilter,
-    departmentFilter,
-    deptGroupFilter,
-    useYearRange,
-    yearMin,
-    yearMax,
-    yearFilter,
-    countryFilter,
-    sectorFilter,
-    verifiedOnly,
-    mentorshipOnly,
-  ]);
-
-  const totalDirectoryPages = Math.max(1, Math.ceil(filteredAlumni.length / directoryPageSize));
-  const safeDirectoryPage = Math.min(Math.max(1, directoryPage), totalDirectoryPages);
-  const visibleAlumni = filteredAlumni.slice(0, safeDirectoryPage * directoryPageSize);
-
+  // Typing does not search again for every letter.
   useEffect(() => {
-    if (directoryPage > totalDirectoryPages) {
-      setDirectoryPage(1);
-    }
-  }, [directoryPage, totalDirectoryPages]);
+    const timer = setTimeout(() => setQuery(typed.trim().toLowerCase()), 250);
+    return () => clearTimeout(timer);
+  }, [typed]);
 
-  const clearDirectoryFilters = () => {
-    setAlumniSearch('');
-    setCountryFilter('All');
-    setSectorFilter('All');
-    setUniversityFilter('All');
-    setUniversityTypeFilter('All');
-    setDepartmentFilter('All');
-    setDeptGroupFilter('All');
-    setYearFilter('All');
-    setYearMin('');
-    setYearMax('');
-    setUseYearRange(false);
-    setVerifiedOnly(false);
-    setMentorshipOnly(false);
-    setDirectorySort('name-asc');
-    setDirectoryPage(1);
+  const set = (change: Partial<Filters>) => {
+    setFilters((now) => ({ ...now, ...change }));
+    setPages(1);
+  };
+  /** From the globe and the lists below: choose, then show what was chosen. */
+  const jumpTo = (change: Partial<Filters>) => {
+    set(change);
+    results.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  const clear = () => {
+    setTyped('');
+    setQuery('');
+    set(NO_FILTERS);
   };
 
-  const applyUniversityFilter = (uniName: string) => {
-    setUniversityFilter((prev) => (prev === uniName ? 'All' : uniName));
-    setDirectoryPage(1);
-    directoryRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
+  const people = useMemo(() => {
+    const students = new Set(allUsers.filter((user) => user.profileType === 'Student').flatMap((user) => [user.uid, user.id]));
+    return uniquePeople(alumni).filter((person) => {
+      // Old student records may still sit in this collection. They are never listed as graduates.
+      if ((person as { profileType?: string }).profileType === 'Student' || students.has(person.userId || person.id)) return false;
+      if (person.status && person.status.toUpperCase() !== 'APPROVED') return false;
+      // Someone who hid their profile is seen only by themselves and by administrators.
+      const isOwner = Boolean(currentUser && (currentUser.uid === person.userId || currentUser.uid === person.id));
+      return person.publicDirectoryVisible !== false || isOwner || isSuperAdmin || isUniversityAdmin;
+    });
+  }, [alumni, allUsers, currentUser, isSuperAdmin, isUniversityAdmin]);
 
-  const applyDepartmentFilter = (deptName: string) => {
-    setDepartmentFilter((prev) => (prev === deptName ? 'All' : deptName));
-    setDirectoryPage(1);
-    directoryRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
+  const typeOf = useMemo(() => {
+    const own = new Map(universities.filter((u) => u.name && u.type).map((u) => [u.name.toLowerCase(), String(u.type)]));
+    return (name?: string) => own.get((name || '').toLowerCase()) || TYPE_OF.get((name || '').toLowerCase());
+  }, [universities]);
+
+  const matches = useMemo(() => {
+    const f = filters;
+    const [from, to] = [Number(f.from) || 0, Number(f.to) || 9999];
+    return (person: AlumniRecord, ignoreYear = false) => {
+      if (f.verified && !person.isVerified) return false;
+      if (f.mentor && !isMentor(person)) return false;
+      if (f.university && !same(person.university, f.university)) return false;
+      if (f.type && typeOf(person.university) !== f.type) return false;
+      if (f.department && !same(person.department, f.department) && !isDepartmentMatch(person.department || '', f.department)) return false;
+      if (f.group && GROUP_OF.get((person.department || '').toLowerCase()) !== f.group) return false;
+      if (f.country && person.country !== f.country) return false;
+      if (f.sector && person.sector !== f.sector) return false;
+      if (!ignoreYear && (f.from || f.to)) {
+        const year = yearOf(person);
+        if (year === null || year < from || year > to) return false;
+      }
+      if (!query) return true;
+      const words = [
+        person.name, person.university, getUniversityInfo(person.university)?.short, person.department, person.jobRole, person.company, person.country, person.city,
+        person.batch, person.batchNumber && `batch ${person.batchNumber}`, person.academicSession, person.studentId, person.degreeTitle, person.bio,
+        person.graduationYear, person.sector, person.specialization, person.degree, person.notes,
+      ].filter(Boolean).join(' ').toLowerCase();
+      return words.includes(query);
+    };
+  }, [filters, query, typeOf]);
+
+  const found = useMemo(() => {
+    const by = (a?: string, b?: string) => (a || '').toLowerCase().localeCompare((b || '').toLowerCase());
+    return people.filter((person) => matches(person)).sort((a, b) => {
+      const name = by(a.name, b.name);
+      switch (sort) {
+        case 'name-desc': return -name;
+        case 'university-asc': return by(a.university, b.university) || name;
+        case 'dept-asc': return by(a.department, b.department) || name;
+        case 'year-newest': return (yearOf(b) || 0) - (yearOf(a) || 0) || name;
+        case 'year-oldest': return (yearOf(a) || 9999) - (yearOf(b) || 9999) || name;
+        default: return name;
+      }
+    });
+  }, [people, matches, sort]);
+
+  // The bars follow every other choice, so they never promise people who are not in the list.
+  const yearCounts = useMemo(() => {
+    const counts = new Map<number, number>();
+    people.forEach((person) => {
+      const year = yearOf(person);
+      if (year && year >= 1950) counts.set(year, (counts.get(year) || 0) + (matches(person, true) ? 1 : 0));
+    });
+    return counts;
+  }, [people, matches]);
+
+  const countries = useMemo(() => tally(people.map((person) => person.country)), [people]);
+  const sectors = useMemo(() => tally(people.map((person) => person.sector)), [people]);
+  const universityCounts = useMemo(() => tally(people.map((person) => person.university)), [people]);
+  const departmentCounts = useMemo(() => tally(people.filter((person) => !filters.university || same(person.university, filters.university)).map((person) => person.department)), [people, filters.university]);
+
+  const points = useMemo(
+    () => countries.flatMap(([name, count]) => {
+      const at = name === 'Bangladesh' ? DHAKA : places?.country(name);
+      return at ? [{ key: name, at, label: name, count }] : [];
+    }),
+    [countries, places]
+  );
+
+  const shown = found.slice(0, pages * PAGE_SIZE);
+  const oneYear = filters.from && filters.from === filters.to ? Number(filters.from) : null;
+  const chosen: Array<[label: string, remove: Partial<Filters>]> = [
+    ...(filters.country ? [[filters.country, { country: '' }] as [string, Partial<Filters>]] : []),
+    ...(filters.university ? [[getUniversityInfo(filters.university)?.short || filters.university, { university: '' }] as [string, Partial<Filters>]] : []),
+    ...(filters.department ? [[filters.department, { department: '' }] as [string, Partial<Filters>]] : []),
+    ...(filters.from || filters.to ? [[oneYear ? `Class of ${oneYear}` : `${filters.from || 'Any year'} to ${filters.to || 'now'}`, { from: '', to: '' }] as [string, Partial<Filters>]] : []),
+    ...(filters.type ? [[`${filters.type} universities`, { type: '' }] as [string, Partial<Filters>]] : []),
+    ...(filters.group ? [[GROUPS.find(([key]) => key === filters.group)?.[1] || filters.group, { group: '' }] as [string, Partial<Filters>]] : []),
+    ...(filters.sector ? [[filters.sector, { sector: '' }] as [string, Partial<Filters>]] : []),
+    ...(filters.verified ? [['Checked by an administrator', { verified: false }] as [string, Partial<Filters>]] : []),
+    ...(filters.mentor ? [['Mentors', { mentor: false }] as [string, Partial<Filters>]] : []),
+  ];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-5 py-7 sm:py-10">
-      <div className="phone-band [--page-top:1.75rem] flex flex-wrap items-end justify-between gap-5">
-        <div>
-          <h1 className="page-title">Graduates</h1>
-          <p className="mt-3 text-lg text-slate-600 max-w-xl">Find classmates by name, workplace, department or year.</p>
-        </div>
-        <div className="flex flex-wrap gap-2.5">
-          <button type="button" onClick={() => onNavigate('notableAlumni')} className="btn btn-secondary">Well-known graduates</button>
-          <button
-            type="button"
-            onClick={() => onNavigate('account', currentUser ? { tab: 'overview' } : { mode: 'signup', type: 'Alumni' })}
-            className="btn btn-primary"
-          >
-            {currentUser ? 'Open my profile' : 'Add my profile'}
-          </button>
-        </div>
-      </div>
-
-      {/* Alumni Directory Table / Profiles */}
-      <div ref={directoryRef} id="alumni-directory-section" className="card max-sm:border-0 max-sm:shadow-none max-sm:bg-transparent p-0 sm:p-7 mt-6 sm:mt-8 sm:shadow-sm">
-        {/* Header with Title, Stats, and View Mode Controls */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5 pb-5 border-b border-soft">
-          <div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h2 className="section-title">Directory</h2>
-              {activeFiltersCount > 0 ? (
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-700 border border-blue-200">
-                  {activeFiltersCount} filter{activeFiltersCount > 1 ? 's' : ''} active
-                </span>
-              ) : (
-                <span className="text-xs font-semibold text-slate-400">
-                  {approvedAlumni.length.toLocaleString()} graduates
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
-            {/* View Mode Toggle */}
-            <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80">
-              <button
-                type="button"
-                onClick={() => setViewMode('grid')}
-                className={`p-1.5 rounded-lg text-xs font-medium transition cursor-pointer flex items-center gap-1 ${
-                  viewMode === 'grid'
-                    ? 'bg-white text-blue-700 shadow-2xs font-bold'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-                title="Grid Card View"
-                aria-label="Grid Card View"
-              >
-                <LayoutGrid className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline text-[11px]">Cards</span>
+    <>
+      <section className="world-hero">
+        <div className="max-w-7xl mx-auto px-5 sm:px-6 world-hero-grid">
+          <div className="world-hero-words">
+            <h1 className="display text-xl sm:text-2xl font-bold">Graduates</h1>
+            <p className="mt-1">
+              <span className="count-hero-number display block"><Odometer key={people.length} value={people.length} /></span>
+              <span className="display block text-2xl sm:text-4xl font-bold leading-tight">in <CountUp value={countries.length} /> countries</span>
+            </p>
+            <p className="mt-3 text-base sm:text-lg text-white/85 max-w-md">They all left from the same few campus gates. Turn the globe and see where they went.</p>
+            <div className="mt-5 flex flex-wrap gap-2.5">
+              <button type="button" onClick={() => onNavigate('account', currentUser ? { tab: 'overview' } : { mode: 'signup', type: 'Alumni' })} className="btn btn-join">
+                {currentUser ? 'Open my profile' : 'Put me on the globe'}
               </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('table')}
-                className={`p-1.5 rounded-lg text-xs font-medium transition cursor-pointer flex items-center gap-1 ${
-                  viewMode === 'table'
-                    ? 'bg-white text-blue-700 shadow-2xs font-bold'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-                title="Compact Table View"
-                aria-label="Compact Table View"
-              >
-                <List className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline text-[11px]">Table</span>
-              </button>
+              <button type="button" onClick={() => onNavigate('notableAlumni')} className="btn btn-glass"><span className="sm:hidden">Famous names</span><span className="max-sm:hidden">Well-known graduates</span></button>
             </div>
+          </div>
+          <Globe points={points} home={DHAKA} active={filters.country || undefined} onPick={(name) => jumpTo({ country: filters.country === name ? '' : name })} className="world-globe" />
+        </div>
+        <ul className="world-chips" aria-label="Countries">
+          {countries.map(([name, count]) => (
+            <li key={name}>
+              <button type="button" aria-pressed={filters.country === name} onClick={() => set({ country: filters.country === name ? '' : name })}>{name} <b>{count}</b></button>
+            </li>
+          ))}
+        </ul>
+      </section>
 
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pb-10">
+        <div className="relative max-w-3xl mx-auto -mt-8 z-10">
+          <Search aria-hidden="true" className="w-5 h-5 text-slate-500 absolute left-5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input ref={searchBox} value={typed} onChange={(event) => { setTyped(event.target.value); setPages(1); }} placeholder="Name, job, company or city" aria-label="Search graduates" className="account-input big-search" />
+          {typed && <button type="button" onClick={() => setTyped('')} aria-label="Clear the search" className="absolute right-3 top-1/2 -translate-y-1/2 w-11 h-11 grid place-items-center rounded-full text-slate-500 cursor-pointer"><X className="w-5 h-5" /></button>}
+        </div>
 
-            {/* Reset All Filters Button */}
-            {activeFiltersCount > 0 && (
-              <button
-                type="button"
-                onClick={clearDirectoryFilters}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition cursor-pointer"
-                title="Reset all filters"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset All</span>
-              </button>
-            )}
+        <div ref={results} className="scroll-mt-20 pt-7 sm:pt-10">
+          <YearWall counts={yearCounts} value={oneYear} onChange={(year) => set({ from: year ? String(year) : '', to: year ? String(year) : '' })} />
+        </div>
+
+        <div className="mt-7 flex flex-wrap items-center gap-2.5">
+          <p className="mr-auto text-lg text-slate-600" aria-live="polite"><b className="display text-2xl navy"><CountUp value={found.length} /></b> {found.length === 1 ? 'graduate' : 'graduates'}</p>
+          <button type="button" aria-expanded={open} onClick={() => setOpen((now) => !now)} className="btn btn-secondary"><SlidersHorizontal className="w-4 h-4" /> {open ? 'Close filters' : 'Filters'}</button>
+          <div className="segmented max-sm:hidden" role="group" aria-label="How to show people">
+            <button type="button" aria-pressed={!asList} onClick={() => setAsList(false)} aria-label="Cards" title="Cards"><LayoutGrid className="w-5 h-5" /></button>
+            <button type="button" aria-pressed={asList} onClick={() => setAsList(true)} aria-label="List" title="List"><List className="w-5 h-5" /></button>
           </div>
         </div>
 
-        {/* Search Bar */}
-        <div className="mb-4">
-          <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              ref={searchBox}
-              value={alumniSearch}
-              onChange={(e) => {
-                setAlumniSearch(e.target.value);
-                setDirectoryPage(1);
-              }}
-              placeholder="Search by alumni name, current job role, company, batch, or location..."
-              aria-label="Search alumni directory"
-              className="w-full border border-soft rounded-xl pl-10 pr-9 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100 bg-white transition shadow-2xs"
-            />
-            {alumniSearch && (
-              <button
-                type="button"
-                onClick={() => { setAlumniSearch(''); setDirectoryPage(1); }}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 rounded-full cursor-pointer"
-                title="Clear search text"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-        </div>
-
-        <button type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)} className="btn btn-secondary max-sm:w-full mb-4">
-          <SlidersHorizontal className="w-4 h-4" /> {filtersOpen ? 'Hide filters' : 'Filter by university, subject or year'}
-        </button>
-
-        {/* Primary Filter Control Cards: University, Department, Graduation Year */}
-        <div className={filtersOpen ? '' : 'hidden'}>
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 mb-4">
-          {/* 1. UNIVERSITY FILTER CARD */}
-          <div className="p-3.5 rounded-2xl border border-soft bg-slate-50/70 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                  <Building2 className="w-3.5 h-3.5 text-blue-600" />
-                  <span>University</span>
-                </label>
-                {universityFilter !== 'All' && (
-                  <button
-                    type="button"
-                    onClick={() => { setUniversityFilter('All'); setDirectoryPage(1); }}
-                    className="text-[11px] font-bold text-blue-600 hover:underline cursor-pointer"
-                  >
-                    Clear
-                  </button>
-                )}
-              </div>
-
-              {/* Institution Type Sub-filter Segmented Control */}
-              <div className="flex items-center gap-1 mb-2 bg-slate-200/70 p-0.5 rounded-lg text-[10px]">
-                {(['All', 'Public', 'Private', 'International'] as const).map((type) => (
-                  <button
-                    key={type}
-                    type="button"
-                    onClick={() => {
-                      setUniversityTypeFilter(type);
-                      setDirectoryPage(1);
-                    }}
-                    className={`flex-1 py-1 rounded-md font-semibold transition cursor-pointer text-center ${
-                      universityTypeFilter === type
-                        ? 'bg-white text-blue-700 shadow-2xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {type}
-                  </button>
-                ))}
-              </div>
-
-              {/* University Select */}
-              <select
-                value={universityFilter}
-                onChange={(e) => {
-                  setUniversityFilter(e.target.value);
-                  setDirectoryPage(1);
-                }}
-                aria-label="Filter by university institution"
-                className={`w-full border rounded-xl px-3 py-2 text-xs bg-white outline-none cursor-pointer font-medium transition ${
-                  universityFilter !== 'All'
-                    ? 'border-blue-500 bg-blue-50/50 text-blue-900 font-bold ring-2 ring-blue-100'
-                    : 'border-soft text-slate-700 hover:border-slate-300'
-                }`}
-              >
-                <option value="All">
-                  All Universities ({universityOptions.reduce((acc, u) => acc + u.count, 0)})
-                </option>
-                {universityOptions.map((u) => (
-                  <option key={u.name} value={u.name}>
-                    {u.name} ({u.count})
-                  </option>
-                ))}
-              </select>
+        {open && (
+          <div className="card p-5 sm:p-7 mt-4">
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div><span className="field-label">University</span><SearchSelect kind="university" label="University" value={filters.university} options={universityCounts.map(([name]) => name)} emptyOption="All universities" placeholder="All universities" onChange={(university) => set({ university })} /></div>
+              <div><span className="field-label">Department</span><SearchSelect kind="department" label="Department" value={filters.department} options={departmentCounts.map(([name]) => name)} emptyOption="All departments" placeholder="All departments" onChange={(department) => set({ department })} /></div>
+              <Pick label="Country" value={filters.country} empty="All countries" options={countries.map(([name, count]) => [name, `${name} (${count})`])} onChange={(country) => set({ country })} />
+              <Pick label="Subject area" value={filters.group} empty="All subjects" options={GROUPS} onChange={(group) => set({ group })} />
+              <Pick label="Field of work" value={filters.sector} empty="All fields" options={sectors.map(([name, count]) => [name, `${name} (${count})`])} onChange={(sector) => set({ sector })} />
+              <Pick label="Kind of university" value={filters.type} empty="Public and private" options={[['Public', 'Public'], ['Private', 'Private'], ['International', 'International']]} onChange={(type) => set({ type })} />
+              <label className="block"><span className="field-label">Graduated from</span><input inputMode="numeric" maxLength={4} value={filters.from} onChange={(event) => set({ from: event.target.value.replace(/\D/g, '') })} placeholder="e.g. 2010" className="account-input" /></label>
+              <label className="block"><span className="field-label">Until</span><input inputMode="numeric" maxLength={4} value={filters.to} onChange={(event) => set({ to: event.target.value.replace(/\D/g, '') })} placeholder="e.g. 2015" className="account-input" /></label>
+              <label className="block"><span className="field-label">Order</span><select value={sort} onChange={(event) => setSort(event.target.value as Sort)} className="account-input">{Object.entries(SORTS).map(([key, text]) => <option key={key} value={key}>{text}</option>)}</select></label>
             </div>
-
-            {/* Quick Top University Shortcuts */}
-            <div className="mt-2.5 pt-2 border-t border-slate-200/60 flex flex-wrap items-center gap-1.5 text-[11px]">
-              <span className="text-slate-400 font-medium">Quick:</span>
-              {top5Unis.slice(0, 3).map((u) => {
-                const shortLabel = u.name
-                  .replace(/University of | Bangladesh| University/g, '')
-                  .trim() || u.name;
-                const isSelected = universityFilter === u.name;
-                return (
-                  <button
-                    key={u.name}
-                    type="button"
-                    onClick={() => {
-                      setUniversityFilter(isSelected ? 'All' : u.name);
-                      setDirectoryPage(1);
-                    }}
-                    className={`px-2 py-0.5 rounded-md font-semibold transition cursor-pointer text-[10px] ${
-                      isSelected
-                        ? 'bg-blue-600 text-white'
-                        : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
-                    }`}
-                    title={u.name}
-                  >
-                    {shortLabel}
-                  </button>
-                );
-              })}
+            <div className="mt-5 flex flex-wrap gap-2.5">
+              <button type="button" aria-pressed={filters.mentor} onClick={() => set({ mentor: !filters.mentor })} className="editor-chip"><Handshake className="w-4 h-4" /> Open to mentoring</button>
+              <button type="button" aria-pressed={filters.verified} onClick={() => set({ verified: !filters.verified })} className="editor-chip"><BadgeCheck className="w-4 h-4" /> Checked by an administrator</button>
             </div>
-          </div>
-
-          {/* 2. DEPARTMENT FILTER CARD */}
-          <div className="p-3.5 rounded-2xl border border-soft bg-slate-50/70 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                  <GraduationCap className="w-3.5 h-3.5 text-indigo-600" />
-                  <span>Academic Department</span>
-                </label>
-                {departmentFilter !== 'All' && (
-                  <button
-                    type="button"
-                    onClick={() => { setDepartmentFilter('All'); setDirectoryPage(1); }}
-                    className="text-[11px] font-bold text-indigo-600 hover:underline cursor-pointer"
-                  >
-                    Clear
-                  </button>
-                )}
-              </div>
-
-              {/* Faculty / Group Selector Sub-filter */}
-              <div className="mb-2">
-                <select
-                  value={deptGroupFilter}
-                  onChange={(e) => {
-                    setDeptGroupFilter(e.target.value);
-                    setDirectoryPage(1);
-                  }}
-                  aria-label="Filter by faculty / discipline group"
-                  className={`w-full border rounded-lg px-2.5 py-1 text-[11px] outline-none cursor-pointer transition ${
-                    deptGroupFilter !== 'All'
-                      ? 'border-indigo-400 bg-indigo-50 text-indigo-900 font-bold'
-                      : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
-                  }`}
-                >
-                  <option value="All">All Disciplines / Faculties</option>
-                  <option value="Engineering">Engineering & Technology</option>
-                  <option value="Business">Business & Management</option>
-                  <option value="Science">Physical & Biological Sciences</option>
-                  <option value="Health">Medicine & Health Sciences</option>
-                  <option value="Arts">Arts, Social Sciences & Humanities</option>
-                  <option value="Law">Law & Legal Studies</option>
-                  <option value="Agriculture">Agriculture & Veterinary</option>
-                </select>
-              </div>
-
-              {/* Department Select */}
-              <select
-                value={departmentFilter}
-                onChange={(e) => {
-                  setDepartmentFilter(e.target.value);
-                  setDirectoryPage(1);
-                }}
-                aria-label="Filter by department"
-                className={`w-full border rounded-xl px-3 py-2 text-xs bg-white outline-none cursor-pointer font-medium transition ${
-                  departmentFilter !== 'All'
-                    ? 'border-indigo-500 bg-indigo-50/50 text-indigo-900 font-bold ring-2 ring-indigo-100'
-                    : 'border-soft text-slate-700 hover:border-slate-300'
-                }`}
-              >
-                <option value="All">
-                  All Departments ({departmentOptions.reduce((acc, d) => acc + d.count, 0)})
-                </option>
-                {departmentOptions.map((d) => (
-                  <option key={d.name} value={d.name}>
-                    {d.name} ({d.count})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Quick Popular Discipline Shortcuts */}
-            <div className="mt-2.5 pt-2 border-t border-slate-200/60 flex flex-wrap items-center gap-1.5 text-[11px]">
-              <span className="text-slate-400 font-medium">Quick:</span>
-              {[
-                { label: 'CSE', full: 'Computer Science & Engineering' },
-                { label: 'EEE', full: 'Electrical & Electronic Engineering' },
-                { label: 'BBA', full: 'Business Administration' },
-                { label: 'Economics', full: 'Economics' },
-              ].map((item) => {
-                const isSelected = departmentFilter === item.full;
-                return (
-                  <button
-                    key={item.label}
-                    type="button"
-                    onClick={() => {
-                      setDepartmentFilter(isSelected ? 'All' : item.full);
-                      setDirectoryPage(1);
-                    }}
-                    className={`px-2 py-0.5 rounded-md font-semibold transition cursor-pointer text-[10px] ${
-                      isSelected
-                        ? 'bg-indigo-600 text-white'
-                        : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
-                    }`}
-                    title={item.full}
-                  >
-                    {item.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* 3. GRADUATION YEAR FILTER CARD */}
-          <div className="p-3.5 rounded-2xl border border-soft bg-slate-50/70 flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Graduation Year</span>
-                </label>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setUseYearRange((prev) => !prev);
-                      setDirectoryPage(1);
-                    }}
-                    className="text-[10px] font-bold text-slate-500 hover:text-emerald-700 transition cursor-pointer underline"
-                  >
-                    {useYearRange ? 'Switch to List' : 'Custom Range'}
-                  </button>
-                  {(yearFilter !== 'All' || yearMin || yearMax) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setYearFilter('All');
-                        setYearMin('');
-                        setYearMax('');
-                        setDirectoryPage(1);
-                      }}
-                      className="text-[11px] font-bold text-emerald-600 hover:underline cursor-pointer"
-                    >
-                      Clear
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {useYearRange ? (
-                /* Custom Year Range Inputs */
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1">
-                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">From Year</label>
-                      <input
-                        type="number"
-                        min="1970"
-                        max="2030"
-                        placeholder="e.g. 2018"
-                        value={yearMin}
-                        onChange={(e) => {
-                          setYearMin(e.target.value);
-                          setDirectoryPage(1);
-                        }}
-                        className="w-full border border-soft rounded-xl px-2.5 py-1.5 text-xs bg-white outline-none focus:border-emerald-400"
-                      />
-                    </div>
-                    <span className="text-slate-400 font-bold self-end mb-2">–</span>
-                    <div className="flex-1">
-                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">To Year</label>
-                      <input
-                        type="number"
-                        min="1970"
-                        max="2030"
-                        placeholder="e.g. 2024"
-                        value={yearMax}
-                        onChange={(e) => {
-                          setYearMax(e.target.value);
-                          setDirectoryPage(1);
-                        }}
-                        className="w-full border border-soft rounded-xl px-2.5 py-1.5 text-xs bg-white outline-none focus:border-emerald-400"
-                      />
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setYearMin('2021');
-                        setYearMax('2024');
-                        setDirectoryPage(1);
-                      }}
-                      className="px-2 py-0.5 text-[10px] font-semibold bg-emerald-50 text-emerald-700 rounded-md border border-emerald-200 hover:bg-emerald-100 cursor-pointer"
-                    >
-                      Last 3 Years
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setYearMin('2019');
-                        setYearMax('2024');
-                        setDirectoryPage(1);
-                      }}
-                      className="px-2 py-0.5 text-[10px] font-semibold bg-emerald-50 text-emerald-700 rounded-md border border-emerald-200 hover:bg-emerald-100 cursor-pointer"
-                    >
-                      Last 5 Years
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                /* Year Dropdown Select */
-                <select
-                  value={yearFilter}
-                  onChange={(e) => {
-                    setYearFilter(e.target.value);
-                    setDirectoryPage(1);
-                  }}
-                  aria-label="Filter by graduation year or cohort"
-                  className={`w-full border rounded-xl px-3 py-2 text-xs bg-white outline-none cursor-pointer font-medium transition ${
-                    yearFilter !== 'All'
-                      ? 'border-emerald-500 bg-emerald-50/50 text-emerald-900 font-bold ring-2 ring-emerald-100'
-                      : 'border-soft text-slate-700 hover:border-slate-300'
-                  }`}
-                >
-                  <option value="All">All Graduation Years</option>
-                  <optgroup label="Groups of years">
-                    <option value="2020+">2020 and newer</option>
-                    <option value="2015-2019">2015 to 2019</option>
-                    <option value="2010-2014">2010 to 2014</option>
-                    <option value="before-2010">Before 2010</option>
-                  </optgroup>
-                  {graduationYearOptions.length > 0 && (
-                    <optgroup label="Specific Classes">
-                      {graduationYearOptions.map((y) => (
-                        <option key={y.year} value={y.year}>
-                          Class of {y.year} ({y.count})
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                </select>
-              )}
-            </div>
-
-            {/* Quick Cohort Shortcuts */}
-            <div className="mt-2.5 pt-2 border-t border-slate-200/60 flex flex-wrap items-center gap-1.5 text-[11px]">
-              <span className="text-slate-400 font-medium">Quick:</span>
-              {['2024', '2023', '2022', '2020+'].map((yr) => {
-                const isSelected = !useYearRange && yearFilter === yr;
-                return (
-                  <button
-                    key={yr}
-                    type="button"
-                    onClick={() => {
-                      setUseYearRange(false);
-                      setYearFilter(isSelected ? 'All' : yr);
-                      setDirectoryPage(1);
-                    }}
-                    className={`px-2 py-0.5 rounded-md font-semibold transition cursor-pointer text-[10px] ${
-                      isSelected
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
-                    }`}
-                  >
-                    {yr === '2020+' ? '2020+' : `'${yr.slice(2)}`}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        {/* Secondary Filter & Sort Toolbar */}
-        <div className="p-3 rounded-2xl bg-slate-50 border border-soft flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div className="flex flex-wrap items-center gap-2.5">
-            {/* Country Filter */}
-            <div className="flex items-center gap-1.5">
-              <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1">
-                <Globe className="w-3 h-3 text-slate-400" />
-                <span className="hidden sm:inline">Country:</span>
-              </label>
-              <select
-                value={countryFilter}
-                onChange={(e) => {
-                  setCountryFilter(e.target.value);
-                  setDirectoryPage(1);
-                }}
-                className={`min-w-0 border rounded-xl px-2.5 py-1.5 text-xs bg-white outline-none cursor-pointer font-medium transition ${
-                  countryFilter !== 'All'
-                    ? 'border-blue-500 bg-blue-50 text-blue-900 font-bold'
-                    : 'border-slate-200 text-slate-700 hover:border-slate-300'
-                }`}
-                aria-label="Filter by country"
-              >
-                <option value="All">All Countries ({uniqueCountries.length})</option>
-                {uniqueCountries.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Sector / Industry Filter */}
-            {uniqueSectors.length > 0 && (
-              <div className="min-w-0 max-w-full flex items-center gap-1.5">
-                <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1">
-                  <Briefcase className="w-3 h-3 text-slate-400" />
-                  <span className="hidden sm:inline">Industry:</span>
-                </label>
-                <select
-                  value={sectorFilter}
-                  onChange={(e) => {
-                    setSectorFilter(e.target.value);
-                    setDirectoryPage(1);
-                  }}
-                  className={`min-w-0 border rounded-xl px-2.5 py-1.5 text-xs bg-white outline-none cursor-pointer font-medium transition ${
-                    sectorFilter !== 'All'
-                      ? 'border-amber-500 bg-amber-50 text-amber-900 font-bold'
-                      : 'border-slate-200 text-slate-700 hover:border-slate-300'
-                  }`}
-                  aria-label="Filter by industry sector"
-                >
-                  <option value="All">All Industries ({uniqueSectors.length})</option>
-                  {uniqueSectors.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {/* Sort Order */}
-            <div className="flex items-center gap-1.5">
-              <label className="text-[11px] font-bold text-slate-500 flex items-center gap-1">
-                <SlidersHorizontal className="w-3 h-3 text-slate-400" />
-                <span className="hidden sm:inline">Sort:</span>
-              </label>
-              <select
-                value={directorySort}
-                onChange={(e) => {
-                  setDirectorySort(e.target.value);
-                  setDirectoryPage(1);
-                }}
-                className="border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs bg-white outline-none cursor-pointer font-medium text-slate-700 hover:border-slate-300 transition"
-                aria-label="Sort alumni order"
-              >
-                <option value="name-asc">Name: A to Z</option>
-                <option value="name-desc">Name: Z to A</option>
-                <option value="university-asc">University: A to Z</option>
-                <option value="dept-asc">Department: A to Z</option>
-                <option value="year-newest">Graduation: Newest first</option>
-                <option value="year-oldest">Graduation: Oldest first</option>
-              </select>
-            </div>
-
-            {/* Verified Only Toggle */}
-            <button
-              type="button"
-              onClick={() => {
-                setVerifiedOnly((prev) => !prev);
-                setDirectoryPage(1);
-              }}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border ${
-                verifiedOnly
-                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
-                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
-              }`}
-              title="Toggle verified alumni only"
-            >
-              <UserCheck className="w-3.5 h-3.5" />
-              <span>Verified Only</span>
-            </button>
-
-            {/* Mentorship Availability Toggle */}
-            <button
-              type="button"
-              onClick={() => {
-                setMentorshipOnly((prev) => !prev);
-                setDirectoryPage(1);
-              }}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border ${
-                mentorshipOnly
-                  ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
-                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
-              }`}
-              title="Filter alumni available for student mentorship"
-            >
-              <Handshake className="w-3.5 h-3.5" />
-              <span>Open for Mentorship</span>
-            </button>
-          </div>
-
-          {/* Quick Preset Buttons */}
-          <div className="flex flex-wrap items-center gap-1.5 text-xs">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mr-1">
-              Presets:
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                setDeptGroupFilter('Engineering');
-                setYearFilter('2020+');
-                setUseYearRange(false);
-                setDirectoryPage(1);
-              }}
-              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-slate-200 hover:border-blue-400 hover:text-blue-600 transition cursor-pointer text-slate-700"
-            >
-              Tech &apos;20+
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setDeptGroupFilter('Business');
-                setDirectoryPage(1);
-              }}
-              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-slate-200 hover:border-blue-400 hover:text-blue-600 transition cursor-pointer text-slate-700"
-            >
-              Business Grads
-            </button>
-          </div>
-        </div>
-        </div>
-
-        {/* Active Filter Chips Bar */}
-        {activeFiltersCount > 0 && (
-          <div className="mb-5 p-3 rounded-2xl bg-blue-50/50 border border-blue-100 flex flex-wrap items-center gap-2 text-xs animate-in fade-in duration-150">
-            <span className="text-[11px] font-bold text-blue-900 uppercase tracking-wider flex items-center gap-1">
-              <Filter className="w-3 h-3 text-blue-600" />
-              <span>Active Filters:</span>
-            </span>
-
-            {/* University Chip */}
-            {universityFilter !== 'All' && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white text-blue-700 border border-blue-200 text-xs font-semibold shadow-2xs">
-                <Building2 className="w-3 h-3 text-blue-600" />
-                <span>Uni: <b>{universityFilter}</b></span>
-                <button
-                  type="button"
-                  onClick={() => { setUniversityFilter('All'); setDirectoryPage(1); }}
-                  className="hover:bg-blue-100 rounded-full p-0.5 ml-0.5 cursor-pointer"
-                  title="Remove university filter"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            )}
-
-            {/* University Type Chip */}
-            {universityTypeFilter !== 'All' && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white text-blue-700 border border-blue-200 text-xs font-semibold shadow-2xs">
-                <span>Type: <b>{universityTypeFilter}</b></span>
-                <button
-                  type="button"
-                  onClick={() => { setUniversityTypeFilter('All'); setDirectoryPage(1); }}
-                  className="hover:bg-blue-100 rounded-full p-0.5 ml-0.5 cursor-pointer"
-                  title="Remove university type filter"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            )}
-
-            {/* Department Chip */}
-            {departmentFilter !== 'All' && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white text-indigo-700 border border-indigo-200 text-xs font-semibold shadow-2xs">
-                <GraduationCap className="w-3 h-3 text-indigo-600" />
-                <span>Dept: <b>{departmentFilter}</b></span>
-                <button
-                  type="button"
-                  onClick={() => { setDepartmentFilter('All'); setDirectoryPage(1); }}
-                  className="hover:bg-indigo-100 rounded-full p-0.5 ml-0.5 cursor-pointer"
-                  title="Remove department filter"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            )}
-
-            {/* Department Group Chip */}
-            {deptGroupFilter !== 'All' && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white text-indigo-700 border border-indigo-200 text-xs font-semibold shadow-2xs">
-                <span>Faculty: <b>{deptGroupFilter}</b></span>
-                <button
-                  type="button"
-                  onClick={() => { setDeptGroupFilter('All'); setDirectoryPage(1); }}
-                  className="hover:bg-indigo-100 rounded-full p-0.5 ml-0.5 cursor-pointer"
-                  title="Remove faculty filter"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            )}
-
-            {/* Graduation Year Chip */}
-            {useYearRange ? (
-              (Boolean(yearMin) || Boolean(yearMax)) && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white text-emerald-700 border border-emerald-200 text-xs font-semibold shadow-2xs">
-                  <Calendar className="w-3 h-3 text-emerald-600" />
-                  <span>Year Range: <b>{yearMin || 'Any'} – {yearMax || 'Any'}</b></span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setYearMin('');
-                      setYearMax('');
-                      setUseYearRange(false);
-                      setDirectoryPage(1);
-                    }}
-                    className="hover:bg-emerald-100 rounded-full p-0.5 ml-0.5 cursor-pointer"
-                    title="Remove year range filter"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                </span>
-              )
-            ) : (
-              yearFilter !== 'All' && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white text-emerald-700 border border-emerald-200 text-xs font-semibold shadow-2xs">
-                  <Calendar className="w-3 h-3 text-emerald-600" />
-                  <span>
-                    Year: <b>{yearFilter === '2020+' ? '2020 & Newer' : yearFilter === '2015-2019' ? '2015–2019' : yearFilter === '2010-2014' ? '2010–2014' : yearFilter === 'before-2010' ? 'Before 2010' : `Class of ${yearFilter}`}</b>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => { setYearFilter('All'); setDirectoryPage(1); }}
-                    className="hover:bg-emerald-100 rounded-full p-0.5 ml-0.5 cursor-pointer"
-                    title="Remove graduation year filter"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                </span>
-              )
-            )}
-
-            {/* Country Chip */}
-            {countryFilter !== 'All' && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white text-slate-700 border border-slate-300 text-xs font-semibold shadow-2xs">
-                <Globe className="w-3 h-3" />
-                <span>Country: <b>{countryFilter}</b></span>
-                <button
-                  type="button"
-                  onClick={() => { setCountryFilter('All'); setDirectoryPage(1); }}
-                  className="hover:bg-slate-100 rounded-full p-0.5 ml-0.5 cursor-pointer"
-                  title="Remove country filter"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            )}
-
-            {/* Sector / Industry Chip */}
-            {sectorFilter !== 'All' && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white text-amber-800 border border-amber-300 text-xs font-semibold shadow-2xs">
-                <Briefcase className="w-3 h-3 text-amber-600" />
-                <span>Industry: <b>{sectorFilter}</b></span>
-                <button
-                  type="button"
-                  onClick={() => { setSectorFilter('All'); setDirectoryPage(1); }}
-                  className="hover:bg-amber-100 rounded-full p-0.5 ml-0.5 cursor-pointer"
-                  title="Remove industry filter"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            )}
-
-            {/* Verified Chip */}
-            {verifiedOnly && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-semibold shadow-2xs">
-                <UserCheck className="w-3 h-3" />
-                <span>Verified Alumni Only</span>
-                <button
-                  type="button"
-                  onClick={() => { setVerifiedOnly(false); setDirectoryPage(1); }}
-                  className="hover:bg-emerald-200 rounded-full p-0.5 ml-0.5 cursor-pointer"
-                  title="Remove verified filter"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            )}
-
-            {/* Mentorship Chip */}
-            {mentorshipOnly && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-100 text-blue-800 border border-blue-300 text-xs font-semibold shadow-2xs">
-                <Handshake className="w-3 h-3" />
-                <span>Open for Mentorship</span>
-                <button
-                  type="button"
-                  onClick={() => { setMentorshipOnly(false); setDirectoryPage(1); }}
-                  className="hover:bg-blue-200 rounded-full p-0.5 ml-0.5 cursor-pointer"
-                  title="Remove mentorship filter"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            )}
-
-            {/* Search Query Chip */}
-            {alumniSearch.trim() && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white text-amber-800 border border-amber-300 text-xs font-semibold shadow-2xs">
-                <Search className="w-3 h-3 text-amber-600" />
-                <span>Keyword: &ldquo;<b>{alumniSearch}</b>&rdquo;</span>
-                <button
-                  type="button"
-                  onClick={() => { setAlumniSearch(''); setDirectoryPage(1); }}
-                  className="hover:bg-amber-100 rounded-full p-0.5 ml-0.5 cursor-pointer"
-                  title="Clear search query"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            )}
-
-            <button
-              type="button"
-              onClick={clearDirectoryFilters}
-              className="text-slate-500 hover:text-rose-600 text-[11px] font-bold underline transition ml-1 cursor-pointer"
-            >
-              Clear all filters
-            </button>
           </div>
         )}
 
-        {/* Results Counter and Page Info */}
-        <p className="mb-4 text-base text-slate-600" aria-live="polite">
-          <b className="navy">{filteredAlumni.length.toLocaleString()}</b> {filteredAlumni.length === 1 ? 'graduate' : 'graduates'}
-        </p>
+        {chosen.length > 0 && (
+          <ul className="mt-4 flex flex-wrap items-center gap-2" aria-label="Chosen filters">
+            {chosen.map(([label, remove]) => <li key={label}><button type="button" onClick={() => set(remove)} aria-label={`Remove ${label}`} className="chosen-chip">{label} <X className="w-4 h-4" /></button></li>)}
+            {chosen.length > 1 && <li><button type="button" onClick={clear} className="link-more px-2">Clear all</button></li>}
+          </ul>
+        )}
 
-        {/* Main Content: Loading Skeleton vs Empty State vs Cards vs Table */}
-        {loadingData && approvedAlumni.length === 0 ? (
-          /* Loading Skeleton */
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {Array.from({ length: directoryPageSize }).map((_, i) => (
-              <div key={`skeleton-${i}`} className="rounded-2xl border border-slate-100 bg-white overflow-hidden animate-pulse">
-                <div className="p-4 pb-0">
-                  <div className="flex items-start gap-3.5">
-                    <div className="w-14 h-14 rounded-xl bg-slate-200 shrink-0" />
-                    <div className="flex-1 pt-1 space-y-2">
-                      <div className="h-4 bg-slate-200 rounded-lg w-3/4" />
-                      <div className="h-3 bg-slate-100 rounded-lg w-1/2" />
-                      <div className="h-3 bg-slate-100 rounded-lg w-2/3" />
-                    </div>
-                  </div>
-                </div>
-                <div className="px-4 pt-3 pb-3">
-                  <div className="h-px bg-slate-100 mb-3" />
-                  <div className="space-y-2">
-                    <div className="h-3 bg-slate-100 rounded-lg w-4/5" />
-                    <div className="h-3 bg-slate-100 rounded-lg w-3/5" />
-                    <div className="h-3 bg-slate-100 rounded-lg w-2/5" />
-                  </div>
-                </div>
-                <div className="px-4 py-3 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between">
-                  <div className="h-4 bg-slate-200 rounded-full w-16" />
-                  <div className="h-4 bg-slate-100 rounded-lg w-20" />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : filteredAlumni.length === 0 ? (
-          <div className="py-14 text-center card p-8 border border-dashed border-soft bg-slate-50/50">
-            <Filter className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-            <b className="navy text-base block font-bold">Nobody matches these filters</b>
-            <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-              Remove a filter to see more people.
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-2 mt-5">
-              {yearFilter !== 'All' && (
-                <button
-                  type="button"
-                  onClick={() => { setYearFilter('All'); setDirectoryPage(1); }}
-                  className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-emerald-300 text-emerald-700 hover:bg-emerald-50 transition cursor-pointer"
-                >
-                  Clear Year Filter
-                </button>
-              )}
-              {departmentFilter !== 'All' && (
-                <button
-                  type="button"
-                  onClick={() => { setDepartmentFilter('All'); setDirectoryPage(1); }}
-                  className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-indigo-300 text-indigo-700 hover:bg-indigo-50 transition cursor-pointer"
-                >
-                  Clear Department Filter
-                </button>
-              )}
-              {universityFilter !== 'All' && (
-                <button
-                  type="button"
-                  onClick={() => { setUniversityFilter('All'); setDirectoryPage(1); }}
-                  className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-blue-300 text-blue-700 hover:bg-blue-50 transition cursor-pointer"
-                >
-                  Clear University Filter
-                </button>
-              )}
-              {sectorFilter !== 'All' && (
-                <button
-                  type="button"
-                  onClick={() => { setSectorFilter('All'); setDirectoryPage(1); }}
-                  className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-amber-300 text-amber-700 hover:bg-amber-50 transition cursor-pointer"
-                >
-                  Clear Industry Filter
-                </button>
-              )}
-              {alumniSearch && (
-                <button
-                  type="button"
-                  onClick={() => { setAlumniSearch(''); setDirectoryPage(1); }}
-                  className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 transition cursor-pointer"
-                >
-                  Clear Search Query
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={clearDirectoryFilters}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 transition cursor-pointer shadow-xs"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Reset All Filters</span>
-              </button>
+        {loadingData && people.length === 0 ? (
+          <div className="mt-5 grid md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">{Array.from({ length: 9 }, (_, i) => <div key={i} className="h-40 rounded-3xl bg-slate-100 animate-pulse" />)}</div>
+        ) : found.length === 0 ? (
+          <div className="card mt-5 p-8 sm:p-12 text-center">
+            <h2 className="display text-2xl font-bold navy">Nobody here yet</h2>
+            <p className="mt-2 text-lg text-slate-600">Someone has to be the first. It could be you, or a friend you know.</p>
+            <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+              {!currentUser && <button type="button" onClick={() => onNavigate('account', { mode: 'signup', type: 'Alumni', ...(filters.university ? { uni: filters.university } : {}), ...(filters.department ? { dept: filters.department } : {}), ...(oneYear ? { year: String(oneYear) } : {}) })} className="btn btn-join">Be the first</button>}
+              <button type="button" onClick={clear} className="btn btn-secondary">Show everyone</button>
             </div>
           </div>
-        ) : viewMode === 'table' ? (
-          /* Table View for Rapid Comparison Across Year / Dept / Uni */
-          <div className="overflow-x-auto rounded-2xl border border-soft shadow-2xs">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-soft">
-                <tr>
-                  <th className="py-3.5 px-4">Alumnus</th>
-                  <th className="py-3.5 px-4">University</th>
-                  <th className="py-3.5 px-4">Department</th>
-                  <th className="py-3.5 px-4">Graduation / Batch</th>
-                  <th className="py-3.5 px-4">Current Role</th>
-                  <th className="py-3.5 px-4">Location</th>
-                  <th className="py-3.5 px-4 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-soft bg-white">
-                {visibleAlumni.map((person) => {
-                  const initials = person.name
-                    .split(' ')
-                    .map((x) => x[0])
-                    .join('')
-                    .slice(0, 2);
-                  const displayYear = person.graduationYear || person.batch || '—';
-
-                  return (
-                    <tr
-                      key={person.id}
-                      onClick={() => onNavigate('alumniProfile', { id: person.id, name: person.name })}
-                      className="hover:bg-blue-50/40 transition cursor-pointer group"
-                    >
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-full overflow-hidden shrink-0 shadow-2xs relative">
-                            {person.photoUrl ? (
-                              <img
-                                src={person.photoUrl}
-                                alt={person.name}
-                                className="w-full h-full object-cover"
-                                onError={(e) => {
-                                  (e.target as HTMLImageElement).style.display = 'none';
-                                  const fallback = (e.target as HTMLImageElement).nextElementSibling as HTMLElement;
-                                  if (fallback) fallback.style.display = 'flex';
-                                }}
-                              />
-                            ) : null}
-                            <div className={`w-full h-full avatar items-center justify-center font-bold text-xs ${person.photoUrl ? 'hidden' : 'flex'}`}>
-                              {initials}
-                            </div>
-                          </div>
-                          <div className="min-w-0">
-                            <b className="navy block text-xs group-hover:text-blue-600 transition truncate">
-                              {person.name}
-                            </b>
-                            <div className="flex items-center gap-1.5 mt-0.5">
-                              <MemberBadge type="Alumni" verified={person.isVerified} />
-                              {isMentor(person) && (
-                                <span className="text-[10px] text-blue-600 font-bold flex items-center gap-0.5" title="Available for Student Mentorship">
-                                  <Handshake className="w-2.5 h-2.5" />
-                                  <span>Mentor</span>
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <span className="font-semibold text-slate-800 block truncate max-w-[200px]" title={person.university}>
-                          {person.university}
-                        </span>
-                        <span className="text-[10px] text-slate-400">
-                          {universityTypeLookup.get(person.university?.toLowerCase()) || 'University'}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <span className="font-medium text-slate-700 block truncate max-w-[180px]" title={person.department}>
-                          {person.department}
-                        </span>
-                        <span className="text-[10px] text-slate-400">
-                          {departmentGroupLookup.get(person.department?.toLowerCase()) || 'Academic'}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <span className="font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-200">
-                          {displayYear}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <b className="navy block truncate max-w-[170px]">{person.jobRole}</b>
-                        <span className="text-slate-400 text-[11px] truncate block max-w-[170px]">{person.company}</span>
-                      </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap text-slate-600">
-                        {person.country || '—'}
-                      </td>
-                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onNavigate('alumniProfile', { id: person.id, name: person.name });
-                          }}
-                          className="px-2.5 py-1 rounded-lg text-xs font-bold text-blue-600 bg-blue-50 group-hover:bg-blue-600 group-hover:text-white transition cursor-pointer"
-                        >
-                          Profile →
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
         ) : (
-          /* Grid Card View */
-          <ul className="grid md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-            {visibleAlumni.map((person) => {
-                          const displayYear = person.graduationYear || person.batch || '—';
-
+          <ul className={`mt-5 grid gap-3 ${asList ? 'people-list' : 'md:grid-cols-2 lg:grid-cols-3 sm:gap-4'}`}>
+            {shown.map((person) => {
+              const year = yearOf(person);
+              const isClassmate = Boolean(userProfile?.department && person.userId !== userProfile.uid && same(person.university, userProfile.university) && isDepartmentMatch(person.department || '', userProfile.department));
               return (
-                <li key={person.id} className="card">
-                  <button type="button" onClick={() => onNavigate('alumniProfile', { id: person.id, name: person.name })} className="result-row person-card">
-                    <Face name={person.name} photo={person.photoUrl} className="w-14 h-14 text-lg" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-base font-bold navy leading-snug">{person.name}</span>
-                      <span className="block text-[0.9375rem] text-slate-600 leading-snug mt-0.5 line-clamp-2">{[person.jobRole, person.company].filter(Boolean).join(', ')}</span>
-                      <span className="block text-sm text-slate-500 mt-2">{person.department}</span>
-                      <span className="block text-sm text-slate-500">{[getUniversityInfo(person.university)?.short || person.university, displayYear !== '—' && `class of ${displayYear}`, person.country].filter(Boolean).join(', ')}</span>
-                      <span className="flex flex-wrap items-center gap-1.5 mt-3">
-                        <MemberBadge type="Alumni" verified={person.isVerified} />
-                        {isMentor(person) && <span className="mentor-tag"><Handshake className="w-3.5 h-3.5" /> Mentor</span>}
+                <li key={person.id} className="card grad-card">
+                  <button type="button" onClick={() => onNavigate('alumniProfile', { id: person.id, name: person.name })}>
+                    <span className="grad-top">
+                      <Face name={person.name} photo={person.photoUrl} className="grad-face" />
+                      {year && <span className="grad-year display" aria-hidden="true">{year}</span>}
+                    </span>
+                    <span className="grad-words">
+                      <span className="block text-lg font-bold navy leading-snug">{person.name}{person.isVerified && <BadgeCheck role="img" aria-label="Checked" className="inline-block w-5 h-5 ml-1 -mt-0.5 text-blue-600" />}</span>
+                      <span className="block text-base text-slate-700 leading-snug mt-0.5 line-clamp-2">{[person.jobRole, person.company].filter(Boolean).join(', ')}</span>
+                      <span className="block text-[0.9375rem] text-slate-500 leading-snug mt-2">{[person.department, getUniversityInfo(person.university)?.short || person.university].filter(Boolean).join(', ')}</span>
+                      <span className="grad-tags">
+                        {person.country && <span>{person.country}</span>}
+                        {isClassmate && <span className="is-yours">Your department</span>}
+                        {isMentor(person) && <span className="is-mentor"><Handshake className="w-3.5 h-3.5" /> Mentor</span>}
                       </span>
                     </span>
+                    {year && <span className="sr-only">Class of {year}</span>}
                   </button>
                 </li>
               );
             })}
           </ul>
         )}
+        <AutoMore shown={shown.length} total={found.length} onMore={() => setPages((now) => now + 1)} />
 
-        <AutoMore shown={visibleAlumni.length} total={filteredAlumni.length} onMore={() => setDirectoryPage((page) => page + 1)} />
-      </div>
-
-      {/* Institutional Analytics, Rankings & Visual Distribution (Placed below Directory) */}
-      <div className="mt-12 pt-8 border-t border-soft">
-        <div className="mb-6">
+        <section className="mt-14">
           <h2 className="section-title">Where our graduates studied</h2>
-        </div>
-
-        {/* Top 5 Lists Grid */}
-        <div className="grid lg:grid-cols-2 gap-4 sm:gap-6">
-          {/* Top Universities */}
-          <div className="card p-4 sm:p-6">
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-              <div>
-                <h3 className="text-lg font-black navy">Top universities by alumni</h3>
-                <p className="text-xs text-slate-400 mt-0.5">Most graduates in this directory</p>
+          <div className="mt-5 grid lg:grid-cols-2 gap-4 sm:gap-6">
+            {([['Universities', universityCounts, 'university'], ['Departments', departmentCounts, 'department']] as const).map(([title, rows, field]) => (
+              <div key={title} className="card p-5 sm:p-7">
+                <h3 className="display text-xl font-bold navy">{title}</h3>
+                <ul className="mt-4 space-y-3">
+                  {rows.slice(0, 6).map(([name, count]) => (
+                    <li key={name}>
+                      <button type="button" onClick={() => jumpTo({ [field]: name })} className="group w-full text-left cursor-pointer">
+                        <span className="flex justify-between gap-3 text-base"><span className="font-semibold text-slate-800 group-hover:text-blue-700">{name}</span><span className="text-slate-500">{count}</span></span>
+                        <span className="block h-2 mt-1.5 rounded-full bg-slate-200 overflow-hidden"><span data-grow className="block h-full origin-left rounded-full bg-blue-600" style={{ width: `${Math.max(4, (count / rows[0][1]) * 100)}%` }} /></span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <select
-                value={selectedUni}
-                onChange={(e) => setSelectedUni(e.target.value)}
-                className="border border-soft rounded-xl px-3 py-2 bg-white text-xs w-full sm:max-w-[220px] outline-none"
-              >
-                <option value="">All other universities...</option>
-                {universityRankings.slice(5).map((u) => (
-                  <option key={u.name} value={u.name}>
-                    {u.name} — {u.alumni.toLocaleString()}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="mt-5 space-y-3">
-              {top5Unis.map((x, i) => (
-                <div
-                  key={x.name}
-                  className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 hover:bg-slate-100 transition cursor-pointer group"
-                  onClick={() => onNavigate('universityDetail', { name: x.name })}
-                >
-                  <div className="w-8 h-8 rounded-lg bg-white border border-soft flex items-center justify-center text-xs font-black text-blue-600 shadow-sm">
-                    {i + 1}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <b className="text-sm block truncate navy group-hover:text-blue-600 transition">{x.name}</b>
-                    <span className="text-[11px] text-slate-400">{x.type} University</span>
-                  </div>
-                  <b className="text-sm navy whitespace-nowrap">{x.alumni.toLocaleString()}</b>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      applyUniversityFilter(x.name);
-                    }}
-                    className="px-2.5 py-1 rounded-lg text-xs font-bold text-blue-600 bg-white hover:bg-blue-600 hover:text-white border border-blue-200 transition opacity-80 group-hover:opacity-100 focus:opacity-100 cursor-pointer shadow-2xs"
-                    title={`Filter directory by ${x.name}`}
-                  >
-                    Filter
-                  </button>
-                </div>
-              ))}
-            </div>
-
-            {selectedUni && (
-              <div className="mt-3 p-3.5 rounded-xl border border-blue-200 bg-blue-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <b className="navy text-sm block">{selectedUni}</b>
-                  <b className="text-blue-700 font-bold text-xs">
-                    {universityRankings
-                      .find((u) => u.name === selectedUni)
-                      ?.alumni.toLocaleString()}{' '}
-                    alumni
-                  </b>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => applyUniversityFilter(selectedUni)}
-                    className="px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 transition cursor-pointer"
-                  >
-                    Filter in Directory
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('universityDetail', { name: selectedUni })}
-                    className="px-3 py-1.5 rounded-lg text-xs font-medium text-blue-700 bg-white border border-blue-200 hover:bg-blue-50 transition cursor-pointer"
-                  >
-                    View Profile
-                  </button>
-                </div>
-              </div>
-            )}
+            ))}
           </div>
-
-          {/* Top Departments */}
-          <div className="card p-4 sm:p-6">
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-              <div>
-                <h3 className="text-lg font-black navy">Top departments by alumni</h3>
-                <p className="text-xs text-slate-400 mt-0.5">Aggregated across all universities</p>
-              </div>
-              <select
-                value={selectedDept}
-                onChange={(e) => setSelectedDept(e.target.value)}
-                className="border border-soft rounded-xl px-3 py-2 bg-white text-xs w-full sm:max-w-[220px] outline-none"
-              >
-                <option value="">All other departments...</option>
-                {departmentRankings.slice(5).map((d) => (
-                  <option key={d.name} value={d.name}>
-                    {d.name} — {d.alumni.toLocaleString()}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="mt-5 space-y-3">
-              {top5Depts.map((x, i) => (
-                <div
-                  key={x.name}
-                  className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 hover:bg-slate-100 transition cursor-pointer group"
-                  onClick={() =>
-                    onNavigate('departmentUniversities', {
-                      dept: x.name,
-                      group: x.group,
-                    })
-                  }
-                >
-                  <div className="w-8 h-8 rounded-lg bg-white border border-soft flex items-center justify-center text-xs font-black text-indigo-600 shadow-sm">
-                    {i + 1}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <b className="text-sm block truncate navy group-hover:text-indigo-600 transition">{x.name}</b>
-                    <span className="text-[11px] text-slate-400">
-                      {x.group} · {x.universitiesCount} offering universities
-                    </span>
-                  </div>
-                  <b className="text-sm navy whitespace-nowrap">{x.alumni.toLocaleString()}</b>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      applyDepartmentFilter(x.name);
-                    }}
-                    className="px-2.5 py-1 rounded-lg text-xs font-bold text-indigo-600 bg-white hover:bg-indigo-600 hover:text-white border border-indigo-200 transition opacity-80 group-hover:opacity-100 focus:opacity-100 cursor-pointer shadow-2xs"
-                    title={`Filter directory by ${x.name}`}
-                  >
-                    Filter
-                  </button>
-                </div>
-              ))}
-            </div>
-
-            {selectedDept && (
-              <div className="mt-3 p-3.5 rounded-xl border border-indigo-200 bg-indigo-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <b className="navy text-sm block">{selectedDept}</b>
-                  <b className="text-indigo-700 font-bold text-xs">
-                    {departmentRankings
-                      .find((d) => d.name === selectedDept)
-                      ?.alumni.toLocaleString()}{' '}
-                    alumni
-                  </b>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => applyDepartmentFilter(selectedDept)}
-                    className="px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 transition cursor-pointer"
-                  >
-                    Filter in Directory
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const deptObj = departmentRankings.find((d) => d.name === selectedDept);
-                      onNavigate('departmentUniversities', {
-                        dept: selectedDept,
-                        group: deptObj?.group || 'Academic',
-                      });
-                    }}
-                    className="px-3 py-1.5 rounded-lg text-xs font-medium text-indigo-700 bg-white border border-indigo-200 hover:bg-indigo-50 transition cursor-pointer"
-                  >
-                    View Details
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Charts Row */}
-        <div className="grid lg:grid-cols-2 gap-6 mt-6">
-          <div className="card p-4 sm:p-6">
-            <h3 className="text-lg font-black navy">University alumni distribution</h3>
-            <p className="text-xs text-slate-400 mt-0.5">Top 10 institutions visual proportion</p>
-            <div className="h-80 mt-4 relative">
-              <canvas ref={uChartCanvasRef}></canvas>
-            </div>
-          </div>
-
-          <div className="card p-4 sm:p-6">
-            <h3 className="text-lg font-black navy">Department alumni distribution</h3>
-            <p className="text-xs text-slate-400 mt-0.5">Top 10 academic disciplines proportion</p>
-            <div className="h-80 mt-4 relative">
-              <canvas ref={dChartCanvasRef}></canvas>
-            </div>
-          </div>
-        </div>
+        </section>
       </div>
-    </div>
+    </>
   );
 };

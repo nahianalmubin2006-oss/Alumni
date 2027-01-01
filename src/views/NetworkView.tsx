@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Face } from '../components/Face';
 import { PageHead } from '../components/PageHead';
+import { PeopleWeb } from '../components/PeopleWeb';
 import { StatTile } from '../components/StatTile';
 import { isMentor } from '../utils/hasJoined';
 import { useData } from '../context/DataContext';
@@ -262,13 +263,27 @@ export const NetworkView: React.FC<NetworkViewProps> = ({ onNavigate, onBack, pa
   // Only people who joined and left the switch on. Shown to visitors so they know who would answer.
   const mentors = alumni.filter((a) => a.status === 'APPROVED' && isMentor(a)).slice(0, 6);
 
+  // Faces for the picture on top: those who joined first, then a few from every part of the list.
+  const listed = alumni.filter((a) => a.status === 'APPROVED' && !mentors.includes(a));
+  const webPeople = [...mentors, ...listed.filter((_, index) => index % 17 === 3)].slice(0, 10);
+
   if (!currentUser) {
     return (
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
-        <PageHead title="Ask someone who has been there" text="Connect with graduates of your university, and ask one of them to be your mentor.">
-          <button type="button" onClick={() => onNavigate('account', { mode: 'signup' })} className="btn btn-join">Join to connect</button>
-          <button type="button" onClick={() => onNavigate('alumni')} className="btn btn-secondary">See the graduates</button>
-        </PageHead>
+      <>
+      <section className="count-hero">
+        <div className="max-w-6xl mx-auto px-5 sm:px-6 grid md:grid-cols-2 items-center gap-x-10">
+          <div>
+            <h1 className="display text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-[1.04] text-balance">Ask someone who has been there</h1>
+            <p className="mt-4 text-base sm:text-lg text-white/85 max-w-md">Connect with graduates of your university, and ask one of them to be your mentor.</p>
+            <div className="mt-6 flex flex-wrap gap-2.5">
+              <button type="button" onClick={() => onNavigate('account', { mode: 'signup' })} className="btn btn-join">Join to connect</button>
+              <button type="button" onClick={() => onNavigate('alumni')} className="btn btn-glass">See the graduates</button>
+            </div>
+          </div>
+          <PeopleWeb people={webPeople} onOpen={(person) => onNavigate('alumniProfile', { id: person.id, name: person.name })} />
+        </div>
+      </section>
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 pb-10 sm:pb-14">
 
         {mentors.length > 0 && (
           <section className="mt-8 sm:mt-12">
@@ -310,6 +325,7 @@ export const NetworkView: React.FC<NetworkViewProps> = ({ onNavigate, onBack, pa
           </ol>
         </section>
       </div>
+      </>
     );
   }
 

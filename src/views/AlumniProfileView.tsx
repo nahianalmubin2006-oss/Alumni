@@ -19,6 +19,7 @@ import {
   Trash2,
   ShieldAlert,
 } from 'lucide-react';
+import { Journey } from '../components/profile/Journey';
 import { ProfileStory } from '../components/profile/ProfileStory';
 import { CampusCover } from '../components/member/CampusCover';
 import { hasJoined, isMentor } from '../utils/hasJoined';
@@ -581,14 +582,14 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
             <div className="flex min-w-0 flex-col sm:flex-row gap-5 items-start flex-1">
               {/* Responsive Premium Avatar Frame */}
               <div className="-mt-14 sm:-mt-18 md:-mt-20 relative self-start shrink-0 z-20">
-                <div className="w-28 h-28 sm:w-36 sm:h-36 rounded-2xl p-1 bg-white ring-4 ring-white shadow-xl overflow-hidden">
+                <div className="w-28 h-28 sm:w-36 sm:h-36 rounded-full p-1 bg-white ring-4 ring-white shadow-xl overflow-hidden">
                   {profile.photoUrl ? (
                     <img
                       src={profile.photoUrl}
                       alt={profile.name}
                       width={144}
                       height={144}
-                      className="w-full h-full object-cover rounded-xl"
+                      className="w-full h-full object-cover rounded-full"
                       onError={(e) => {
                         (e.target as HTMLImageElement).style.display = 'none';
                         const fallback = (e.target as HTMLImageElement).nextElementSibling as HTMLElement;
@@ -596,14 +597,14 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
                       }}
                     />
                   ) : null}
-                  <div className={`w-full h-full items-center justify-center font-bold text-3xl sm:text-4xl bg-gradient-to-br from-blue-50 to-indigo-100 text-blue-700 rounded-xl ${profile.photoUrl ? 'hidden' : 'flex'}`}>
+                  <div className={`w-full h-full items-center justify-center font-bold text-3xl sm:text-4xl bg-gradient-to-br from-blue-50 to-indigo-100 text-blue-700 rounded-full ${profile.photoUrl ? 'hidden' : 'flex'}`}>
                     {initials}
                   </div>
                 </div>
 
                 {!isStudent && profile.isVerified && (
                   <div
-                    className="absolute -top-1.5 -right-1.5 w-8 h-8 rounded-full bg-emerald-500 border-2 border-white shadow-md flex items-center justify-center text-white"
+                    className="absolute top-0 right-0 w-8 h-8 rounded-full bg-emerald-500 border-2 border-white shadow-md flex items-center justify-center text-white"
                     title="Verified Alumni Member"
                   >
                     <BadgeCheck className="w-5 h-5 text-white" />
@@ -835,7 +836,11 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
           </div>
         )}
 
-        <div className="mt-8 pt-8 border-t border-slate-200">
+        <div className="mt-8">
+          <Journey name={profile.name} ids={[profile.id, profile.userId]} university={profile.university} city={profile.city} country={profile.country} year={isStudent ? undefined : year} />
+        </div>
+
+        <div className="mt-8">
           <ProfileStory
             person={{
               isStudent, bio: profile.bio, university: profile.university, department: profile.department, degree: profile.degree,

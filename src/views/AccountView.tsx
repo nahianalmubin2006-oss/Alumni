@@ -781,7 +781,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
             themes={COVER_THEMES}
             activeTheme={currentCoverTheme}
             onSelectTheme={handleSelectCoverTheme}
-            onEdit={() => setEditPart('all')}
+            onEdit={setEditPart}
             onNavigate={onNavigate}
           />}
 

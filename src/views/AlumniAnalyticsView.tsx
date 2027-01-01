@@ -25,7 +25,7 @@ import {
   Search,
   Check,
 } from 'lucide-react';
-import { PageHead } from '../components/PageHead';
+import { CountHero, Marquee } from '../components/CountHero';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
 import { AlumniRecord } from '../types';
@@ -87,6 +87,7 @@ export const AlumniAnalyticsView: React.FC<AlumniAnalyticsViewProps> = ({
   const [verifiedOnly, setVerifiedOnly] = useState<boolean>(
     initialParams?.verified === 'true'
   );
+  const employers = useMemo(() => [...new Set(alumni.filter((a) => a.status === 'APPROVED').map((a) => a.company?.trim()).filter((name): name is string => Boolean(name)))], [alumni]);
   const [careerMode, setCareerMode] = useState<'sector' | 'company' | 'jobRole'>(
     'sector'
   );
@@ -290,12 +291,12 @@ export const AlumniAnalyticsView: React.FC<AlumniAnalyticsViewProps> = ({
 
   // Palette colors for charts
   const bluePalette = [
-    '#1e40af', '#345cc6', '#3b82f6', '#60a5fa', '#93c5fd',
-    '#059669', '#10b981', '#34d399', '#6ee7b7', '#f59e0b',
+    '#1f45a8', '#ffc23d', '#0f1a3a', '#5b7fdd', '#ffd983', '#2f3f74', '#8ba7ec', '#d1901a', '#b9cbf6', '#64748b',
+
   ];
   const emeraldPalette = [
-    '#047857', '#059669', '#10b981', '#34d399', '#6ee7b7',
-    '#3b82f6', '#60a5fa', '#f59e0b', '#d97706', '#64748b',
+    '#1f45a8', '#ffc23d', '#0f1a3a', '#5b7fdd', '#ffd983', '#2f3f74', '#8ba7ec', '#d1901a', '#b9cbf6', '#64748b',
+
   ];
 
   // Render University Chart
@@ -463,7 +464,7 @@ export const AlumniAnalyticsView: React.FC<AlumniAnalyticsViewProps> = ({
           {
             label: 'Graduates Count',
             data: yearDistribution.map((y) => y.count),
-            backgroundColor: '#3b82f6',
+            backgroundColor: '#345cc6',
             hoverBackgroundColor: '#1f45a8',
             borderRadius: 4,
           },
@@ -525,8 +526,8 @@ export const AlumniAnalyticsView: React.FC<AlumniAnalyticsViewProps> = ({
             label: 'Alumni',
             data: careerDistribution.map((c) => c.count),
             backgroundColor: [
-              '#4f46e5', '#6366f1', '#818cf8', '#a5b4fc', '#c7d2fe',
-              '#06b6d4', '#14b8a6', '#f59e0b',
+              '#1f45a8', '#ffc23d', '#0f1a3a', '#5b7fdd', '#ffd983', '#2f3f74', '#8ba7ec', '#d1901a', '#b9cbf6',
+
             ].slice(0, careerDistribution.length),
             borderRadius: 6,
           },
@@ -674,16 +675,24 @@ export const AlumniAnalyticsView: React.FC<AlumniAnalyticsViewProps> = ({
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
-      <PageHead
-        title="Where graduates end up"
-        text="Fields, employers and countries, counted from the profiles in this directory."
-        back={{ label: 'Graduates', onClick: () => (onBack ? onBack() : onNavigate('alumni')) }}
-      >
-        <button type="button" onClick={handleOpenFilteredDirectory} className="btn btn-secondary">
-          See these {filteredAlumni.length} people
-        </button>
-      </PageHead>
+    <>
+    <CountHero
+      title="Where graduates end up"
+      total={employers.length}
+      unit="places of work"
+      text="Fields, employers and countries, counted from the profiles in this directory."
+      before={<button type="button" onClick={() => (onBack ? onBack() : onNavigate('alumni'))} className="back-link count-hero-back"><ArrowLeft className="w-4 h-4" /> Graduates</button>}
+    >
+      {[0, 1].map((row) => (
+        <Marquee key={row} reverse={row === 1} seconds={90 + row * 20}>
+          {employers.filter((name) => name.length <= 34).filter((_, index) => index % 2 === row).slice(0, 18).map((name, index) => <span key={name} className={`marquee-subject subject-${['blue', 'gold', 'sky'][index % 3]}`}>{name}</span>)}
+        </Marquee>
+      ))}
+    </CountHero>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+      <div className="mb-4 flex justify-end">
+        <button type="button" onClick={handleOpenFilteredDirectory} className="btn btn-secondary">See these {filteredAlumni.length} people</button>
+      </div>
 
       {/* ========================================================= */}
       {/* FILTER CONTROLS TOOLBAR */}
@@ -1344,5 +1353,6 @@ export const AlumniAnalyticsView: React.FC<AlumniAnalyticsViewProps> = ({
         </>
       )}
     </div>
+    </>
   );
 };

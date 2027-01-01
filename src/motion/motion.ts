@@ -110,7 +110,7 @@ export function changePage(update: () => void, toUniversity: boolean, ready?: Pr
 }
 
 /** Runs `tick` on every frame, but only while the element can be seen. */
-function whileVisible(element: Element, tick: (elapsed: number) => void) {
+export function whileVisible(element: Element, tick: (elapsed: number) => void) {
   let frame = 0;
   let last = 0;
   const loop = (now: number) => {

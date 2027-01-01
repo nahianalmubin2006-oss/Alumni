@@ -1,7 +1,9 @@
 import { CampusCover } from '../member/CampusCover';
 import { MemberBadge } from '../MemberBadge';
-import React, { useState } from 'react';
-import { Camera, Check, Palette, Pencil, Share2, Sparkle, X } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { ArrowRight, Camera, Check, Palette, Pencil, Share2, Sparkle, X } from 'lucide-react';
+import { profileProgress, type QuestionId } from '../../member/questions';
+import type { EditPart } from './ProfileEditor';
 import { getUniversityInfo } from '../../data/universityInfo';
 import { UserProfile } from '../../types';
 
@@ -22,9 +24,12 @@ interface ProfileHeaderProps {
   themes: CoverTheme[];
   activeTheme: CoverTheme;
   onSelectTheme: (id: CoverTheme['id']) => void;
-  onEdit: () => void;
+  onEdit: (part: EditPart | 'all') => void;
   onNavigate: (page: string, params?: Record<string, string>) => void;
 }
+
+/** Where each open question is answered. A photo is chosen right here. */
+const PART_OF: Record<QuestionId, EditPart | 'all'> = { year: 'study', photo: 'all', job: 'work', company: 'work', place: 'place', memory: 'about', skills: 'skills', linkedin: 'links' };
 
 const secondaryButton =
   'btn btn-secondary';
@@ -43,6 +48,11 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
 }) => {
   const [shareState, setShareState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [showThemes, setShowThemes] = useState(false);
+
+  const photoInput = useRef<HTMLInputElement>(null);
+  const progress = profileProgress(photo ? { ...profile, photoUrl: photo } : profile);
+  const next = progress.open[0];
+  const pieces = progress.bricks.length;
 
   const isAlumni = profile.profileType === 'Alumni';
   const publicParams = { id: profile.uid || profile.id, name: profile.name };
@@ -103,8 +113,13 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
 
       <div className="relative px-5 sm:px-8 pb-5 sm:pb-7">
         <div className="flex flex-col sm:flex-row sm:items-start gap-x-6">
-          <div className="relative w-28 h-28 sm:w-36 sm:h-36 -mt-12 sm:-mt-16 shrink-0">
-            <div className="profile-avatar-ring avatar w-full h-full rounded-3xl overflow-hidden flex items-center justify-center text-4xl font-black">
+          <div className="relative w-32 h-32 sm:w-40 sm:h-40 -mt-16 sm:-mt-20 shrink-0">
+            <svg viewBox="0 0 100 100" className={`photo-ring ${next ? '' : 'is-complete'}`} role="img" aria-label={`${progress.laid} of ${pieces} parts of your profile are done`}>
+              {progress.bricks.map((done, index) => (
+                <circle key={index} cx="50" cy="50" r="46.5" pathLength={100} strokeDasharray={`${next ? 100 / pieces - 3.4 : 100 / pieces} 100`} transform={`rotate(${(360 / pieces) * index - 84} 50 50)`} className={done ? 'is-done' : ''} style={{ ['--i' as string]: index }} />
+              ))}
+            </svg>
+            <div className="avatar absolute inset-[9%] rounded-full overflow-hidden flex items-center justify-center text-4xl font-black">
               {isUploadingPhoto ? (
                 <span className="text-sm font-bold">Saving…</span>
               ) : photo ? (
@@ -115,10 +130,11 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
             </div>
             <label
               title="Change photo"
-              className="absolute -bottom-1 -right-1 w-10 h-10 rounded-xl bg-blue-600 hover:bg-blue-700 text-white border-2 border-white flex items-center justify-center cursor-pointer transition focus-within:ring-2 focus-within:ring-blue-400"
+              className="absolute bottom-0 right-0 w-11 h-11 rounded-full bg-blue-600 hover:bg-blue-700 text-white border-2 border-white flex items-center justify-center cursor-pointer transition focus-within:ring-2 focus-within:ring-blue-400"
             >
               <Camera className="w-4 h-4" />
               <input
+                ref={photoInput}
                 type="file"
                 aria-label="Change profile photo"
                 accept="image/jpeg,image/png,image/webp"
@@ -145,10 +161,21 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
           </div>
         </div>
 
+        {next && (
+          <button type="button" onClick={() => (next.id === 'photo' ? photoInput.current?.click() : onEdit(PART_OF[next.id]))} className="next-step">
+            <b className="display">{progress.laid}<small>/{pieces}</small></b>
+            <span className="min-w-0 flex-1">
+              <span className="block text-lg font-bold leading-snug">{next.ask}</span>
+              <span className="max-sm:hidden block text-base opacity-80 leading-snug">{next.id === 'photo' ? 'Choose a photo. ' : ''}{next.why}</span>
+            </span>
+            <ArrowRight className="w-5 h-5 shrink-0" />
+          </button>
+        )}
+
         <div className="profile-actions grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2.5 mt-5">
           <button
             type="button"
-            onClick={onEdit}
+            onClick={() => onEdit('all')}
             className="btn btn-primary"
           >
             <Pencil className="w-4 h-4" /> Edit profile

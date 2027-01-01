@@ -1,17 +1,17 @@
 import React, { useMemo } from 'react';
-import { ArrowRight, Handshake, Search, TrendingUp } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { BatchSeats } from '../components/member/BatchSeats';
+import { CampusOrbit } from '../components/CampusOrbit';
+import { CardScene } from '../components/CardScene';
 import { BatchFinder } from '../components/BatchFinder';
 import { HeadlineRow, toFeedItem, useHeadlines } from '../components/Headlines';
 import { readNewsMemory, readerFrom } from '../utils/newsMemory';
 import { rankFeed } from '../utils/newsRanking';
 import { CapToss } from '../motion/CapToss';
 import { CountUp } from '../motion/CountUp';
-import { useDrift, useSpotlight } from '../motion/motion';
 import { UniversityLogo } from '../components/UniversityLogo';
-import { getUniversityInfo } from '../data/universityInfo';
 import { isDepartmentMatch } from '../data/initialData';
 
 interface HomeViewProps {
@@ -55,8 +55,6 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
   );
 
   const isMember = Boolean(currentUser && userProfile?.university && userProfile.department);
-  const logoWall = useDrift<HTMLUListElement>();
-  useSpotlight(logoWall);
 
   const approved = useMemo(() => alumni.filter((a) => a.status === 'APPROVED'), [alumni]);
 
@@ -98,24 +96,17 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
           </div>
 
           <div>
-            <h2 className="display text-2xl font-bold">Which one is yours?</h2>
-            <ul ref={logoWall} className="logo-wall swipe swipe-logos mt-5 sm:grid sm:grid-cols-4 sm:gap-4">
-              {FEATURED_UNIVERSITIES.map((name) => (
-                <li key={name}>
-                  <button
-                    type="button"
-                    title={name}
-                    aria-label={name}
-                    onClick={() => onNavigate('universityDetail', { name })}
-                    className="group w-full rounded-3xl sm:rounded-2xl bg-[#fff] p-4 sm:p-3.5 cursor-pointer transition-transform hover:-translate-y-1"
-                  >
-                    <img src={getUniversityInfo(name)?.logo} alt="" className="w-full aspect-square object-contain" />
-                    <span className="block mt-2 text-center text-sm font-bold text-[#0f1a3a]">{getUniversityInfo(name)?.short}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <button type="button" onClick={() => onNavigate('universities')} className="mt-5 inline-flex items-center gap-2 text-base font-semibold hover:underline underline-offset-4 cursor-pointer">
+            <h2 className="display text-2xl font-bold text-center">Which one is yours?</h2>
+            <CampusOrbit
+              universities={FEATURED_UNIVERSITIES}
+              totals={[
+                { value: stats.totalUniversities, label: 'universities' },
+                { value: approved.length, label: 'graduates' },
+                { value: countries.length, label: 'countries' },
+              ]}
+              onOpen={(name) => onNavigate('universityDetail', { name })}
+            />
+            <button type="button" onClick={() => onNavigate('universities')} className="mt-3 mx-auto flex items-center gap-2 min-h-11 text-base font-semibold hover:underline underline-offset-4 cursor-pointer">
               <span>See all <CountUp value={stats.totalUniversities} /> universities</span> <ArrowRight className="w-4 h-4" />
             </button>
           </div>
@@ -124,20 +115,18 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigate, onSearch }) => {
 
       <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-12 sm:pt-20">
         <h2 className="section-title">What you can do here</h2>
-        <div className="mt-5 md:mt-8 grid md:grid-cols-3 gap-3 md:gap-x-10 md:gap-y-8">
-          {[
-            { title: 'Find your batchmates', text: 'Search by university, department and year, and send a request to connect.', action: 'Search graduates', page: 'alumni', icon: Search, tone: 'phone-card-blue' },
-            { title: 'Guide a junior', text: 'Say you are open to mentoring, and students can ask you about careers and study abroad.', action: 'Open mentoring', page: 'network', icon: Handshake, tone: 'phone-card-gold' },
-            { title: 'See where a degree leads', text: 'Look at the jobs, companies and countries graduates of each department reached.', action: 'View careers', page: 'analytics', icon: TrendingUp, tone: 'phone-card-navy' },
-          ].map((item) => (
-            <div key={item.page} className={`phone-card ${item.tone} group md:border-t-2 md:border-blue-600 md:pt-5`}>
-              <item.icon aria-hidden="true" className="phone-card-icon md:hidden" />
-              <h3 className="display text-xl font-bold navy">{item.title}</h3>
-              <p className="mt-2 text-base text-slate-600 leading-relaxed">{item.text}</p>
-              <button type="button" onClick={() => onNavigate(item.page)} className="link-more mt-4">
-                {item.action} <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
+        <div className="mt-5 md:mt-8 grid md:grid-cols-3 gap-3 md:gap-5">
+          {([
+            { title: 'Find your batchmates', text: 'Search by university, department and year, and send a request to connect.', action: 'Search graduates', page: 'alumni', scene: 'find' },
+            { title: 'Guide a junior', text: 'Say you are open to mentoring, and students can ask you about careers and study abroad.', action: 'Open mentoring', page: 'network', scene: 'guide' },
+            { title: 'See where a degree leads', text: 'Look at the jobs, companies and countries graduates of each department reached.', action: 'View careers', page: 'analytics', scene: 'lead' },
+          ] as const).map((item) => (
+            <button key={item.page} type="button" data-arrive onClick={() => onNavigate(item.page)} className={`do-card do-${item.scene} lit-edge`}>
+              <CardScene kind={item.scene} />
+              <span className="display block text-2xl font-bold leading-tight">{item.title}</span>
+              <span className="block mt-2 text-base leading-relaxed opacity-90">{item.text}</span>
+              <span className="do-go">{item.action} <ArrowRight className="w-5 h-5" /></span>
+            </button>
           ))}
         </div>
       </section>
