@@ -23,7 +23,7 @@ export async function thankInviter(profile: UserProfile) {
     message: `${profile.name.slice(0, 80)} joined from your invitation. Say hello.`,
     type: 'CONNECTION',
     read: false,
-    actionUrl: '/account?tab=network',
+    actionUrl: '/my-batch',
     createdAt: new Date().toISOString(),
   }).catch(() => undefined);
 }

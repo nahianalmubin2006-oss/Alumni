@@ -39,7 +39,7 @@ const PHONE_TABS = [
   { page: 'universities', label: 'Universities', icon: Landmark, also: ['universityDetail'] },
   { page: 'department', label: 'Departments', icon: BookOpen, also: ['departmentUniversities', 'departmentProfile', 'departmentBatch'] },
   { page: 'alumni', label: 'Alumni', icon: GraduationCap, also: ['alumniProfile', 'notableAlumni', 'analytics'] },
-  { page: 'network', label: 'Network', icon: Users, also: [] as string[] },
+  { page: 'network', label: 'Network', icon: Users, also: ['my-batch'] },
   { page: 'news', label: 'News', icon: Newspaper, also: ['newsDetail'] },
 ];
 

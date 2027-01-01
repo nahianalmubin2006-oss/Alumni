@@ -8,6 +8,7 @@ const TITLES: Record<string, string> = {
   notableAlumni: 'Well-known graduates',
   analytics: 'Careers of graduates',
   network: 'Network and mentors',
+  'my-batch': 'Your batch',
   news: 'Campus news',
   newsDetail: 'News',
   account: 'Your account',

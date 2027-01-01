@@ -54,7 +54,7 @@ const InviteDialog: React.FC<{ here: number; onClose: () => void }> = ({ here, o
 };
 
 /** The member's own batch as a row of seats. The empty ones are for people only they can bring. */
-export const BatchSeats: React.FC<{ onNavigate: Navigate; className?: string }> = ({ onNavigate, className = '' }) => {
+export const BatchSeats: React.FC<{ onNavigate: Navigate; className?: string; onMore?: () => void }> = ({ onNavigate, className = '', onMore }) => {
   const { userProfile } = useAuth();
   const { alumni } = useData();
   const [inviting, setInviting] = useState(false);
@@ -99,7 +99,10 @@ export const BatchSeats: React.FC<{ onNavigate: Navigate; className?: string }> 
       {rank.next && (
         <p className="mt-1 text-base opacity-85">{short} needs {rank.next.gap} more to draw level with {rank.next.name}.</p>
       )}
-      <button type="button" onClick={() => setInviting(true)} className="btn seats-invite mt-5"><Send className="w-4 h-4" /> Fill a seat</button>
+      <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
+        <button type="button" onClick={() => setInviting(true)} className="btn seats-invite"><Send className="w-4 h-4" /> Fill a seat</button>
+        {onMore && <button type="button" onClick={onMore} className="builder-skip">Your batch</button>}
+      </div>
       {inviting && <InviteDialog here={here} onClose={() => setInviting(false)} />}
     </section>
   );

@@ -1,9 +1,11 @@
 import React from 'react';
-import { ArrowRight, Check, X } from 'lucide-react';
+import { Check, LogOut } from 'lucide-react';
+import { BatchLink } from '../member/BatchLink';
+import type { EditPart } from './ProfileEditor';
+import { ProfileStory } from './ProfileStory';
 import { Face } from '../Face';
 import { AlumniRecord, UserProfile } from '../../types';
 
-export type EditSection = 'visuals' | 'academic' | 'career' | 'skills' | 'bio';
 type Navigate = (page: string, params?: Record<string, string>) => void;
 
 const Section: React.FC<{ title: string; onEdit?: () => void; children: React.ReactNode }> = ({ title, onEdit, children }) => (
@@ -20,36 +22,16 @@ const Section: React.FC<{ title: string; onEdit?: () => void; children: React.Re
   </section>
 );
 
-const Details: React.FC<{ rows: Array<[string, React.ReactNode]> }> = ({ rows }) => (
-  <dl className="divide-y divide-slate-100">
-    {rows.map(([label, value]) => (
-      <div key={label} className="grid sm:grid-cols-3 gap-x-4 gap-y-0.5 py-3 first:pt-0 last:pb-0">
-        <dt className="text-base text-slate-500">{label}</dt>
-        <dd className="sm:col-span-2 text-base font-semibold text-slate-900 break-words min-w-0">
-          {value || <span className="font-normal text-slate-400">Not added yet</span>}
-        </dd>
-      </div>
-    ))}
-  </dl>
-);
-
 const Toggle: React.FC<{ label: string; hint: string; checked: boolean; onChange: () => void }> = ({ label, hint, checked, onChange }) => (
   <button type="button" role="switch" aria-checked={checked} onClick={onChange} className="w-full flex items-center justify-between gap-4 text-left cursor-pointer">
     <span className="min-w-0">
-      <span className="block text-sm font-bold text-slate-900">{label}</span>
-      <span className="block text-sm text-slate-500 mt-0.5">{hint}</span>
+      <span className="block text-base font-bold text-slate-900">{label}</span>
+      <span className="block text-base text-slate-600 mt-0.5">{hint}</span>
     </span>
     <span className={`relative w-11 h-6 rounded-full shrink-0 transition-colors ${checked ? 'bg-blue-600' : 'bg-slate-300'}`}>
       <span className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-[#fff] shadow transition-transform ${checked ? 'translate-x-5' : ''}`} />
     </span>
   </button>
-);
-
-const externalUrl = (url: string) => (/^https?:\/\//i.test(url) ? url : `https://${url}`);
-const ExternalValue: React.FC<{ url: string }> = ({ url }) => (
-  <a href={externalUrl(url)} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline break-all">
-    {url.replace(/^https?:\/\/(www\.)?/i, '')}
-  </a>
 );
 
 const PersonRow: React.FC<{ person: AlumniRecord; onNavigate: Navigate }> = ({ person, onNavigate }) => (
@@ -76,167 +58,59 @@ const yearOf = (person: AlumniRecord) => String(person.graduationYear || person.
 
 interface OverviewProps {
   profile: UserProfile;
-  peers: AlumniRecord[];
-  skills: string[];
-  newSkill: string;
-  onNewSkillChange: (value: string) => void;
-  onAddSkill: () => void;
-  onRemoveSkill: (skill: string) => void;
   mentorshipOpen: boolean;
   onToggleMentorship: () => void;
   isPublic: boolean;
   onTogglePublic: () => void;
-  onEdit: (section: EditSection) => void;
+  onEdit: (part: EditPart) => void;
   onRequestVerification: () => void;
-  onShowBatchmates: () => void;
+  onLogout: () => void;
   onNavigate: Navigate;
 }
 
 export const ProfileOverview: React.FC<OverviewProps> = ({
-  profile,
-  peers,
-  skills,
-  newSkill,
-  onNewSkillChange,
-  onAddSkill,
-  onRemoveSkill,
-  mentorshipOpen,
-  onToggleMentorship,
-  isPublic,
-  onTogglePublic,
-  onEdit,
-  onRequestVerification,
-  onShowBatchmates,
-  onNavigate,
+  profile, mentorshipOpen, onToggleMentorship, isPublic, onTogglePublic, onEdit, onRequestVerification, onLogout, onNavigate,
 }) => {
   const isAlumni = profile.profileType === 'Alumni';
-  const batchYear = batchYearOf(profile);
-  const sameYear = peers.filter((p) => batchYear && yearOf(p) === batchYear);
-  const preview = (sameYear.length > 0 ? sameYear : peers).slice(0, 5);
-
   return (
-    <div className="grid lg:grid-cols-3 gap-5 items-start">
-      <div className="lg:col-span-2 space-y-5">
-        <Section title="About" onEdit={() => onEdit('bio')}>
-          {profile.bio?.trim() ? (
-            <p className="text-base text-slate-700 leading-relaxed whitespace-pre-line break-words">{profile.bio}</p>
-          ) : (
-            <p className="text-sm text-slate-500">
-              Two lines are enough: what you do now, and what you remember most from campus.
-            </p>
-          )}
-        </Section>
+    <div className="space-y-5">
+      <section className="card p-5 sm:p-8" aria-label="About you">
+        <ProfileStory
+          person={{
+            isStudent: !isAlumni, bio: profile.bio, university: profile.university, department: profile.department, degree: profile.degreeTitle,
+            year: isAlumni ? profile.graduationYear : profile.studentYear, jobRole: profile.jobRole, company: profile.company,
+            city: profile.city, country: profile.country, skills: profile.skills, linkedin: profile.linkedin, website: profile.portfolioUrl,
+          }}
+          onEdit={onEdit}
+          onNavigate={onNavigate}
+        />
+      </section>
 
-        <Section title="Work" onEdit={() => onEdit('career')}>
-          <Details
-            rows={[
-              ['Role', profile.jobRole],
-              ['Company', profile.company],
-              ['Location', [profile.city, profile.country].filter(Boolean).join(', ')],
-              ['LinkedIn', profile.linkedin && <ExternalValue url={profile.linkedin} />],
-              ...(profile.portfolioUrl ? [['Website', <ExternalValue url={profile.portfolioUrl} />] as [string, React.ReactNode]] : []),
-            ]}
-          />
-        </Section>
+      {profile.university && <BatchLink onOpen={() => onNavigate('my-batch')} />}
 
-        <Section title="Education" onEdit={() => onEdit('academic')}>
-          <Details
-            rows={[
-              ['University', profile.university],
-              ['Department', profile.department],
-              ['Degree', profile.degreeTitle || profile.educationLevel],
-              isAlumni ? ['Graduated', profile.graduationYear] : ['Current year', profile.studentYear],
-              ...(!isAlumni ? [['Expected graduation', profile.expectedGraduation] as [string, React.ReactNode]] : []),
-              ['Student ID', profile.studentId],
-            ]}
-          />
-        </Section>
-
-        <Section title="Skills">
-          {skills.length > 0 && (
-            <ul className="flex flex-wrap gap-2 mb-4">
-              {skills.map((skill) => (
-                <li key={skill} className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 rounded-xl bg-slate-100 text-sm font-semibold text-slate-800">
-                  {skill}
-                  <button type="button" onClick={() => onRemoveSkill(skill)} aria-label={`Remove ${skill}`} className="p-0.5 rounded text-slate-400 hover:text-rose-600 cursor-pointer">
-                    <X className="w-4 h-4" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              onAddSkill();
-            }}
-            className="flex gap-2"
-          >
-            <input
-              value={newSkill}
-              onChange={(e) => onNewSkillChange(e.target.value)}
-              maxLength={50}
-              aria-label="New skill"
-              placeholder="e.g. Data analysis"
-              className="account-input text-sm min-w-0"
-            />
-            <button type="submit" disabled={!newSkill.trim()} className="px-5 rounded-xl text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 transition cursor-pointer">
-              Add
-            </button>
-          </form>
-        </Section>
-      </div>
-
-      <div className="space-y-5">
-        {preview.length > 0 && (
-          <Section title={sameYear.length > 0 ? 'Your batch' : 'Your department'}>
-            <div className="space-y-1">
-              {preview.map((person) => (
-                <PersonRow key={person.id} person={person} onNavigate={onNavigate} />
-              ))}
+      <details className="card profile-settings">
+        <summary>Privacy and account</summary>
+        <div className="space-y-6 px-5 sm:px-8 pb-6">
+          <Toggle label="Show me in the directory" hint={isPublic ? 'Batchmates can find you.' : 'You are hidden from search.'} checked={isPublic} onChange={onTogglePublic} />
+          {isAlumni && <Toggle label="Open to mentoring" hint={mentorshipOpen ? 'Students can ask you for advice.' : 'Students cannot send requests.'} checked={mentorshipOpen} onChange={onToggleMentorship} />}
+          {isAlumni && (
+            <div>
+              <p className="text-base font-bold text-slate-900">Verified badge</p>
+              {profile.isVerifiedAlumni
+                ? <p className="flex items-start gap-2 text-base text-slate-600 mt-1"><Check className="w-5 h-5 text-emerald-600 shrink-0" /> An administrator has checked your degree.</p>
+                : <><p className="text-base text-slate-600 mt-1">Send a link to your certificate, and a badge appears next to your name.</p><button type="button" onClick={onRequestVerification} className="btn btn-secondary mt-3">Ask for the badge</button></>}
             </div>
-            <button type="button" onClick={onShowBatchmates} className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-blue-600 hover:underline cursor-pointer">
-              See all {peers.length} from your department <ArrowRight className="w-4 h-4" />
-            </button>
-          </Section>
-        )}
-
-        <Section title="Visibility">
-          <div className="space-y-5">
-            <Toggle
-              label="Show me in the directory"
-              hint={isPublic ? 'Batchmates can find you.' : 'You are hidden from search.'}
-              checked={isPublic}
-              onChange={onTogglePublic}
-            />
-            {isAlumni && (
-              <Toggle
-                label="Open to mentoring"
-                hint={mentorshipOpen ? 'Students can ask you for advice.' : 'Students cannot send requests.'}
-                checked={mentorshipOpen}
-                onChange={onToggleMentorship}
-              />
-            )}
+          )}
+          <div>
+            <p className="text-base font-bold text-slate-900">Only you see this</p>
+            <p className="text-base text-slate-600 mt-1 break-words">{[profile.email, profile.studentId && `student ID ${profile.studentId}`].filter(Boolean).join(', ')}</p>
           </div>
-        </Section>
-
-        {isAlumni && (
-          <Section title="Verified badge">
-            {profile.isVerifiedAlumni ? (
-              <p className="flex items-start gap-2 text-sm text-slate-700">
-                <Check className="w-5 h-5 text-emerald-600 shrink-0" /> Your degree has been checked by an administrator.
-              </p>
-            ) : (
-              <>
-                <p className="text-sm text-slate-500">Send a link to your certificate or transcript to get a badge next to your name.</p>
-                <button type="button" onClick={onRequestVerification} className="mt-3 w-full px-4 py-2.5 rounded-xl text-sm font-bold text-slate-700 border border-slate-200 hover:border-blue-400 hover:text-blue-700 transition cursor-pointer">
-                  Request verification
-                </button>
-              </>
-            )}
-          </Section>
-        )}
-      </div>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+            <button type="button" onClick={onLogout} className="btn btn-secondary"><LogOut className="w-4 h-4" /> Log out</button>
+            <button type="button" onClick={() => onNavigate('alumniProfile', { id: profile.uid || profile.id, name: profile.name })} className="link-more">See your profile as others do</button>
+          </div>
+        </div>
+      </details>
     </div>
   );
 };

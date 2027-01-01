@@ -27,7 +27,7 @@ test('only people who joined take a seat', () => {
   assert.equal(nextGoal(1), 3);
   assert.equal(nextGoal(3), 5);
   assert.equal(placeTaken([], me), 'First of the class of 2012');
-  assert.equal(placeTaken(alumni, me), 'Number 3 from Civil Engineering, BUET');
+  assert.equal(placeTaken(alumni, me), 'Number 3 from the department');
   const rank = standing([...alumni, ...['d', 'e', 'f'].map((x) => person(`${x}-444444`, { university: 'University of Dhaka' }))], BUET);
   assert.deepEqual([rank.count, rank.place, rank.next], [2, 2, { name: 'DU', gap: 1 }]);
 });

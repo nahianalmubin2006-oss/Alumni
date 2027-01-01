@@ -1,7 +1,8 @@
 import { CampusCover } from '../member/CampusCover';
 import { MemberBadge } from '../MemberBadge';
 import React, { useState } from 'react';
-import { BadgeCheck, Camera, Check, ExternalLink, GraduationCap, LogOut, MapPin, Palette, Pencil, Share2, Sparkle, X } from 'lucide-react';
+import { Camera, Check, Palette, Pencil, Share2, Sparkle, X } from 'lucide-react';
+import { getUniversityInfo } from '../../data/universityInfo';
 import { UserProfile } from '../../types';
 
 export interface CoverTheme {
@@ -22,7 +23,6 @@ interface ProfileHeaderProps {
   activeTheme: CoverTheme;
   onSelectTheme: (id: CoverTheme['id']) => void;
   onEdit: () => void;
-  onLogout: () => void;
   onNavigate: (page: string, params?: Record<string, string>) => void;
 }
 
@@ -39,7 +39,6 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   activeTheme,
   onSelectTheme,
   onEdit,
-  onLogout,
   onNavigate,
 }) => {
   const [shareState, setShareState] = useState<'idle' | 'copied' | 'failed'>('idle');
@@ -49,7 +48,6 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   const publicParams = { id: profile.uid || profile.id, name: profile.name };
   const initials = (profile.name || 'U').split(' ').filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
   const headline = [profile.jobRole, profile.company].filter(Boolean).join(' at ');
-  const place = [profile.city, profile.country].filter(Boolean).join(', ');
 
   const handleShare = async () => {
     const url = `${window.location.origin}/alumni/view?${new URLSearchParams(publicParams)}`;
@@ -103,7 +101,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
         </div>
       )}
 
-      <div className="px-5 sm:px-8 pb-6 sm:pb-7">
+      <div className="relative px-5 sm:px-8 pb-5 sm:pb-7">
         <div className="flex flex-col sm:flex-row sm:items-start gap-x-6">
           <div className="relative w-28 h-28 sm:w-36 sm:h-36 -mt-12 sm:-mt-16 shrink-0">
             <div className="profile-avatar-ring avatar w-full h-full rounded-3xl overflow-hidden flex items-center justify-center text-4xl font-black">
@@ -141,38 +139,13 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
               <span className="break-words min-w-0">{profile.name}</span>
               {(isAlumni || profile.profileType === 'Student') && <MemberBadge type={profile.profileType} verified={profile.isVerifiedAlumni} />}
             </h1>
-            {headline ? (
-              <p className="text-base sm:text-lg text-slate-700 mt-1">{headline}</p>
-            ) : (
-              <button type="button" onClick={onEdit} className="text-base font-semibold text-blue-600 hover:underline mt-1 cursor-pointer">
-                {isAlumni ? 'Add where you work now' : 'Add what you are working on'}
-              </button>
-            )}
-            <div className="mt-3 flex flex-col sm:flex-row sm:flex-wrap gap-x-5 gap-y-1.5 text-sm text-slate-500">
-              {profile.university && (
-                <button
-                  type="button"
-                  onClick={() => onNavigate('universityDetail', { name: profile.university || '' })}
-                  className="inline-flex items-start gap-1.5 text-left hover:text-blue-700 cursor-pointer"
-                >
-                  <GraduationCap className="w-4 h-4 mt-0.5 shrink-0" />
-                  <span>
-                    {[profile.department, profile.university].filter(Boolean).join(', ')}
-                    {isAlumni && profile.graduationYear ? ` · Class of ${profile.graduationYear}` : ''}
-                    {!isAlumni && profile.studentYear ? ` · ${profile.studentYear}` : ''}
-                  </span>
-                </button>
-              )}
-              {place && (
-                <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="w-4 h-4 shrink-0" /> {place}
-                </span>
-              )}
-            </div>
+            <p className="text-base sm:text-lg text-slate-600 mt-1.5">
+              {headline || [profile.department, getUniversityInfo(profile.university)?.short || profile.university].filter(Boolean).join(', ')}
+            </p>
           </div>
         </div>
 
-        <div className="profile-actions grid grid-cols-2 sm:flex sm:flex-wrap gap-2.5 mt-6">
+        <div className="profile-actions grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2.5 mt-5">
           <button
             type="button"
             onClick={onEdit}
@@ -183,16 +156,6 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
           <button type="button" onClick={handleShare} className={secondaryButton} aria-live="polite">
             {shareState === 'copied' ? <Check className="w-4 h-4 text-emerald-600" /> : <Share2 className="w-4 h-4" />}
             {shareState === 'copied' ? 'Link copied' : shareState === 'failed' ? 'Copy failed' : 'Share'}
-          </button>
-          <button type="button" onClick={() => onNavigate('alumniProfile', publicParams)} className={secondaryButton}>
-            <ExternalLink className="w-4 h-4" /> Public view
-          </button>
-          <button
-            type="button"
-            onClick={onLogout}
-            className="sm:ml-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-slate-500 hover:text-rose-700 hover:bg-rose-50 transition cursor-pointer"
-          >
-            <LogOut className="w-4 h-4" /> Log out
           </button>
         </div>
       </div>

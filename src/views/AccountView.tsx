@@ -1,76 +1,46 @@
 import React, { useEffect, useState } from 'react';
 import { HAS_SERVER } from '../hosting';
 import { shrinkImage } from '../utils/shrinkImage';
-import { useAuth, SUPER_ADMIN_EMAIL } from '../context/AuthContext';
+import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
 import { SearchSelect } from '../components/SearchSelect';
-import { ALL_DIRECTORY_UNIVERSITIES, RAW_DEPARTMENT_CATALOG, getUniversityLogo, universityInitials } from '../data/initialData';
+import { ALL_DIRECTORY_UNIVERSITIES, RAW_DEPARTMENT_CATALOG } from '../data/initialData';
 import { ProfileType, PostReactionType } from '../types';
 import { DigitalIDCard } from '../components/DigitalIDCard';
 import oxfordGothicBanner from '../assets/images/campus_oxford_gothic_1791743675787.jpg';
 import techQuadBanner from '../assets/images/campus_tech_quad_1791743699365.jpg';
-import goldCrestMedallion from '../assets/images/academic_crest_gold_1791743732343.jpg';
 import emeraldHeritageBanner from '../assets/images/campus_heritage_emerald_1791744473729.jpg';
 import crimsonQuadBanner from '../assets/images/campus_crimson_quad_1791744501154.jpg';
 import nightSapphireBanner from '../assets/images/campus_night_sapphire_1791744524534.jpg';
 import {
   Image as ImageIcon,
-  Heart,
-  ThumbsUp,
-  Sparkles,
   Send,
   Trash2,
-  Camera,
-  Building2,
-  Users,
   GraduationCap,
-  MapPin,
-  Briefcase,
   ExternalLink,
-  Globe,
   CheckCircle2,
   MessageSquare,
-  Plus,
   X,
   Upload,
   Link2,
   ArrowLeft,
   ArrowRight,
   ShieldCheck,
-  Database,
-  KeyRound,
   Eye,
   EyeOff,
   Check,
-  Copy,
-  Lock,
-  UserCheck,
-  AlertCircle,
   RefreshCw,
-  FileText,
   BadgeCheck,
   Award,
-  BookOpen,
-  Share2,
   QrCode,
-  Download,
-  Compass,
-  Printer,
-  CreditCard,
-  Palette,
-  Sliders,
-  Layers,
-  Flame,
 } from 'lucide-react';
 
 import { ProfileHeader } from '../components/profile/ProfileHeader';
-import { BatchSeats } from '../components/member/BatchSeats';
-import { CampusFacts } from '../components/member/CampusFacts';
-import { ProfileBuilder } from '../components/member/ProfileBuilder';
+import { ProfileEditor, type EditPart } from '../components/profile/ProfileEditor';
 import { placeTaken } from '../member/belonging';
 import { rememberInviter, thankInviter } from '../member/invited';
 import { Face } from '../components/Face';
-import { ProfileBatchmates, ProfileOverview } from '../components/profile/ProfileSections';
+import { ProfileOverview } from '../components/profile/ProfileSections';
 
 interface AccountViewProps {
   onNavigate: (page: string, params?: Record<string, string>) => void;
@@ -103,14 +73,11 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
     createPost,
     reactToPost,
     deletePost,
-    toggleFollowUniversity,
-    isFollowingUniversity,
-    universities,
     platformSettings,
   } = useData();
 
   // Mode: 'signedOut', 'login', 'signupChoice', 'signupStudent', 'signupAlumni', 'edit', 'forgot'
-  const [viewState, setViewState] = useState<'default' | 'login' | 'choice' | 'form' | 'edit' | 'forgot'>('default');
+  const [viewState, setViewState] = useState<'default' | 'login' | 'choice' | 'form' | 'forgot'>('default');
   
   // High-level segmented authentication mode for logged-out interface
   const [authMode, setAuthMode] = useState<'login' | 'signup' | 'wizard' | 'forgot'>('login');
@@ -125,8 +92,6 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
   const [termsAccepted, setTermsAccepted] = useState(true);
 
   // Filter searches
-  const [uniSearch, setUniSearch] = useState('');
-  const [deptSearch, setDeptSearch] = useState('');
 
   const [profileType, setProfileType] = useState<ProfileType | ''>('');
   const [photoUrl, setPhotoUrl] = useState('');
@@ -181,11 +146,13 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
     }
     if (pageParams?.tab) {
       const tab = pageParams.tab.toLowerCase();
-      if (
+      if (tab === 'network') {
+        // Batchmates have their own page now; older links still point here.
+        onNavigate('my-batch');
+      } else if (
         tab === 'overview' ||
         tab === 'academic' ||
         tab === 'skills' ||
-        tab === 'network' ||
         tab === 'posts' ||
         tab === 'digitalid'
       ) {
@@ -195,7 +162,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
       } else if (tab === 'idcard') {
         setProfileTab('digitalid');
       } else if (tab === 'followed' || tab === 'peers') {
-        setProfileTab('network');
+        onNavigate('my-batch');
       }
     }
   }, [pageParams]);
@@ -209,13 +176,9 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
   const [coverTheme, setCoverTheme] = useState<'campus' | 'classic' | 'modern' | 'sapphire' | 'emerald' | 'royal' | 'midnight' | 'crimson' | 'aurora' | 'cyber'>('campus');
   const [mentorshipOpen, setMentorshipOpen] = useState(true);
   const [publicDirectoryVisible, setPublicDirectoryVisible] = useState(true);
-  const [skills, setSkills] = useState<string[]>([]);
-  const [newSkillInput, setNewSkillInput] = useState('');
   const [copiedDossier, setCopiedDossier] = useState(false);
   const [idCardFlipped, setIdCardFlipped] = useState(false);
-  const [degreeTitle, setDegreeTitle] = useState('');
-  const [portfolioUrl, setPortfolioUrl] = useState('');
-  const [editTab, setEditTab] = useState<'visuals' | 'academic' | 'career' | 'skills' | 'bio'>('visuals');
+  const [editPart, setEditPart] = useState<EditPart | 'all' | null>(null);
 
   // Post creation states
   const [newPostContent, setNewPostContent] = useState('');
@@ -277,9 +240,6 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
       setCoverTheme(userProfile.coverTheme || 'campus');
       setMentorshipOpen(userProfile.mentorshipOpen !== false);
       setPublicDirectoryVisible(userProfile.publicDirectoryVisible !== false);
-      setSkills(Array.isArray(userProfile.skills) ? userProfile.skills : []);
-      setDegreeTitle(userProfile.degreeTitle || '');
-      setPortfolioUrl(userProfile.portfolioUrl || '');
 
       const currentUni = userProfile.university || '';
       const currentDept = userProfile.department || '';
@@ -409,23 +369,6 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
 
   const currentCoverTheme = COVER_THEMES.find((t) => t.id === coverTheme) || COVER_THEMES[0];
 
-  const cohortPeers = React.useMemo(() => {
-    if (!userProfile?.university) return [];
-    const myUni = userProfile.university.toLowerCase().trim();
-    const departmentKey = (value?: string) => (value || '').toLowerCase().replace(/&/g, 'and').replace(/\s+/g, ' ').trim();
-    const myDept = departmentKey(userProfile.department);
-    const myUid = currentUser?.uid || userProfile.id;
-    return alumni.filter((record) => {
-      const recUid = record.userId || record.id;
-      if (recUid === myUid) return false;
-      const rUni = (record.university || '').toLowerCase().trim();
-      const rDept = departmentKey(record.department);
-      if (rUni !== myUni) return false;
-      if (myDept && rDept && rDept !== myDept) return false;
-      return true;
-    });
-  }, [alumni, userProfile, currentUser]);
-
   // Older links use tab names that have since been merged.
   const activeProfileTab =
     profileTab === 'academic' || profileTab === 'skills' || profileTab === 'dossier'
@@ -451,10 +394,17 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
   }, [inviter?.id]);
 
   useEffect(() => {
-    if (userProfile) void thankInviter(userProfile);
+    if (!userProfile) return;
+    void thankInviter(userProfile);
+    // Someone who has just joined is shown their batch first. After that the profile is simply theirs.
+    const isNew = Date.now() - new Date(userProfile.createdAt).getTime() < 2 * 60 * 1000;
+    if (isNew && userProfile.university && sessionStorage.getItem('welcomed') !== userProfile.uid) {
+      sessionStorage.setItem('welcomed', userProfile.uid);
+      onNavigate('my-batch', { welcome: '1' });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userProfile]);
 
-  const isAlumni = userProfile?.profileType === 'Alumni';
 
   const handleToggleMentorship = async () => {
     const nextVal = !mentorshipOpen;
@@ -490,31 +440,6 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
       setTimeout(() => setSuccessMsg(''), 2500);
     } catch (e: any) {
       setErrorMsg('Could not update cover theme.');
-    }
-  };
-
-  const handleAddSkill = async () => {
-    const trimmed = newSkillInput.trim();
-    if (!trimmed || skills.includes(trimmed)) return;
-    const nextSkills = [...skills, trimmed];
-    setSkills(nextSkills);
-    setNewSkillInput('');
-    try {
-      await updateProfileData({ skills: nextSkills });
-    } catch (e) {
-      setSkills(skills);
-      setErrorMsg('Could not save your skills. Please try again.');
-    }
-  };
-
-  const handleRemoveSkill = async (skillToRemove: string) => {
-    const nextSkills = skills.filter((s) => s !== skillToRemove);
-    setSkills(nextSkills);
-    try {
-      await updateProfileData({ skills: nextSkills });
-    } catch (e) {
-      setSkills(skills);
-      setErrorMsg('Could not save your skills. Please try again.');
     }
   };
 
@@ -591,57 +516,6 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
     } finally {
       setIsUploadingPhoto(false);
     }
-  };
-
-  // Pre-fill for edit mode with optional deep-link tab
-  const enterEditMode = (targetTab: 'visuals' | 'academic' | 'career' | 'skills' | 'bio' = 'visuals') => {
-    if (!userProfile) return;
-    setErrorMsg('');
-    setSuccessMsg('');
-    setName(userProfile.name || '');
-    setProfileType(userProfile.profileType || '');
-    setPhotoUrl(userProfile.photoUrl || '');
-    const currentUni = userProfile.university || '';
-    const currentDept = userProfile.department || '';
-
-    const hasUniInList = ALL_DIRECTORY_UNIVERSITIES.some((u) => u.name === currentUni);
-    const hasDeptInList = RAW_DEPARTMENT_CATALOG.some((d) => d.name === currentDept);
-
-    if (currentUni && !hasUniInList) {
-      setUniversity('OTHER');
-      setCustomUniversity(currentUni);
-    } else {
-      setUniversity(currentUni);
-      setCustomUniversity('');
-    }
-
-    if (currentDept && !hasDeptInList) {
-      setDepartment('OTHER');
-      setCustomDepartment(currentDept);
-    } else {
-      setDepartment(currentDept);
-      setCustomDepartment('');
-    }
-
-    setStudentId(userProfile.studentId || '');
-    setEducationLevel(userProfile.educationLevel || 'Undergraduate');
-    setStudentYear(userProfile.studentYear || '');
-    setExpectedGraduation(userProfile.expectedGraduation || '');
-    setGraduationYear(userProfile.graduationYear || '');
-    setJobRole(userProfile.jobRole || '');
-    setCompany(userProfile.company || '');
-    setCountry(userProfile.country || '');
-    setCity(userProfile.city || '');
-    setBio(userProfile.bio || '');
-    setLinkedin(userProfile.linkedin || '');
-    setDegreeTitle(userProfile.degreeTitle || '');
-    setPortfolioUrl(userProfile.portfolioUrl || '');
-    setCoverTheme(userProfile.coverTheme || 'campus');
-    setMentorshipOpen(userProfile.mentorshipOpen !== false);
-    setPublicDirectoryVisible(userProfile.publicDirectoryVisible !== false);
-    setSkills(Array.isArray(userProfile.skills) ? userProfile.skills : []);
-    setEditTab(targetTab);
-    setViewState('edit');
   };
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -776,47 +650,6 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
     await executeAccountRegistration(false);
   };
 
-  const handleSaveEdit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-
-    const finalUniversity = (university === 'OTHER' ? customUniversity : university).trim();
-    const finalDepartment = (department === 'OTHER' ? customDepartment : department).trim();
-
-    try {
-      await updateProfileData({
-        name,
-        profileType: profileType || userProfile?.profileType,
-        photoUrl,
-        university: finalUniversity,
-        department: finalDepartment,
-        studentId,
-        educationLevel,
-        studentYear,
-        expectedGraduation,
-        graduationYear,
-        jobRole,
-        company,
-        country,
-        city,
-        bio,
-        linkedin,
-        degreeTitle,
-        portfolioUrl,
-        coverTheme,
-        skills,
-        mentorshipOpen,
-        publicDirectoryVisible,
-      });
-      setSuccessMsg('Profile updated successfully!');
-      setViewState('default');
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to update profile.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleQuickCompleteProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     const finalUniversity = (university === 'OTHER' ? customUniversity : university).trim();
@@ -939,7 +772,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
       )}
 
       {/* 1. Logged In View */}
-      {currentUser && userProfile && viewState !== 'edit' && (
+      {currentUser && userProfile && (
         <div className="space-y-5">
           <ProfileHeader
             profile={userProfile}
@@ -950,29 +783,9 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
             themes={COVER_THEMES}
             activeTheme={currentCoverTheme}
             onSelectTheme={handleSelectCoverTheme}
-            onEdit={() => enterEditMode(userProfile.jobRole ? 'visuals' : 'career')}
-            onLogout={logout}
+            onEdit={() => setEditPart('all')}
             onNavigate={onNavigate}
           />
-
-              {!currentUser.emailVerified && (
-                <div className="p-5 rounded-2xl border border-amber-200 bg-amber-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <p className="text-sm text-amber-900">
-                    <b>Confirm your email address.</b> We sent a link to {currentUser.email}. Open it, then reload this page.
-                  </p>
-                  <button
-                    type="button"
-                    className="btn btn-secondary shrink-0"
-                    onClick={() =>
-                      sendVerificationEmail()
-                        .then(() => setSuccessMsg('We sent the link again. Look in your spam folder too.'))
-                        .catch(() => setErrorMsg('Could not send the link right now. Please wait a few minutes.'))
-                    }
-                  >
-                    Send again
-                  </button>
-                </div>
-              )}
 
               {/* Status and Institutional Affiliation Setup (if not complete) */}
               {(!userProfile.university || userProfile.university === '') && (
@@ -1090,18 +903,9 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                 </div>
               )}
 
-          <ProfileBuilder />
-          {userProfile.university && (
-            <div className="grid lg:grid-cols-2 gap-5 items-start">
-              <BatchSeats onNavigate={onNavigate} />
-              <CampusFacts history />
-            </div>
-          )}
-
           <nav aria-label="Profile sections" className="card p-1.5 sm:sticky sm:top-20 z-30 flex gap-1 overflow-x-auto">
             {([
               { id: 'overview', label: 'About', count: 0 },
-              { id: 'network', label: 'Batchmates', count: cohortPeers.length },
               { id: 'posts', label: 'Posts', count: posts.length },
               { id: 'digitalid', label: 'ID card', count: 0 },
             ] as const).map((tab) => (
@@ -1121,31 +925,36 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
           {activeProfileTab === 'overview' && (
             <ProfileOverview
               profile={userProfile}
-              peers={cohortPeers}
-              skills={skills}
-              newSkill={newSkillInput}
-              onNewSkillChange={setNewSkillInput}
-              onAddSkill={handleAddSkill}
-              onRemoveSkill={handleRemoveSkill}
               mentorshipOpen={mentorshipOpen}
               onToggleMentorship={handleToggleMentorship}
               isPublic={publicDirectoryVisible}
               onTogglePublic={handleToggleDirectoryVisibility}
-              onEdit={enterEditMode}
+              onEdit={setEditPart}
               onRequestVerification={() => setVerificationModalOpen(true)}
-              onShowBatchmates={() => setProfileTab('network')}
+              onLogout={logout}
               onNavigate={onNavigate}
             />
           )}
 
-          {activeProfileTab === 'network' && (
-            <ProfileBatchmates
-              profile={userProfile}
-              peers={cohortPeers}
-              onToggleFollow={toggleFollowUniversity}
-              onNavigate={onNavigate}
-            />
-          )}
+          {activeProfileTab === 'overview' && !currentUser.emailVerified && (
+                <div className="p-5 rounded-2xl border border-amber-200 bg-amber-50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <p className="text-sm text-amber-900">
+                    <b>Confirm your email address.</b> We sent a link to {currentUser.email}. Open it, then reload this page.
+                  </p>
+                  <button
+                    type="button"
+                    className="btn btn-secondary shrink-0"
+                    onClick={() =>
+                      sendVerificationEmail()
+                        .then(() => setSuccessMsg('We sent the link again. Look in your spam folder too.'))
+                        .catch(() => setErrorMsg('Could not send the link right now. Please wait a few minutes.'))
+                    }
+                  >
+                    Send again
+                  </button>
+                </div>
+              )}
+
 
           {/* TAB: INTERACTIVE DIGITAL CAMPUS PASS (SMART CARD) */}
           {activeProfileTab === 'digitalid' && (
@@ -1598,7 +1407,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
       {/* ========================================================= */}
       {/* 2. LOGGED OUT AUTHENTICATION & ACCOUNT OPENING SYSTEM     */}
       {/* ========================================================= */}
-      {!currentUser && viewState !== 'edit' && (
+      {!currentUser && (
         <div className="mt-6 space-y-8">
           {/* Top Segmented Navigation Switcher */}
           <div className="flex justify-center">
@@ -2577,639 +2386,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
         </div>
       )}
 
-      {/* 6. Edit Profile Form - Executive Tabbed Studio */}
-      {currentUser && viewState === 'edit' && (
-        <div className="max-w-4xl mx-auto mt-8">
-          <div className="card p-6 sm:p-9 shadow-2xl border-soft rounded-3xl bg-white">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-soft">
-              <div>
-                <div className="flex items-center gap-2 text-xs font-bold text-blue-600 uppercase tracking-widest">
-                  <Sliders className="w-3.5 h-3.5 text-blue-600" />
-                  <span>Your profile</span>
-                </div>
-                <h2 className="text-2xl sm:text-3xl font-black navy mt-1 tracking-tight">Edit profile</h2>
-                <p className="text-xs text-slate-500 mt-1">
-                  Change what batchmates see about you.
-                </p>
-              </div>
-              <div className="flex items-center gap-2 self-start sm:self-auto">
-                <button
-                  type="button"
-                  onClick={() => setViewState('default')}
-                  className="px-4 py-2 border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-bold text-slate-600 transition cursor-pointer"
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-
-            {/* Segmented Sub-Tab Switcher */}
-            <div className="flex items-center gap-1.5 p-1.5 bg-slate-100/90 rounded-2xl mt-5 mb-6 overflow-x-auto text-xs">
-              <button
-                type="button"
-                onClick={() => setEditTab('visuals')}
-                className={`px-4 py-2 rounded-xl font-bold transition flex items-center gap-2 shrink-0 cursor-pointer ${
-                  editTab === 'visuals' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Palette className="w-3.5 h-3.5" />
-                <span>Photo & cover</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setEditTab('academic')}
-                className={`px-4 py-2 rounded-xl font-bold transition flex items-center gap-2 shrink-0 cursor-pointer ${
-                  editTab === 'academic' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <GraduationCap className="w-3.5 h-3.5" />
-                <span>Education</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setEditTab('career')}
-                className={`px-4 py-2 rounded-xl font-bold transition flex items-center gap-2 shrink-0 cursor-pointer ${
-                  editTab === 'career' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Briefcase className="w-3.5 h-3.5" />
-                <span>Work & links</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setEditTab('skills')}
-                className={`px-4 py-2 rounded-xl font-bold transition flex items-center gap-2 shrink-0 cursor-pointer ${
-                  editTab === 'skills' || editTab === 'bio' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Bio & skills</span>
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveEdit} className="space-y-6">
-              {/* TAB 1: VISUALS, AVATAR & CAMPUS THEMES */}
-              {editTab === 'visuals' && (
-                <div className="space-y-6 animate-in fade-in duration-150">
-                  {/* Avatar Section */}
-                  <div className="rounded-2xl border border-blue-100 bg-linear-to-br from-blue-50/70 via-indigo-50/30 to-white p-5">
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-5">
-                      <div className="relative group shrink-0 self-start sm:self-auto">
-                        <div className="w-24 h-24 rounded-2xl overflow-hidden border-2 border-white shadow-xl bg-white flex items-center justify-center text-2xl font-black text-blue-700">
-                          {isUploadingPhoto ? (
-                            <div className="flex flex-col items-center gap-1 text-xs text-blue-600">
-                              <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
-                              <span>Saving...</span>
-                            </div>
-                          ) : photoUrl || defaultProfilePictures[0]?.url ? (
-                            <img
-                              src={photoUrl || defaultProfilePictures[0]?.url || ''}
-                              alt="Profile preview"
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            name.split(' ').map((p) => p[0]).join('').slice(0, 2) || 'U'
-                          )}
-                        </div>
-                        <label
-                          className="absolute -bottom-2 -right-2 p-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-lg cursor-pointer transition flex items-center justify-center border-2 border-white"
-                          title="Upload image"
-                        >
-                          <Camera className="w-4 h-4" />
-                          <input
-                            type="file"
-                            accept="image/jpeg,image/png,image/webp,image/gif"
-                            className="hidden"
-                            disabled={isUploadingPhoto}
-                            onChange={async (event) => {
-                              const file = event.target.files?.[0];
-                              event.target.value = '';
-                              if (!file) return;
-                              await handleUploadProfilePhoto(file);
-                            }}
-                          />
-                        </label>
-                      </div>
-
-                      <div className="min-w-0 flex-1 space-y-2">
-                        <div>
-                          <h3 className="text-sm font-black text-slate-800">Profile Portrait & Persona</h3>
-                          <p className="text-xs text-slate-500 mt-0.5">
-                            Upload a personal photograph or select one of the university platform defaults below.
-                          </p>
-                        </div>
-
-                        {photoUrl && (
-                          <button
-                            type="button"
-                            onClick={() => setPhotoUrl('')}
-                            className="text-xs font-bold text-rose-600 hover:text-rose-700 hover:underline cursor-pointer"
-                          >
-                            Remove selected picture
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Presets Grid */}
-                    {defaultProfilePictures.length > 0 && (
-                      <div className="mt-5 pt-4 border-t border-blue-100/80">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block mb-2.5">
-                          Instant Academic Avatars:
-                        </span>
-                        <div className="flex flex-wrap gap-2.5">
-                          {defaultProfilePictures.map((picture) => (
-                            <button
-                              key={picture.id}
-                              type="button"
-                              onClick={() => {
-                                setPhotoUrl(picture.url);
-                                setErrorMsg('');
-                              }}
-                              className={`p-1 rounded-2xl border transition cursor-pointer flex items-center gap-2 ${
-                                photoUrl === picture.url
-                                  ? 'border-blue-600 bg-white ring-2 ring-blue-300 shadow-xs'
-                                  : 'border-slate-200 bg-white hover:border-blue-300'
-                              }`}
-                              title={`Use ${picture.name}`}
-                            >
-                              <img src={picture.url} alt={picture.name} className="w-10 h-10 object-cover rounded-xl" />
-                              <span className="text-xs font-bold text-slate-700 pr-2">{picture.name}</span>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Campus Cover Theme Gallery */}
-                  <div>
-                    <div className="flex items-center justify-between mb-3">
-                      <div>
-                        <b className="text-sm font-black navy block">Campus Cover Banner Aesthetic</b>
-                        <p className="text-xs text-slate-500 mt-0.5">Choose your background architectural backdrop</p>
-                      </div>
-                      <span className="text-xs font-bold px-3 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-full">
-                        Theme: {currentCoverTheme.name.split(' ')[0]}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                      {COVER_THEMES.map((theme) => (
-                        <button
-                          key={theme.id}
-                          type="button"
-                          onClick={() => setCoverTheme(theme.id)}
-                          className={`text-left p-3 rounded-2xl border transition cursor-pointer flex flex-col justify-between group ${
-                            coverTheme === theme.id
-                              ? 'border-amber-400 bg-amber-50/40 ring-2 ring-amber-400/50 shadow-md'
-                              : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-xs'
-                          }`}
-                        >
-                          <div className="h-20 w-full rounded-xl overflow-hidden relative mb-2 bg-slate-900 border border-black/10">
-                            {theme.imageUrl ? (
-                              <img
-                                src={theme.imageUrl}
-                                alt=""
-                                className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
-                              />
-                            ) : (
-                              <div className={`w-full h-full bg-gradient-to-br ${theme.gradient}`} />
-                            )}
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-                            <span className="absolute bottom-1.5 left-2 text-[10px] font-bold text-white px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-xs border border-white/20">
-                              {theme.id.toUpperCase()}
-                            </span>
-                            {coverTheme === theme.id && (
-                              <span className="absolute top-2 right-2 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-md">
-                                <Check className="w-3 h-3" />
-                              </span>
-                            )}
-                          </div>
-                          <div>
-                            <b className="text-xs navy font-black block leading-tight">{theme.name}</b>
-                            <p className="text-[10px] text-slate-500 line-clamp-1 mt-0.5">{theme.desc}</p>
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Privacy & Discovery Toggles */}
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
-                    <b className="text-xs font-black navy uppercase tracking-wider block">Network Discovery Preferences</b>
-                    <div className="grid sm:grid-cols-2 gap-3 text-xs">
-                      <label className="flex items-center gap-3 p-3 rounded-xl bg-white border border-slate-200 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={publicDirectoryVisible}
-                          onChange={(e) => setPublicDirectoryVisible(e.target.checked)}
-                          className="rounded text-blue-600"
-                        />
-                        <div>
-                          <b className="navy block">Show Profile in Public Directory</b>
-                          <span className="text-[11px] text-slate-500">Allow students & faculty to discover you</span>
-                        </div>
-                      </label>
-
-                      <label className="flex items-center gap-3 p-3 rounded-xl bg-white border border-slate-200 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={mentorshipOpen}
-                          onChange={(e) => setMentorshipOpen(e.target.checked)}
-                          className="rounded text-blue-600"
-                        />
-                        <div>
-                          <b className="navy block">Open for Student Mentorship</b>
-                          <span className="text-[11px] text-slate-500">Show mentorship badge on your profile</span>
-                        </div>
-                      </label>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 2: ACADEMIC CREDENTIALS */}
-              {editTab === 'academic' && (
-                <div className="space-y-4 animate-in fade-in duration-150">
-                  <div className="grid sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="field-label block mb-1">Full Legal / Scholar Name *</label>
-                      <input
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        required
-                        className="account-input"
-                        placeholder="Your full name"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="field-label block mb-1">Are you still studying? *</label>
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          aria-pressed={profileType === 'Student'}
-                          onClick={() => setProfileType('Student')}
-                          className={`py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                            profileType === 'Student'
-                              ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                              : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                          }`}
-                        >
-                          Current Student
-                        </button>
-                        <button
-                          type="button"
-                          aria-pressed={profileType === 'Alumni'}
-                          onClick={() => setProfileType('Alumni')}
-                          className={`py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                            profileType === 'Alumni'
-                              ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-                              : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-                          }`}
-                        >
-                          Graduated Alumni
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="grid sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="field-label block mb-1">University *</label>
-                      <SearchSelect kind="university" label="University" value={university} options={UNIVERSITY_NAMES} onChange={setUniversity} onOther={(typed) => { setUniversity('OTHER'); setCustomUniversity(typed); }} required />
-                      {university === 'OTHER' && (
-                        <input
-                          value={customUniversity}
-                          onChange={(e) => setCustomUniversity(e.target.value)}
-                          required
-                          className="account-input mt-2"
-                          placeholder="Enter your exact University name"
-                        />
-                      )}
-                    </div>
-
-                    <div>
-                      <label className="field-label block mb-1">Faculty / Department *</label>
-                      <SearchSelect kind="department" label="Department" value={department} options={DEPARTMENT_NAMES} onChange={setDepartment} onOther={(typed) => { setDepartment('OTHER'); setCustomDepartment(typed); }} required />
-                      {department === 'OTHER' && (
-                        <input
-                          value={customDepartment}
-                          onChange={(e) => setCustomDepartment(e.target.value)}
-                          required
-                          className="account-input mt-2"
-                          placeholder="Enter your exact Department name"
-                        />
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="grid sm:grid-cols-3 gap-4">
-                    <div>
-                      <label className="field-label block mb-1">Degree Program Level *</label>
-                      <select
-                        value={educationLevel}
-                        onChange={(e) => setEducationLevel(e.target.value)}
-                        className="account-input bg-white cursor-pointer"
-                      >
-                        <option value="Undergraduate">Bachelor's / Undergraduate</option>
-                        <option value="Master's">Master's / Postgraduate</option>
-                        <option value="PhD">PhD / Doctorate</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="field-label block mb-1">Degree Specialization Title</label>
-                      <input
-                        value={degreeTitle}
-                        onChange={(e) => setDegreeTitle(e.target.value)}
-                        className="account-input"
-                        placeholder="e.g. B.Sc. in Computer Science"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="field-label block mb-1">Student ID / Roll Registration</label>
-                      <input
-                        value={studentId}
-                        onChange={(e) => setStudentId(e.target.value)}
-                        className="account-input font-mono"
-                        placeholder="e.g. 230204101"
-                      />
-                    </div>
-                  </div>
-
-                  {profileType === 'Student' ? (
-                    <div className="grid sm:grid-cols-2 gap-4">
-                      <div>
-                        <label className="field-label block mb-1">Current Year / Semester</label>
-                        <input
-                          value={studentYear}
-                          onChange={(e) => setStudentYear(e.target.value)}
-                          className="account-input"
-                          placeholder="e.g. 3rd Year, 5th Semester"
-                        />
-                      </div>
-                      <div>
-                        <label className="field-label block mb-1">Expected Graduation Year</label>
-                        <input
-                          value={expectedGraduation}
-                          onChange={(e) => setExpectedGraduation(e.target.value)}
-                          className="account-input"
-                          placeholder="e.g. 2027"
-                        />
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="grid sm:grid-cols-2 gap-4">
-                      <div>
-                        <label className="field-label block mb-1">Graduation Batch Year</label>
-                        <input
-                          value={graduationYear}
-                          onChange={(e) => setGraduationYear(e.target.value)}
-                          className="account-input"
-                          placeholder="e.g. 2024"
-                        />
-                      </div>
-                      <div>
-                        <label className="field-label block mb-1">Alumni Directory Status</label>
-                        <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold flex items-center gap-1.5">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>Active in University Alumni Archives</span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* TAB 3: CAREER & SOCIAL TRAJECTORY */}
-              {editTab === 'career' && (
-                <div className="space-y-4 animate-in fade-in duration-150">
-                  <div className="grid sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="field-label block mb-1">Current Job Title / Designation</label>
-                      <input
-                        value={jobRole}
-                        onChange={(e) => setJobRole(e.target.value)}
-                        className="account-input"
-                        placeholder="e.g. Senior Software Engineer"
-                      />
-                    </div>
-                    <div>
-                      <label className="field-label block mb-1">Organization / Employer / Firm</label>
-                      <input
-                        value={company}
-                        onChange={(e) => setCompany(e.target.value)}
-                        className="account-input"
-                        placeholder="e.g. Google, Walton, Brain Station 23"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="field-label block mb-1">City / Region</label>
-                      <input
-                        value={city}
-                        onChange={(e) => setCity(e.target.value)}
-                        className="account-input"
-                        placeholder="e.g. Dhaka, Munich, New York"
-                      />
-                    </div>
-                    <div>
-                      <label className="field-label block mb-1">Country</label>
-                      <input
-                        value={country}
-                        onChange={(e) => setCountry(e.target.value)}
-                        className="account-input"
-                        placeholder="e.g. Bangladesh, Germany, United States"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="field-label block mb-1">LinkedIn Profile URL</label>
-                      <input
-                        value={linkedin}
-                        onChange={(e) => setLinkedin(e.target.value)}
-                        className="account-input font-mono text-xs"
-                        placeholder="https://linkedin.com/in/username"
-                      />
-                    </div>
-                    <div>
-                      <label className="field-label block mb-1">Portfolio or Research Website URL</label>
-                      <input
-                        value={portfolioUrl}
-                        onChange={(e) => setPortfolioUrl(e.target.value)}
-                        className="account-input font-mono text-xs"
-                        placeholder="https://yourportfolio.dev"
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 4: BIO & SKILLS MATRIX */}
-              {(editTab === 'skills' || editTab === 'bio') && (
-                <div className="space-y-5 animate-in fade-in duration-150">
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="field-label">Personal Biography & Academic Statement</label>
-                      <span className="text-[10px] text-slate-400">{bio.length} characters</span>
-                    </div>
-                    <textarea
-                      value={bio}
-                      onChange={(e) => setBio(e.target.value)}
-                      rows={4}
-                      className="account-input text-xs"
-                      placeholder="Share your academic interests, engineering background, research breakthroughs, and career trajectory..."
-                    />
-                  </div>
-
-                  {/* Skills Section */}
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <b className="text-xs font-black navy uppercase tracking-wider block">Academic & Technical Skills Matrix</b>
-                      <span className="text-[11px] text-slate-400">{skills.length} skills</span>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {skills.map((skill) => (
-                        <span
-                          key={skill}
-                          className="px-3 py-1 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs font-bold flex items-center gap-1.5 shadow-2xs"
-                        >
-                          <span>{skill}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveSkill(skill)}
-                            className="text-blue-400 hover:text-rose-600 transition cursor-pointer"
-                          >
-                            <X className="w-3 h-3" />
-                          </button>
-                        </span>
-                      ))}
-
-                      <div className="inline-flex items-center gap-1.5">
-                        <input
-                          type="text"
-                          value={newSkillInput}
-                          onChange={(e) => setNewSkillInput(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              handleAddSkill();
-                            }
-                          }}
-                          placeholder="+ Add competency..."
-                          className="px-3 py-1 rounded-xl border border-slate-200 text-xs bg-white outline-none focus:border-blue-400 transition w-36"
-                        />
-                        <button
-                          type="button"
-                          onClick={handleAddSkill}
-                          disabled={!newSkillInput.trim()}
-                          className="px-3 py-1 bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white text-xs font-bold rounded-xl transition cursor-pointer shadow-xs"
-                        >
-                          Add
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Popular skills rack */}
-                    <div className="pt-2 border-t border-slate-200/60">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5">
-                        Tap to Add Popular Competencies:
-                      </span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {['Python', 'Machine Learning', 'Data Analysis', 'React', 'TypeScript', 'Cloud Architecture', 'System Design', 'Project Leadership', 'Research', 'FinTech']
-                          .filter((p) => !skills.includes(p))
-                          .slice(0, 8)
-                          .map((p) => (
-                            <button
-                              key={p}
-                              type="button"
-                              onClick={() => {
-                                if (!skills.includes(p)) {
-                                  setSkills([...skills, p]);
-                                }
-                              }}
-                              className="px-2.5 py-0.5 rounded-lg bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 text-[11px] font-semibold transition flex items-center gap-1 cursor-pointer"
-                            >
-                              <Plus className="w-3 h-3 text-slate-400" />
-                              <span>{p}</span>
-                            </button>
-                          ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* Form Navigation & Actions Bar */}
-              <div className="pt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-soft">
-                <div className="flex items-center gap-2">
-                  {editTab !== 'visuals' && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (editTab === 'academic') setEditTab('visuals');
-                        else if (editTab === 'career') setEditTab('academic');
-                        else if (editTab === 'skills' || editTab === 'bio') setEditTab('career');
-                      }}
-                      className="px-4 py-2 border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-bold text-slate-700 transition cursor-pointer"
-                    >
-                      ← Previous Step
-                    </button>
-                  )}
-                  {editTab !== 'skills' && editTab !== 'bio' && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (editTab === 'visuals') setEditTab('academic');
-                        else if (editTab === 'academic') setEditTab('career');
-                        else if (editTab === 'career') setEditTab('skills');
-                      }}
-                      className="px-4 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold text-slate-700 transition cursor-pointer"
-                    >
-                      Next Step →
-                    </button>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setViewState('default')}
-                    className="px-4 py-2 border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-semibold text-slate-600 transition cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="bg-navy hover:bg-slate-800 text-white px-6 py-2.5 rounded-xl text-xs font-bold transition shadow-md disabled:opacity-50 flex items-center gap-2 cursor-pointer"
-                  >
-                    {loading ? (
-                      <>
-                        <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        <span>Saving...</span>
-                      </>
-                    ) : (
-                      <>
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Save changes</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {editPart && <ProfileEditor part={editPart} onClose={() => setEditPart(null)} onSaved={() => setSuccessMsg('Saved.')} />}
 
       {/* Verification Modal */}
       {verificationModalOpen && (

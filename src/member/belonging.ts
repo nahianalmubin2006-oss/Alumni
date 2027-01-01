@@ -23,7 +23,7 @@ export function placeTaken(alumni: AlumniRecord[], profile: UserProfile): string
   const batch = batchmates(alumni, profile.university, profile.department, profile.graduationYear);
   if (profile.graduationYear && earlier(batch) === 0) return `First of the class of ${profile.graduationYear}`;
   const place = earlier(batchmates(alumni, profile.university, profile.department)) + 1;
-  return place === 1 ? `First from ${profile.department}` : `Number ${place} from ${profile.department}, ${shortOf(profile.university)}`;
+  return place === 1 ? 'First from the department' : `Number ${place} from the department`;
 }
 
 /** Where a university stands among those whose graduates have come, and how far the next one is. */

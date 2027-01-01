@@ -3,47 +3,30 @@ import {
   UserPlus,
   Clock,
   CheckCircle2,
-  MessageSquare,
   X,
   Send,
   Sparkles,
   ShieldCheck,
-  Building,
-  GraduationCap,
-  MapPin,
   ExternalLink,
-  ChevronLeft,
   RotateCcw,
   Check,
-  AlertCircle,
-  Briefcase,
   Share2,
   ArrowLeft,
   QrCode,
-  Award,
   BadgeCheck,
   Handshake,
   Users,
   Trash2,
   ShieldAlert,
 } from 'lucide-react';
+import { ProfileStory } from '../components/profile/ProfileStory';
 import { CampusCover } from '../components/member/CampusCover';
 import { hasJoined, isMentor } from '../utils/hasJoined';
 import { useData } from '../context/DataContext';
 import { useAuth } from '../context/AuthContext';
-import {
-  AlumniRecord,
-  UserProfile,
-  ConnectionRequest,
-  MentorshipRequest,
-  MentorshipTopic,
-  AlumniConnectionRecord,
-  AlumniConnectionStatus,
-} from '../types';
+import { AlumniRecord, UserProfile, MentorshipTopic } from '../types';
 import { MemberBadge } from '../components/MemberBadge';
 import { DigitalIDCard } from '../components/DigitalIDCard';
-import { getUniversityLogo, universityInitials } from '../data/initialData';
-import goldCrestMedallion from '../assets/images/academic_crest_gold_1791743732343.jpg';
 
 interface AlumniProfileViewProps {
   alumniId?: string;
@@ -256,7 +239,6 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
   const memberType = isStudent ? 'Student' : 'Alumni';
   const year = profile.graduationYear || profile.batch;
   const work = [profile.jobRole, profile.company].filter(Boolean).join(isStudent ? ', ' : ' at ');
-  const place = [profile.city, profile.country].filter(Boolean).join(', ');
 
   const initials = profile.name
     .split(' ')
@@ -575,14 +557,6 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
 
           {/* Cover Top Badges & Quick Action Toolbar */}
           <div className="absolute top-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2 z-10">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-bold text-white bg-black/45 backdrop-blur-md px-3.5 py-1 rounded-full border border-white/25 shadow-xs flex items-center gap-1.5">
-                <Award className="w-3.5 h-3.5 text-amber-300" />
-                <span>{memberType}</span>
-              </span>
-
-            </div>
-
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -647,70 +621,8 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
 
                 </div>
 
-                {/* Current Role & Company */}
-                {work && (
-                  <div className="flex items-center gap-2 mt-1.5 text-slate-700 font-bold text-base">
-                    <Briefcase className="w-4 h-4 text-blue-600 shrink-0" />
-                    <span>{work}</span>
-                  </div>
-                )}
+                {work && <p className="text-lg text-slate-600">{work}</p>}
 
-                {/* Academic & Geographic details */}
-                <div className="flex flex-wrap items-center gap-y-1 gap-x-3 text-xs text-slate-500 mt-2">
-                  <span className="flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                    <b className="text-slate-700">{place || 'Place not added'}</b>
-                  </span>
-                  <span>•</span>
-                  {profile.university && (
-                    <button
-                      type="button"
-                      onClick={() => onNavigate('universityDetail', { name: profile.university })}
-                      className="flex items-center gap-1 text-blue-600 hover:underline font-bold cursor-pointer"
-                    >
-                      {getUniversityLogo(profile.university) && (
-                        <img src={getUniversityLogo(profile.university)} alt="" className="w-3.5 h-3.5 object-contain" />
-                      )}
-                      <span>{profile.university}</span>
-                    </button>
-                  )}
-                  <span>•</span>
-                  <span className="flex items-center gap-1">
-                    <GraduationCap className="w-3.5 h-3.5 text-slate-400" />
-                    {profile.degree ? `${profile.degree} · ` : ''}{profile.department} {(profile.batch || profile.graduationYear) && ` (${isStudent ? 'expected ' : ''}${profile.batch || profile.graduationYear})`}
-                  </span>
-                </div>
-
-                {profile.bio && (
-                  <p className="text-xs text-slate-600 mt-3 max-w-xl leading-relaxed italic bg-slate-50/80 p-3 rounded-xl border border-slate-100 relative">
-                    <span className="text-2xl text-blue-300 font-serif absolute -top-1 left-1.5 select-none leading-none">“</span>
-                    <span className="pl-3 block">{profile.bio}</span>
-                  </p>
-                )}
-
-                {/* Specialization & Sector pills */}
-                <div className="flex flex-wrap gap-1.5 mt-3.5">
-                  {profile.sector && (
-                    <span className="pill text-xs bg-blue-50 text-blue-700 border-blue-200">
-                      {profile.sector}
-                    </span>
-                  )}
-                  {profile.specialization && (
-                    <span className="pill text-xs bg-indigo-50 text-indigo-700 border-indigo-200">
-                      {profile.specialization}
-                    </span>
-                  )}
-                  {profile.careerStatus && (
-                    <span className="pill text-xs bg-emerald-50 text-emerald-700 border-emerald-200">
-                      {profile.careerStatus}
-                    </span>
-                  )}
-                  {profile.academicSession && (
-                    <span className="pill text-xs bg-slate-50 text-slate-700 border-slate-200">
-                      Session {profile.academicSession}
-                    </span>
-                  )}
-                </div>
               </div>
             </div>
 
@@ -898,18 +810,6 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
               </>
             )}
 
-            {/* External Profile Link */}
-            {profile.linkedin && (
-              <a
-                href={profile.linkedin}
-                target="_blank"
-                rel="noreferrer"
-                className="text-center px-4 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-blue-600 hover:bg-blue-50 hover:border-blue-200 transition flex items-center justify-center gap-1.5"
-              >
-                <span>LinkedIn Profile</span>
-                <ExternalLink className="w-3 h-3" />
-              </a>
-            )}
           </div>
         </div>
 
@@ -920,7 +820,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
               <div className="flex items-center gap-2">
                 <QrCode className="w-4 h-4 text-amber-400" />
                 <span className="text-xs font-black uppercase tracking-wider text-amber-300">
-                  Official Smart Campus Passport
+                  Alumni ID card
                 </span>
               </div>
               <button
@@ -928,92 +828,23 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
                 onClick={() => setShowDigitalPass(false)}
                 className="text-xs font-bold text-slate-400 hover:text-white transition cursor-pointer"
               >
-                Close Pass ✕
+                Close
               </button>
             </div>
             <DigitalIDCard userProfile={userProfileForCard} onNavigate={onNavigate} />
           </div>
         )}
 
-        {/* ========================================================= */}
-        {/* HIGHLIGHTS ROW WITH DEDICATED CONNECTION STATUS METRIC */}
-        {/* ========================================================= */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mt-8">
-          <div className="metric p-3.5 bg-slate-50/70 border border-slate-200/80 rounded-xl">
-            <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">{isStudent ? 'Expected to graduate' : 'Graduated'}</div>
-            <b className="text-lg navy mt-1 block">{year || 'Not added'}</b>
-          </div>
-
-          <div className="metric p-3.5 bg-slate-50/70 border border-slate-200/80 rounded-xl">
-            <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Location</div>
-            <b className="text-lg max-sm:text-base navy mt-1 block sm:truncate">{place || 'Not added'}</b>
-          </div>
-
-          <div className="metric p-3.5 bg-slate-50/70 border border-slate-200/80 rounded-xl">
-            <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">{isStudent ? 'Member type' : 'Degree check'}</div>
-            <b className={`text-lg mt-1 block ${!isStudent && profile.isVerified ? 'text-emerald-600' : 'text-slate-600'}`}>
-              {isStudent ? 'Student' : profile.isVerified ? 'Verified' : 'Not verified yet'}
-            </b>
-          </div>
-
-          {/* DEDICATED STATUS INDICATOR TILE */}
-          <div
-            data-testid="connection-status-tile"
-            className={`metric p-3.5 rounded-xl border transition ${
-              liveConn.status === 'ACCEPTED'
-                ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
-                : liveConn.status === 'PENDING'
-                ? 'bg-amber-50/70 border-amber-200 text-amber-900'
-                : 'bg-slate-50/70 border-slate-200/80'
-            }`}
-          >
-            <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Connection</div>
-            <div className="flex items-center gap-1.5 mt-1">
-              {liveConn.status === 'ACCEPTED' ? (
-                <>
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <b className="text-base text-emerald-700 truncate">Connected</b>
-                </>
-              ) : liveConn.status === 'PENDING' ? (
-                <>
-                  <Clock className="w-4 h-4 text-amber-600 shrink-0 animate-pulse" />
-                  <b className="text-base text-amber-700 truncate">Pending</b>
-                </>
-              ) : (
-                <>
-                  <UserPlus className="w-4 h-4 text-slate-400 shrink-0" />
-                  <b className="text-base text-slate-600 truncate">Available</b>
-                </>
-              )}
-            </div>
-            <span className="text-[10px] text-slate-500 block truncate mt-0.5">
-              {liveConn.status === 'ACCEPTED'
-                ? 'Direct network active'
-                : liveConn.status === 'PENDING'
-                ? (liveConn.isOutgoing ? 'Request pending review' : 'Incoming request')
-                : 'Send connection request'}
-            </span>
-          </div>
-        </div>
-
-        <div className="mt-10 pt-6 border-t border-slate-100">
-          <h2 className="text-lg font-black navy mb-4">{isStudent ? 'Studies' : 'Work and studies'}</h2>
-          <div className="border-l-2 border-blue-200 ml-3 pl-6 space-y-6">
-            {!isStudent && work && (
-              <div className="relative">
-                <div className="w-2.5 h-2.5 rounded-full bg-blue-600 absolute -left-[30px] top-1.5 ring-4 ring-blue-50" />
-                <b className="block navy text-base">{work}</b>
-                {place && <p className="text-sm text-slate-500 mt-0.5">{place}</p>}
-              </div>
-            )}
-            <div className="relative">
-              <div className="w-2.5 h-2.5 rounded-full bg-slate-300 absolute -left-[30px] top-1.5" />
-              <b className="block navy text-base">{profile.degree || profile.department || 'Department not added'}</b>
-              <p className="text-sm text-slate-500 mt-0.5">
-                {[profile.university, year && `${isStudent ? 'expected to graduate' : 'graduated'} ${year}`, profile.academicSession && `session ${profile.academicSession}`].filter(Boolean).join(', ')}
-              </p>
-            </div>
-          </div>
+        <div className="mt-8 pt-8 border-t border-slate-200">
+          <ProfileStory
+            person={{
+              isStudent, bio: profile.bio, university: profile.university, department: profile.department, degree: profile.degree,
+              year: isStudent ? profile.jobRole || (year && `Finishing in ${year}`) : year, jobRole: isStudent ? '' : profile.jobRole, company: isStudent ? '' : profile.company,
+              city: profile.city, country: profile.country, linkedin: profile.linkedin,
+              skills: [...new Set([...(profile.skills || []), profile.specialization, profile.sector].filter(Boolean) as string[])],
+            }}
+            onNavigate={onNavigate}
+          />
         </div>
 
         {/* Verified Institutional Source Card */}
@@ -1025,7 +856,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
               </div>
               <div>
                 <p className="font-bold navy text-xs">
-                  Institutional Source & Verification Record
+                  Where this profile comes from
                 </p>
                 <p className="text-slate-500 text-[11px] mt-0.5">
                   Verified Status: <b className="text-emerald-700">{profile.verificationStatus || 'Verified'}</b>
@@ -1045,7 +876,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-blue-600 font-bold text-xs hover:bg-blue-50 transition shrink-0"
             >
-              <span>View Primary Source</span>
+              <span>See the source</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
           </div>

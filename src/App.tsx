@@ -37,6 +37,8 @@ const AdminLoginView = lazyPage(() => import('./views/admin/AdminLoginView').the
 const AdminDashboardView = lazyPage(() => import('./views/admin/AdminDashboardView').then((m) => m.AdminDashboardView));
 const InstitutionAdminDashboardView = lazyPage(() => import('./views/admin/InstitutionAdminDashboardView').then((m) => m.InstitutionAdminDashboardView));
 
+const MyBatchView = lazyPage(() => import('./views/MyBatchView').then((m) => m.MyBatchView));
+
 const PAGE_CODE: Record<string, { ready: () => Promise<void> }> = {
   universities: UniversitiesView,
   universityDetail: UniversityDetailView,
@@ -53,6 +55,7 @@ const PAGE_CODE: Record<string, { ready: () => Promise<void> }> = {
   search: SearchPageView,
   account: AccountView,
   network: NetworkView,
+  'my-batch': MyBatchView,
   terms: TermsView,
   creator: CreatorView,
 };
@@ -73,6 +76,7 @@ const PAGE_PATHS: Record<string, string> = {
   alumniProfile: '/alumni/view',
   analytics: '/analytics',
   network: '/network',
+  'my-batch': '/my-batch',
   news: '/news',
   newsDetail: '/news/view',
   account: '/account',
@@ -473,6 +477,8 @@ export default function App() {
               )}
 
               {currentPage === 'notFound' && <NotFoundView onNavigate={handleNavigate} />}
+
+              {currentPage === 'my-batch' && <MyBatchView onNavigate={handleNavigate} pageParams={pageParams} />}
 
               {currentPage === 'terms' && <TermsView onNavigate={handleNavigate} onBack={handleBack} />}
 

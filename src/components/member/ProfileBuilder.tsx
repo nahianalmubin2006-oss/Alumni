@@ -20,7 +20,7 @@ const readSkipped = (): QuestionId[] => {
 };
 
 /** One question at a time, with the public profile changing beside it as the answer is typed. */
-export const ProfileBuilder: React.FC<{ compact?: boolean }> = ({ compact }) => {
+export const ProfileBuilder: React.FC = () => {
   const { userProfile, updateProfileData } = useAuth();
   const [skipped, setSkipped] = useState<QuestionId[]>(readSkipped);
   const [answer, setAnswer] = useState('');
@@ -50,7 +50,6 @@ export const ProfileBuilder: React.FC<{ compact?: boolean }> = ({ compact }) => 
   }, [thanks]);
 
   if (!userProfile || !progress || !userProfile.university) return null;
-  if (!question && compact) return null;
 
   const draftOf = (): Partial<UserProfile> => {
     const text = answer.trim();
@@ -138,7 +137,7 @@ export const ProfileBuilder: React.FC<{ compact?: boolean }> = ({ compact }) => 
   const left = progress.bricks.length - progress.laid;
 
   return (
-    <section className={`builder ${compact ? 'builder-compact' : ''}`} aria-label="Build your profile">
+    <section className="builder" aria-label="Build your profile">
       <div className="builder-gate">
         <GateProgress bricks={progress.bricks} photo={userProfile.photoUrl} />
         <p className="display text-2xl font-bold leading-tight">{question ? `${progress.laid} of ${progress.bricks.length}` : 'You are home'}</p>
@@ -219,24 +218,22 @@ export const ProfileBuilder: React.FC<{ compact?: boolean }> = ({ compact }) => 
           </div>
         )}
 
-        {!compact && (
-          <div className="builder-preview" aria-label="How others see you">
-            <p className="text-sm font-semibold text-white/75">How others see you</p>
-            <div className="builder-card">
-              <Face key={preview.photoUrl || 'none'} name={preview.name} photo={preview.photoUrl} className="w-14 h-14 text-lg" />
-              <div className="min-w-0 flex-1">
-                <p className="font-bold leading-snug">{preview.name}</p>
-                <p className={`text-sm leading-snug ${draft.jobRole || draft.company ? 'is-draft' : ''}`}>{[preview.jobRole, preview.company].filter(Boolean).join(', ') || (userProfile.profileType === 'Alumni' && <span className="builder-blank">What you do</span>)}</p>
-                <p className="text-sm text-slate-500">
-                  {[preview.department, getUniversityInfo(preview.university)?.short || preview.university, preview.profileType === 'Alumni' ? preview.graduationYear && `class of ${preview.graduationYear}` : preview.studentYear].filter(Boolean).join(', ')}
-                  {preview.city && <span className={draft.city ? 'is-draft' : ''}>{`, ${[preview.city, preview.country].filter(Boolean).join(', ')}`}</span>}
-                </p>
-                {preview.bio?.trim() && <p className={`text-sm mt-1.5 line-clamp-3 ${draft.bio ? 'is-draft' : ''}`}>“{preview.bio.trim()}”</p>}
-                {Boolean(preview.skills?.length) && <p className={`text-sm mt-1.5 ${draft.skills ? 'is-draft' : ''}`}>Ask about: {preview.skills!.join(', ')}</p>}
-              </div>
+        <div className="builder-preview" aria-label="How others see you">
+          <p className="text-sm font-semibold text-white/75">How others see you</p>
+          <div className="builder-card">
+            <Face key={preview.photoUrl || 'none'} name={preview.name} photo={preview.photoUrl} className="w-14 h-14 text-lg" />
+            <div className="min-w-0 flex-1">
+              <p className="font-bold leading-snug">{preview.name}</p>
+              <p className={`text-sm leading-snug ${draft.jobRole || draft.company ? 'is-draft' : ''}`}>{[preview.jobRole, preview.company].filter(Boolean).join(', ') || (userProfile.profileType === 'Alumni' && <span className="builder-blank">What you do</span>)}</p>
+              <p className="text-sm text-slate-500">
+                {[preview.department, getUniversityInfo(preview.university)?.short || preview.university, preview.profileType === 'Alumni' ? preview.graduationYear && `class of ${preview.graduationYear}` : preview.studentYear].filter(Boolean).join(', ')}
+                {preview.city && <span className={draft.city ? 'is-draft' : ''}>{`, ${[preview.city, preview.country].filter(Boolean).join(', ')}`}</span>}
+              </p>
+              {preview.bio?.trim() && <p className={`text-sm mt-1.5 line-clamp-3 ${draft.bio ? 'is-draft' : ''}`}>“{preview.bio.trim()}”</p>}
+              {Boolean(preview.skills?.length) && <p className={`text-sm mt-1.5 ${draft.skills ? 'is-draft' : ''}`}>Ask about: {preview.skills!.join(', ')}</p>}
             </div>
           </div>
-        )}
+        </div>
       </div>
     </section>
   );
