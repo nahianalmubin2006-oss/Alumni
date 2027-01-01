@@ -2815,3 +2815,17 @@ button.story-stop:hover {
   background: var(--color-blue-700);
   color: #ffffff;
 }
+
+/* ---------- When logging in does not work ---------- */
+.login-trouble {
+  margin-top: 1rem;
+  padding: 1.125rem 1.25rem;
+  border-radius: 1.25rem;
+  background: #fff3d6;
+  color: #3d2b00;
+}
+
+.dark-mode .login-trouble {
+  background: #33290f;
+  color: #ffe3a6;
+}

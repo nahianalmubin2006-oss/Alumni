@@ -3,6 +3,8 @@ import { HAS_SERVER } from '../hosting';
 import { shrinkImage } from '../utils/shrinkImage';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
+import { GoogleButton, InAppNotice, LoginTroubleNote } from '../components/LoginParts';
+import { googleTrouble, inAppBrowser, passwordTrouble, type LoginTrouble } from '../utils/loginHelp';
 import { SearchSelect } from '../components/SearchSelect';
 import { ALL_DIRECTORY_UNIVERSITIES, RAW_DEPARTMENT_CATALOG } from '../data/initialData';
 import { ProfileType, PostReactionType } from '../types';
@@ -178,6 +180,8 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
   const [publicDirectoryVisible, setPublicDirectoryVisible] = useState(true);
   const [copiedDossier, setCopiedDossier] = useState(false);
   const [idCardFlipped, setIdCardFlipped] = useState(false);
+  const [trouble, setTrouble] = useState<LoginTrouble | null>(null);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const [editPart, setEditPart] = useState<EditPart | 'all' | null>(null);
 
   // Post creation states
@@ -445,6 +449,13 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
 
   const handleGoogleSignIn = async () => {
     setErrorMsg('');
+    setTrouble(null);
+    // Inside another app the window would never come back, so it is not even opened.
+    if (inAppBrowser(navigator.userAgent)) {
+      setTrouble(googleTrouble(null, navigator.userAgent));
+      return;
+    }
+    setGoogleBusy(true);
     try {
       const finalUniversity = (university === 'OTHER' ? customUniversity : university).trim();
       const finalDepartment = (department === 'OTHER' ? customDepartment : department).trim();
@@ -468,20 +479,12 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
       };
       await loginWithGoogle(prefilled);
       setViewState('default');
-      setSuccessMsg('Signed in successfully! Welcome to your campus profile.');
-    } catch (err: any) {
-      if (err?.code === 'auth/popup-blocked') {
-        setErrorMsg('Pop-up was blocked by your browser. Please allow popups or use email/password.');
-      } else if (err?.code === 'auth/unauthorized-domain') {
-        setErrorMsg('Google Sign-In is unavailable on this preview domain. Please sign in with email and password.');
-      } else if (String(err?.message || '').includes('suspended')) {
-        setErrorMsg(err.message);
-      } else if (
-        err?.code !== 'auth/popup-closed-by-user' &&
-        err?.code !== 'auth/cancelled-popup-request'
-      ) {
-        setErrorMsg('Google Sign-In was not completed. Please log in with email/password.');
-      }
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    } catch (err) {
+      console.warn('Google sign-in stopped:', err);
+      setTrouble(googleTrouble(err, navigator.userAgent));
+    } finally {
+      setGoogleBusy(false);
     }
   };
 
@@ -522,19 +525,13 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
     e.preventDefault();
     setLoading(true);
     setErrorMsg('');
+    setTrouble(null);
     try {
       await loginWithEmail(email.trim(), password);
       setViewState('default');
-    } catch (err: any) {
-      if (
-        err?.code === 'auth/user-not-found' ||
-        err?.code === 'auth/wrong-password' ||
-        err?.code === 'auth/invalid-credential'
-      ) {
-        setErrorMsg('Incorrect email or password. Please verify your credentials or create an account.');
-      } else {
-        setErrorMsg(err.message || 'Login failed. Please verify credentials.');
-      }
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    } catch (err) {
+      setTrouble(passwordTrouble(err));
     } finally {
       setLoading(false);
     }
@@ -551,10 +548,11 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
     setSuccessMsg('');
     try {
       await resetPasswordWithEmail(email.trim());
-      setSuccessMsg(`Password reset link sent to ${email.trim()}! Please check your Gmail or email inbox to reset your password.`);
+      // The server does not say whether the address is known, so neither do we.
+      setSuccessMsg(`If ${email.trim()} has an account here, a link is on its way. Look in your spam folder too. Nothing after five minutes? Then there is no account with this address yet, and you can simply join.`);
     } catch (err: any) {
       if (err?.code === 'auth/user-not-found') {
-        setErrorMsg('No user account found with this email address.');
+        setErrorMsg('There is no account with this address yet. You can simply join.');
       } else if (err?.code === 'auth/invalid-email') {
         setErrorMsg('Please enter a valid email address.');
       } else {
@@ -681,7 +679,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
         expectedGraduation: expectedGraduation.trim(),
         graduationYear: graduationYear.trim(),
       });
-      setSuccessMsg('Your campus profile is now complete and active in the directory!');
+      onNavigate('my-batch', { welcome: '1' });
     } catch (err: any) {
       setErrorMsg(err.message || 'Could not complete profile.');
     } finally {
@@ -774,7 +772,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
       {/* 1. Logged In View */}
       {currentUser && userProfile && (
         <div className="space-y-5">
-          <ProfileHeader
+          {userProfile.university && <ProfileHeader
             profile={userProfile}
             standing={placeTaken(alumni, userProfile)}
             photo={userProfile.photoUrl || photoUrl || defaultProfilePictures[0]?.url}
@@ -785,124 +783,44 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
             onSelectTheme={handleSelectCoverTheme}
             onEdit={() => setEditPart('all')}
             onNavigate={onNavigate}
-          />
+          />}
 
-              {/* Status and Institutional Affiliation Setup (if not complete) */}
-              {(!userProfile.university || userProfile.university === '') && (
-                <div className="p-5 rounded-2xl bg-gradient-to-br from-blue-50 via-indigo-50/60 to-white border border-blue-200 text-slate-800 shadow-sm">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-blue-100">
-                    <div className="flex items-center gap-2">
-                      <span className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center text-xs font-bold shadow-xs">
-                        🎓
-                      </span>
-                      <div>
-                        <b className="navy text-sm font-black block">Complete Your Campus Profile</b>
-                        <p className="text-[11px] text-slate-500">
-                          Select your university and faculty discipline once to join the live directory.
-                        </p>
-                      </div>
-                    </div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 bg-blue-100/80 px-2.5 py-0.5 rounded-full self-start sm:self-auto">
-                      1-Step Setup
-                    </span>
-                  </div>
-
-                  <form onSubmit={handleQuickCompleteProfile} className="mt-4 space-y-3.5">
-                    <div className="grid sm:grid-cols-3 gap-3">
-                      <div>
-                        <label className="text-[11px] font-bold text-slate-600 block mb-1">I am a *</label>
-                        <select
-                          value={profileType}
-                          onChange={(e) => setProfileType(e.target.value as ProfileType)}
-                          required
-                          className="account-input py-1.5 text-xs bg-white"
-                        >
-                          <option value="" disabled>Choose one</option>
-                          <option value="Student">Still studying</option>
-                          <option value="Alumni">Graduated</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="text-[11px] font-bold text-slate-600 block mb-1">University *</label>
-                        <SearchSelect kind="university" label="University" value={university} options={UNIVERSITY_NAMES} onChange={setUniversity} onOther={(typed) => { setUniversity('OTHER'); setCustomUniversity(typed); }} required className="py-1.5 text-xs" />
-                      </div>
-
-                      <div>
-                        <label className="text-[11px] font-bold text-slate-600 block mb-1">Department *</label>
-                        <SearchSelect kind="department" label="Department" value={department} options={DEPARTMENT_NAMES} onChange={setDepartment} onOther={(typed) => { setDepartment('OTHER'); setCustomDepartment(typed); }} required className="py-1.5 text-xs" />
-                      </div>
-                    </div>
-
-                    {(university === 'OTHER' || department === 'OTHER') && (
-                      <div className="grid sm:grid-cols-2 gap-3 pt-1">
-                        {university === 'OTHER' && (
-                          <div>
-                            <label className="text-[11px] font-bold text-slate-600 block mb-1">Custom University Name *</label>
-                            <input
-                              value={customUniversity}
-                              onChange={(e) => setCustomUniversity(e.target.value)}
-                              required
-                              placeholder="e.g. Bangladesh University of Professionals"
-                              className="account-input py-1.5 text-xs"
-                            />
-                          </div>
-                        )}
-                        {department === 'OTHER' && (
-                          <div>
-                            <label className="text-[11px] font-bold text-slate-600 block mb-1">Custom Department Name *</label>
-                            <input
-                              value={customDepartment}
-                              onChange={(e) => setCustomDepartment(e.target.value)}
-                              required
-                              placeholder="e.g. Computer Science & Engineering"
-                              className="account-input py-1.5 text-xs"
-                            />
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    <div className="grid sm:grid-cols-3 gap-3">
-                      <div>
-                        <label className="text-[11px] font-bold text-slate-600 block mb-1">Student ID / Roll</label>
-                        <input
-                          value={studentId}
-                          onChange={(e) => setStudentId(e.target.value)}
-                          placeholder="e.g. 230204101"
-                          className="account-input py-1.5 text-xs"
-                        />
-                      </div>
-                      <div>
-                        <label className="text-[11px] font-bold text-slate-600 block mb-1">
-                          {profileType === 'Student' ? 'Current Year / Semester' : 'Graduation Batch Year'}
-                        </label>
-                        <input
-                          value={profileType === 'Student' ? studentYear : graduationYear}
-                          onChange={(e) =>
-                            profileType === 'Student'
-                              ? setStudentYear(e.target.value)
-                              : setGraduationYear(e.target.value)
-                          }
-                          placeholder={profileType === 'Student' ? 'e.g. 2nd Year, 4th Semester' : 'e.g. 2024'}
-                          className="account-input py-1.5 text-xs"
-                        />
-                      </div>
-                      <div className="flex items-end">
-                        <button
-                          type="submit"
-                          disabled={loading}
-                          className="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-xl text-xs font-bold transition shadow-xs disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>{loading ? 'Saving...' : 'Save & Join Directory'}</span>
-                        </button>
-                      </div>
-                    </div>
-                  </form>
+          {!userProfile.university && (
+            <form onSubmit={handleQuickCompleteProfile} className="card p-5 sm:p-8 max-w-xl mx-auto">
+              <h1 className="display text-3xl font-bold navy leading-tight">One last thing, {userProfile.name.split(' ')[0]}</h1>
+              <p className="mt-2 text-lg text-slate-600">Where did you study? Your batch appears as soon as we know.</p>
+              <div className="mt-5 space-y-4">
+                <div className="segmented" role="group" aria-label="Studying or graduated">
+                  {([['Student', 'Still studying'], ['Alumni', 'I graduated']] as const).map(([type, label]) => (
+                    <button key={type} type="button" aria-pressed={profileType === type} onClick={() => setProfileType(type)}>{label}</button>
+                  ))}
                 </div>
-              )}
+                <div>
+                  <span className="field-label">University</span>
+                  <SearchSelect kind="university" label="University" value={university} options={UNIVERSITY_NAMES} onChange={setUniversity} onOther={(typed) => { setUniversity('OTHER'); setCustomUniversity(typed); }} required />
+                  {university === 'OTHER' && <input value={customUniversity} onChange={(e) => setCustomUniversity(e.target.value)} required aria-label="Name of your university" placeholder="Name of your university" className="account-input mt-2" />}
+                </div>
+                <div>
+                  <span className="field-label">Department</span>
+                  <SearchSelect kind="department" label="Department" value={department} options={DEPARTMENT_NAMES} onChange={setDepartment} onOther={(typed) => { setDepartment('OTHER'); setCustomDepartment(typed); }} required />
+                  {department === 'OTHER' && <input value={customDepartment} onChange={(e) => setCustomDepartment(e.target.value)} required aria-label="Name of your department" placeholder="Name of your department" className="account-input mt-2" />}
+                </div>
+                <label className="block">
+                  <span className="field-label">{profileType === 'Student' ? 'Which year are you in?' : 'Which year did you graduate?'}</span>
+                  <input
+                    value={profileType === 'Student' ? studentYear : graduationYear}
+                    onChange={(e) => (profileType === 'Student' ? setStudentYear(e.target.value) : setGraduationYear(e.target.value))}
+                    placeholder={profileType === 'Student' ? 'e.g. 3rd year' : 'e.g. 2016'}
+                    className="account-input"
+                  />
+                </label>
+                {errorMsg && <p role="alert" className="text-base font-semibold text-rose-700">{errorMsg}</p>}
+                <button type="submit" disabled={loading} className="btn btn-join w-full">{loading ? 'Saving…' : 'Show me my batch'}</button>
+              </div>
+            </form>
+          )}
 
+          {userProfile.university && (
           <nav aria-label="Profile sections" className="card p-1.5 sm:sticky sm:top-20 z-30 flex gap-1 overflow-x-auto">
             {([
               { id: 'overview', label: 'About', count: 0 },
@@ -921,8 +839,9 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
               </button>
             ))}
           </nav>
+          )}
 
-          {activeProfileTab === 'overview' && (
+          {userProfile.university && activeProfileTab === 'overview' && (
             <ProfileOverview
               profile={userProfile}
               mentorshipOpen={mentorshipOpen}
@@ -1410,6 +1329,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
       {!currentUser && (
         <div className="mt-6 space-y-8">
           {/* Top Segmented Navigation Switcher */}
+          <div className="max-w-md mx-auto"><InAppNotice /></div>
           <div className="flex justify-center">
             <div className="segmented" role="group" aria-label="Log in or join">
               {([['login', 'Log in'], ['signup', 'Join'], ['wizard', 'Join step by step']] as const).map(([mode, label]) => (
@@ -1419,6 +1339,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                   aria-pressed={authMode === mode}
                   onClick={() => {
                     setAuthMode(mode);
+                    setTrouble(null);
                     if (mode === 'wizard') setWizardStep(1);
                     setErrorMsg('');
                     setSuccessMsg('');
@@ -1462,7 +1383,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                           setErrorMsg('');
                           setSuccessMsg('');
                         }}
-                        className="text-xs text-blue-600 hover:underline font-semibold cursor-pointer"
+                        className="link-more"
                       >
                         Forgot password?
                       </button>
@@ -1497,23 +1418,15 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                   </button>
                 </form>
 
-                <div className="mt-5 pt-4 border-t border-soft">
-                  <button
-                    type="button"
-                    onClick={handleGoogleSignIn}
-                    className="w-full border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 py-2.5 px-4 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer shadow-xs"
-                  >
-                    <svg viewBox="0 0 24 24" className="w-4 h-4" aria-hidden="true">
-                      <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.5 5.5 0 0 1-2.4 3.6v3h3.9c2.2-2.1 3.5-5.1 3.5-8.8z" />
-                      <path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1.1.7-2.4 1.2-4 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24z" />
-                      <path fill="#FBBC05" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.3a12 12 0 0 0 0 10.8l4-3.1z" />
-                      <path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z" />
-                    </svg>
-                    <span>Continue with Google</span>
-                  </button>
-                </div>
+                <LoginTroubleNote
+                  trouble={trouble}
+                  onGoogle={handleGoogleSignIn}
+                  onReset={() => { setTrouble(null); setAuthMode('forgot'); }}
+                  onJoin={() => { setTrouble(null); setAuthMode('signup'); }}
+                />
+                <div className="mt-5 pt-5 border-t border-soft"><GoogleButton onClick={handleGoogleSignIn} busy={googleBusy} /></div>
 
-                <div className="mt-6 pt-4 border-t border-soft text-center text-xs text-slate-500">
+                <div className="mt-5 text-center text-base text-slate-600">
                   <span>New here? </span>
                   <button
                     onClick={() => setAuthMode('signup')}
@@ -1575,6 +1488,18 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                   </button>
                 </div>
 
+                {profileType && (
+                  <div className="mt-6 max-w-md mx-auto">
+                    <GoogleButton onClick={handleGoogleSignIn} busy={googleBusy} />
+                    <LoginTroubleNote
+                      trouble={trouble}
+                      onGoogle={handleGoogleSignIn}
+                      onReset={() => { setTrouble(null); setAuthMode('forgot'); }}
+                      onJoin={() => { setTrouble(null); setAuthMode('signup'); }}
+                    />
+                    <p className="mt-4 text-center text-base text-slate-500">or fill this in</p>
+                  </div>
+                )}
                 {profileType && (
                 <form onSubmit={handleRegister} className="mt-6 grid sm:grid-cols-2 gap-4">
                   <div className="sm:col-span-2">
@@ -2354,9 +2279,9 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Back to Log In</span>
                 </button>
-                <h2 className="text-2xl font-black navy">Reset Password</h2>
-                <p className="text-xs text-slate-500 mt-1">
-                  Enter your registered Gmail or email address. We will dispatch an official reset link.
+                <h2 className="display text-2xl font-bold navy">Set a new password</h2>
+                <p className="text-base text-slate-600 mt-1">
+                  Write the email you joined with. We send you a link to choose a new password.
                 </p>
 
                 <form onSubmit={handleForgotPassword} className="mt-6 space-y-4">
@@ -2375,9 +2300,9 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full bg-navy text-white px-5 py-3 rounded-xl text-sm font-bold hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer shadow-xs"
+                    className="btn btn-primary w-full"
                   >
-                    {loading ? 'Sending Recovery Link…' : 'Send Password Reset Link'}
+                    {loading ? 'Sending…' : 'Send the link'}
                   </button>
                 </form>
               </div>

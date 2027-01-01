@@ -42,7 +42,7 @@ export const MyBatchView: React.FC<MyBatchViewProps> = ({ onNavigate, pageParams
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
       <PageHead
         title={welcome ? `Welcome, ${userProfile.name.split(' ')[0]}` : 'Your batch'}
-        text={welcome ? 'You are in. We also sent a link to your email, to confirm the address is yours.' : `Bring ${getUniversityInfo(userProfile.university)?.short || 'your campus'} back together, one person and one story at a time.`}
+        text={welcome ? currentUser.emailVerified ? 'You are in. This is where your batch comes back together.' : 'You are in. We also sent a link to your email, to confirm the address is yours.' : `Bring ${getUniversityInfo(userProfile.university)?.short || 'your campus'} back together, one person and one story at a time.`}
       >
         <button type="button" onClick={() => onNavigate('account')} className="btn btn-secondary">My profile</button>
       </PageHead>
