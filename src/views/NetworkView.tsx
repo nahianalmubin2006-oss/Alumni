@@ -530,6 +530,7 @@ export const NetworkView: React.FC<NetworkViewProps> = ({ onNavigate, onBack, pa
                     </div>
 
                     <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                      <button type="button" onClick={() => onNavigate('messages', { with: req.id })} className="btn btn-primary btn-compact"><MessageSquare className="w-4 h-4" /> Message</button>
                       <button
                         onClick={() => handleNavigateToProfile(req)}
                         className="text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 cursor-pointer"

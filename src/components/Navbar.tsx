@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { profileProgress } from '../member/questions';
 import { Face } from './Face';
 import { LogoMark } from './Logo';
+import { unreadCount } from '../community/messages';
 import { MoreMenu } from './MoreMenu';
 import { useAuth, SUPER_ADMIN_EMAIL } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
@@ -30,7 +31,7 @@ const PHONE_TABS = [
   { page: 'universities', label: 'Universities', icon: Landmark, also: ['universityDetail'] },
   { page: 'department', label: 'Departments', icon: BookOpen, also: ['departmentUniversities', 'departmentProfile', 'departmentBatch'] },
   { page: 'alumni', label: 'Alumni', icon: GraduationCap, also: ['alumniProfile', 'notableAlumni', 'analytics'] },
-  { page: 'community', label: 'Community', icon: Users, also: ['network', 'my-batch', 'events', 'jobs', 'questions', 'memories', 'nearby'] },
+  { page: 'community', label: 'Community', icon: Users, also: ['network', 'messages', 'my-batch', 'events', 'jobs', 'questions', 'memories', 'nearby'] },
   { page: 'news', label: 'News', icon: Newspaper, also: ['newsDetail'] },
 ];
 
@@ -72,7 +73,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         r.status === 'PENDING' &&
         (r.mentorId.toLowerCase() === uid || (r.mentorEmail && r.mentorEmail.toLowerCase() === email))
     ).length;
-    return connCount + mentorCount;
+    return connCount + mentorCount + unreadCount(connectionRequests || [], currentUser.uid);
   }, [currentUser, userProfile, connectionRequests, mentorshipRequests]);
 
   const [notifMenuOpen, setNotifMenuOpen] = useState(false);
@@ -153,23 +154,10 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             onClick={() => onNavigate('community')}
             className={`navbtn px-1.5 lg:px-2.5 xl:px-3 py-2 rounded-lg text-sm font-semibold transition ${
-              ['community', 'events', 'jobs', 'questions', 'memories', 'nearby', 'my-batch'].includes(currentPage) ? 'active' : 'text-slate-600 hover:text-slate-900'
+              ['community', 'events', 'jobs', 'questions', 'memories', 'nearby', 'my-batch', 'network', 'messages'].includes(currentPage) ? 'active' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            Community
-          </button>
-          <button
-            onClick={() => onNavigate('network')}
-            className={`max-xl:hidden navbtn px-1.5 lg:px-2.5 xl:px-3 py-2 rounded-lg text-sm font-semibold transition inline-flex items-center gap-1.5 ${
-              currentPage === 'network' ? 'active' : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <span>Network</span>
-            {pendingIncomingCount > 0 && (
-              <span className="w-4 h-4 bg-blue-600 text-white rounded-full text-[10px] font-bold inline-flex items-center justify-center shadow-xs">
-                {pendingIncomingCount > 9 ? '9+' : pendingIncomingCount}
-              </span>
-            )}
+            Community{pendingIncomingCount > 0 && <span className="nav-count">{pendingIncomingCount > 9 ? '9+' : pendingIncomingCount}</span>}
           </button>
           <button
             onClick={() => onNavigate('news')}
@@ -301,7 +289,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           )}
 
-          <MoreMenu onNavigate={onNavigate} darkMode={darkMode} onToggleDarkMode={onToggleDarkMode} waiting={pendingIncomingCount} />
+          <MoreMenu onNavigate={onNavigate} darkMode={darkMode} onToggleDarkMode={onToggleDarkMode} waiting={pendingIncomingCount - unreadCount(connectionRequests || [], currentUser?.uid)} unread={unreadCount(connectionRequests || [], currentUser?.uid)} />
         </div>
       </div>
     </header>

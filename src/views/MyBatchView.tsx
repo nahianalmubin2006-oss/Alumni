@@ -9,6 +9,7 @@ import { PageHead } from '../components/PageHead';
 import { ProfileBatchmates } from '../components/profile/ProfileSections';
 import { useAuth } from '../context/AuthContext';
 import { useData } from '../context/DataContext';
+import { throwCaps } from '../motion/throwCaps';
 import { plainKey } from '../member/belonging';
 import { thankInviter } from '../member/invited';
 import { getUniversityInfo } from '../data/universityInfo';
@@ -29,6 +30,14 @@ export const MyBatchView: React.FC<MyBatchViewProps> = ({ onNavigate, pageParams
   useEffect(() => {
     if (userProfile) void thankInviter(userProfile);
   }, [userProfile]);
+
+  // Someone has just joined. That happens once.
+  const justJoined = pageParams?.welcome === '1' && Boolean(userProfile?.university);
+  useEffect(() => {
+    if (!justJoined) return;
+    const timer = window.setTimeout(() => throwCaps(), 500);
+    return () => window.clearTimeout(timer);
+  }, [justJoined]);
 
   if (loading) return <div className="max-w-5xl mx-auto px-4 py-10"><div className="h-64 rounded-3xl bg-slate-100 animate-pulse" /></div>;
   if (!currentUser || !userProfile?.university || !userProfile.department) {

@@ -434,6 +434,11 @@ export interface ConnectionRequest {
   recipientCompany?: string;
   recipientAlumniId?: string;
 
+  /** When the last message was written, by whom, and when each of the two last looked. */
+  lastAt?: string;
+  lastBy?: string;
+  seenAt?: Record<string, string>;
+
   status: ConnectionStatus;
   message?: string;
   createdAt: string;

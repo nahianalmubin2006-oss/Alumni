@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
-import Chart from 'chart.js/auto';
 import {
   universityInitials,
   getUniversityLogo,
@@ -30,7 +29,6 @@ import {
   Building2,
   GraduationCap,
   BarChart3,
-  PieChart,
   Info,
   Calendar,
   History,
@@ -46,6 +44,7 @@ import { HeadlineRow, useHeadlines } from '../components/Headlines';
 import { mentionsDepartment } from '../utils/newsRanking';
 import { KnowThisPlace } from '../components/member/CampusFacts';
 import { findDepartment } from '../member/facts';
+import { Bars, countOf, fieldOf } from '../components/Bars';
 import { StatTile } from '../components/StatTile';
 import { UniversityLogo } from '../components/UniversityLogo';
 
@@ -72,9 +71,6 @@ export const DepartmentProfileView: React.FC<DepartmentProfileViewProps> = ({
     createNewsArticle,
   } = useData();
 
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const chartInstanceRef = useRef<Chart | null>(null);
-  const [chartMetric, setChartMetric] = useState<'SECTOR' | 'COUNTRY' | 'EMPLOYER' | 'STATUS'>('SECTOR');
 
   const [showEditModal, setShowEditModal] = useState(false);
   const [editAchievements, setEditAchievements] = useState('');
@@ -227,124 +223,6 @@ export const DepartmentProfileView: React.FC<DepartmentProfileViewProps> = ({
   const higherStudy = departmentAlumni.length > 0
     ? Math.round((higherStudyCount / departmentAlumni.length) * 100)
     : 0;
-
-  // Dynamic distribution datasets based on selected metric
-  const chartData = useMemo(() => {
-    if (departmentAlumni.length === 0) {
-      return {
-        labels: ['No verified records yet'],
-        values: [1],
-        percentages: [100],
-        total: 0,
-        items: [['No verified records yet', 0]] as [string, number][],
-      };
-    }
-
-    const map = new Map<string, number>();
-
-    if (chartMetric === 'SECTOR') {
-      departmentAlumni.forEach((a) => {
-        let key = a.sector || 'Not recorded';
-        if (key.includes('Software') && !key.includes('Research')) key = 'Software Engineering';
-        else if (key.includes('Academia') || key.includes('Research')) key = 'Academia / Research';
-        else if (key.includes('Government')) key = 'Government / Public Sector';
-        else if (key.includes('Entrepreneur')) key = 'Entrepreneurship / AI';
-        else if (key.includes('Finance')) key = 'Finance / Fintech';
-        map.set(key, (map.get(key) || 0) + 1);
-      });
-    } else if (chartMetric === 'COUNTRY') {
-      departmentAlumni.forEach((a) => {
-        const key = a.country || 'Unrecorded';
-        map.set(key, (map.get(key) || 0) + 1);
-      });
-    } else if (chartMetric === 'EMPLOYER') {
-      departmentAlumni.forEach((a) => {
-        const key = a.company || 'Not recorded';
-        map.set(key, (map.get(key) || 0) + 1);
-      });
-    } else if (chartMetric === 'STATUS') {
-      departmentAlumni.forEach((a) => {
-        let key = a.careerStatus;
-        if (!key) {
-          if (a.company || a.jobRole) key = 'Employed (Industry & Public)';
-          else key = 'Unverified Status';
-        } else if (key.toLowerCase().includes('employ')) {
-          key = 'Employed (Industry & Public)';
-        } else if (key.toLowerCase().includes('academic') || key.toLowerCase().includes('research')) {
-          key = 'Academic / Researcher';
-        } else if (key.toLowerCase().includes('further') || key.toLowerCase().includes('phd')) {
-          key = 'Pursuing Further Studies (PhD)';
-        } else if (key.toLowerCase().includes('entrepreneur')) {
-          key = 'Entrepreneur / Founder';
-        }
-        map.set(key, (map.get(key) || 0) + 1);
-      });
-      if (unverifiedStatusCount > 0 && !map.has('Unverified Status')) {
-        map.set('Unverified Status', unverifiedStatusCount);
-      }
-    }
-
-    const sorted = Array.from(map.entries()).sort((a, b) => b[1] - a[1]);
-    let finalEntries: [string, number][] = sorted;
-    if (sorted.length > 7) {
-      const top6: [string, number][] = sorted.slice(0, 6);
-      const rest = sorted.slice(6).reduce((sum, item) => sum + item[1], 0);
-      top6.push(['Other Categories', rest]);
-      finalEntries = top6;
-    }
-
-    const total = departmentAlumni.length;
-    const labels = finalEntries.map((e) => e[0]);
-    const values = finalEntries.map((e) => e[1]);
-    const percentages = values.map((v) => Math.round((v / total) * 100));
-
-    return { labels, values, percentages, total, items: finalEntries };
-  }, [departmentAlumni, chartMetric, unverifiedStatusCount]);
-
-  const CHART_PALETTE = ['#345cc6', '#10b981', '#f59e0b', '#8b5cf6', '#06b6d4', '#ec4899', '#64748b'];
-
-  useEffect(() => {
-    if (!canvasRef.current) return;
-    if (chartInstanceRef.current) {
-      chartInstanceRef.current.destroy();
-    }
-
-    chartInstanceRef.current = new Chart(canvasRef.current, {
-      type: 'doughnut',
-      data: {
-        labels: chartData.labels,
-        datasets: [
-          {
-            data: chartData.values,
-            backgroundColor: CHART_PALETTE.slice(0, chartData.labels.length),
-            borderWidth: 0,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: {
-            // The list beside the chart already names every colour.
-            display: false,
-            position: 'bottom',
-            labels: {
-              boxWidth: 10,
-              padding: 10,
-              font: { size: 10, weight: 'bold' },
-            },
-          },
-        },
-      },
-    });
-
-    return () => {
-      if (chartInstanceRef.current) {
-        chartInstanceRef.current.destroy();
-      }
-    };
-  }, [chartData]);
 
   // Chronologically sorted graduation batches from earliest to latest
   const deptBatches = useMemo(() => {
@@ -509,137 +387,10 @@ export const DepartmentProfileView: React.FC<DepartmentProfileViewProps> = ({
         <StatTile value={companies} label="workplaces" />
       </div>
 
-      {/* Dynamic Circle Chart & Career Statistics Section */}
-      <div className="card p-6 mt-6 bg-white border border-slate-200/90 shadow-xs rounded-2xl">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="p-1.5 bg-blue-100 text-blue-700 rounded-lg">
-                <PieChart className="w-4 h-4" />
-              </span>
-              <h2 className="text-xl font-black navy">Where they work now</h2>
-            </div>
-            <p className="text-xs text-slate-400 mt-1">
-              Counted from the profiles in this directory
-            </p>
-          </div>
-
-          {/* Metric Selector Tabs */}
-          <div className="flex flex-wrap items-center gap-1.5 bg-slate-100/80 p-1 rounded-xl">
-            <button
-              onClick={() => setChartMetric('SECTOR')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                chartMetric === 'SECTOR'
-                  ? 'bg-white text-blue-700 shadow-xs'
-                  : 'text-slate-600 hover:text-navy'
-              }`}
-            >
-              Field
-            </button>
-            <button
-              onClick={() => setChartMetric('COUNTRY')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                chartMetric === 'COUNTRY'
-                  ? 'bg-white text-blue-700 shadow-xs'
-                  : 'text-slate-600 hover:text-navy'
-              }`}
-            >
-              Country
-            </button>
-            <button
-              onClick={() => setChartMetric('EMPLOYER')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                chartMetric === 'EMPLOYER'
-                  ? 'bg-white text-blue-700 shadow-xs'
-                  : 'text-slate-600 hover:text-navy'
-              }`}
-            >
-              Top Employers
-            </button>
-            <button
-              onClick={() => setChartMetric('STATUS')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                chartMetric === 'STATUS'
-                  ? 'bg-white text-blue-700 shadow-xs'
-                  : 'text-slate-600 hover:text-navy'
-              }`}
-            >
-              Career Status
-            </button>
-          </div>
-        </div>
-
-        <div className="grid lg:grid-cols-2 gap-8 mt-6 items-center">
-          <div>
-            <div className="h-72 relative">
-              <canvas ref={canvasRef}></canvas>
-            </div>
-            <p className="text-[11px] text-center text-slate-400 mt-2">
-            </p>
-          </div>
-
-          <div className="space-y-4">
-            <div>
-              <h3 className="text-sm font-black navy uppercase tracking-wider text-slate-500 mb-3">
-                {chartMetric === 'SECTOR' ? 'Sector & Industry Representation' : chartMetric === 'COUNTRY' ? 'Global Geographic Breakdown' : chartMetric === 'EMPLOYER' ? 'Organizations & Employers' : 'Career Trajectory Distribution'}
-              </h3>
-              <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
-                {chartData.items.map(([label, count], idx) => {
-                  const pct = chartData.total > 0 ? Math.round((count / chartData.total) * 100) : 0;
-                  const color = CHART_PALETTE[idx % CHART_PALETTE.length];
-                  return (
-                    <div key={label}>
-                      <div className="flex justify-between text-xs mb-1">
-                        <span className="font-semibold text-slate-700 flex items-center gap-1.5">
-                          <span className="w-2.5 h-2.5 rounded-full inline-block" style={{ backgroundColor: color }} />
-                          <span className="truncate max-w-[220px]">{label}</span>
-                        </span>
-                        <span className="navy font-bold">
-                          {count} ({pct}%)
-                        </span>
-                      </div>
-                      <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                        <div
-                          className="h-full rounded-full transition-all duration-500"
-                          style={{ width: `${pct}%`, backgroundColor: color }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Data Quality & Statistical Transparency Box */}
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs space-y-1.5">
-              <div className="flex items-center gap-1.5 font-bold text-slate-800">
-                <Info className="w-3.5 h-3.5 text-blue-600" />
-                <span>About these numbers</span>
-              </div>
-              <div className="grid grid-cols-2 gap-2 pt-1 text-[11px] text-slate-600">
-                <div>
-                  <span className="text-slate-400 block">Verified Employment:</span>
-                  <b className="navy">{verifiedEmploymentCount} of {alumni} records ({employment}%)</b>
-                </div>
-                <div>
-                  <span className="text-slate-400 block">Known Career Status:</span>
-                  <b className="navy">{verifiedStatusCount} of {alumni} ({alumni > 0 ? Math.round((verifiedStatusCount/alumni)*100) : 0}%)</b>
-                </div>
-                <div>
-                  <span className="text-slate-400 block">Unverified / Unknown Status:</span>
-                  <b className="navy">{unverifiedStatusCount} records</b>
-                </div>
-                <div>
-                  <span className="text-slate-400 block">Destination Countries:</span>
-                  <b className="navy">{countries} countries verified</b>
-                </div>
-              </div>
-              <p className="text-[10px] text-slate-400 pt-1 border-t border-slate-200/60 leading-relaxed">
-                Counted from {alumni} public profiles. People whose job is not known are not counted as unemployed.
-              </p>
-            </div>
-          </div>
-        </div>
+      <div className="mt-6 grid lg:grid-cols-3 gap-4">
+        <Bars title="What they do" rows={countOf(departmentAlumni.map((a) => fieldOf(a.sector)))} />
+        <Bars title="Where they work" rows={countOf(departmentAlumni.map((a) => a.company))} />
+        <Bars title="Where they live" rows={countOf(departmentAlumni.map((a) => a.country))} />
       </div>
         </>
       )}

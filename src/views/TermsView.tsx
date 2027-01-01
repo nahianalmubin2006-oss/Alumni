@@ -22,6 +22,7 @@ const SECTIONS: Array<[title: string, points: string[]]> = [
     'Memories and their photos are seen by members only.',
     'An administrator looks at every event and job first. That does not make us part of the event or the job, so check it yourself, and never pay to get a job.',
     'You can remove what you wrote at any time. Anyone can report something that is wrong.',
+    'Messages open only for the two people who accepted each other. Other members and the administrators of this site cannot open them here. Still, do not send passwords or card numbers.',
     'Who is nearby is worked out from the city on your profile. We do not ask your phone where you are.',
   ]],
   ['The verified badge', [

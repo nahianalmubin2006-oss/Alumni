@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { ArrowRight, Handshake, Heart, LogOut, MapPin, ScrollText, Users } from 'lucide-react';
+import { ArrowRight, Handshake, Heart, LogOut, MapPin, MessageCircle, ScrollText, Smartphone, Users } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { profileProgress } from '../member/questions';
 import { motionAllowed } from '../motion/motion';
+import { install, useInstall } from '../utils/install';
 import { Face } from './Face';
 
 interface MoreMenuProps {
@@ -11,12 +12,15 @@ interface MoreMenuProps {
   darkMode: boolean;
   onToggleDarkMode: () => void;
   waiting: number;
+  unread: number;
 }
 
 /** The menu in the corner. Every entry has a small movement of its own, and the night really falls. */
-export const MoreMenu: React.FC<MoreMenuProps> = ({ onNavigate, darkMode, onToggleDarkMode, waiting }) => {
+export const MoreMenu: React.FC<MoreMenuProps> = ({ onNavigate, darkMode, onToggleDarkMode, waiting, unread }) => {
   const { currentUser, userProfile, logout } = useAuth();
   const [open, setOpen] = useState(false);
+  const canInstall = useInstall();
+  const [explain, setExplain] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
 
@@ -55,8 +59,10 @@ export const MoreMenu: React.FC<MoreMenuProps> = ({ onNavigate, darkMode, onTogg
 
   const rows: Array<{ id: string; label: string; icon: React.ReactNode; go: () => void; count?: number }> = [
     { id: 'batch', label: 'Your batch', icon: <Users />, go: () => go('my-batch') },
+    ...(currentUser ? [{ id: 'messages', label: 'Messages', icon: <MessageCircle />, go: () => go('messages'), count: unread }] : []),
     { id: 'network', label: 'Network and mentors', icon: <Handshake />, go: () => go('network'), count: waiting },
     { id: 'nearby', label: 'Who is nearby', icon: <MapPin />, go: () => go('nearby') },
+    ...(canInstall ? [{ id: 'install', label: 'Keep it on your phone', icon: <Smartphone />, go: () => { if (canInstall === 'ask') { setOpen(false); void install(); } else setExplain(true); } }] : []),
     { id: 'creator', label: 'Who made this', icon: <Heart />, go: () => go('creator') },
     { id: 'terms', label: 'Terms and privacy', icon: <ScrollText />, go: () => go('terms') },
   ];
@@ -98,6 +104,7 @@ export const MoreMenu: React.FC<MoreMenuProps> = ({ onNavigate, darkMode, onTogg
               {row.count ? <b className="more-count">{row.count}</b> : <ArrowRight className="more-arrow w-4 h-4" />}
             </button>
           ))}
+          {explain && <p role="status" className="more-explain">Press the share button of Safari, then choose <b>Add to Home Screen</b>.</p>}
           {currentUser && (
             <button type="button" onClick={() => { void logout(); go('home'); }} className="more-row more-leave" style={{ ['--i' as string]: rows.length + 2 }}>
               <span className="more-icon"><LogOut /></span>

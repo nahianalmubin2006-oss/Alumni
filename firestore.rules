@@ -578,8 +578,43 @@ service cloud.firestore {
           && resource.data.status == 'ACCEPTED'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
           && request.resource.data.status == 'CANCELLED'
+        )
+        || (
+          // The two people note that something was written, and that they have read it.
+          isActiveMember()
+          && resource.data.status == 'ACCEPTED'
+          && (resource.data.senderId == request.auth.uid || resource.data.recipientId == request.auth.uid)
+          && (
+            (
+              changedFields().hasOnly(['lastAt', 'lastBy'])
+              && request.resource.data.lastBy == request.auth.uid
+              && request.resource.data.lastAt is string && request.resource.data.lastAt.size() <= 40
+            )
+            || (
+              changedFields().hasOnly(['seenAt'])
+              && request.resource.data.seenAt.diff(resource.data.get('seenAt', {})).affectedKeys().hasOnly([request.auth.uid])
+              && request.resource.data.seenAt[request.auth.uid] is string
+              && request.resource.data.seenAt[request.auth.uid].size() <= 40
+            )
+          )
         );
       allow delete: if isSuperAdmin();
+
+      // Messages belong to the two people alone. Not even the owner of the site reads them here.
+      match /messages/{messageId} {
+        function connection() {
+          return get(/databases/$(database)/documents/connectionRequests/$(requestId)).data;
+        }
+        allow read: if isSignedIn() && request.auth.uid in [connection().senderId, connection().recipientId];
+        allow create: if isActiveMember()
+          && request.auth.uid in [connection().senderId, connection().recipientId]
+          && connection().status == 'ACCEPTED'
+          && request.resource.data.keys().hasOnly(['senderId', 'text', 'createdAt'])
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 2000
+          && request.resource.data.createdAt == request.time;
+      }
     }
 
     match /mentorshipRequests/{requestId} {

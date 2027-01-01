@@ -15,6 +15,7 @@ const TITLES: Record<string, string> = {
   questions: 'Questions and answers',
   memories: 'Campus memories',
   nearby: 'Graduates near you',
+  messages: 'Messages',
   news: 'Campus news',
   newsDetail: 'News',
   account: 'Your account',

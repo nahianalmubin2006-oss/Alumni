@@ -34,3 +34,16 @@ test('the live feed is cached, and saved stories are used when it is down', asyn
   assert.equal(fallback.live, false);
   assert.ok(fallback.items.every((i) => i.university === 'University of Dhaka' && i.url.startsWith('https://')));
 });
+
+test('a story about a foreign university with the same name is left out', async () => {
+  const { isAboutOurs } = await import('../newsFeed.ts');
+  const story = (title, source) => ({ title, source, url: 'https://x.y', publishedAt: '' });
+  assert.equal(isAboutOurs(story('Ball State Men’s Basketball gets back in win column against East-West University', 'Cardinal Media'), 'East West University'), false);
+  assert.equal(isAboutOurs(story('East West University holds convocation', 'The Daily Star'), 'East West University'), true);
+  assert.equal(isAboutOurs(story('Meet the student who won two scholarships', 'The Times of India'), 'BRAC University'), true);
+});
+
+test('a paper that gives an address instead of a name is shown by its address only', async () => {
+  const [item] = parseNewsFeed('<item><title>A - https://www.paper.com/x</title><link>https://a.b</link><source>https://www.paper.com/x</source></item>');
+  assert.equal(item.source, 'paper.com');
+});

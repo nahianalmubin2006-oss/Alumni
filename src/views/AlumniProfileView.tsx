@@ -559,6 +559,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
           {/* Cover Top Badges & Quick Action Toolbar */}
           <div className="absolute top-4 left-4 right-4 flex flex-wrap items-center justify-between gap-2 z-10">
             <div className="flex items-center gap-2">
+              {(isOwnProfile || hasJoined(profile)) && (
               <button
                 type="button"
                 onClick={() => setShowDigitalPass((prev) => !prev)}
@@ -572,6 +573,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
                 <QrCode className="w-3.5 h-3.5" />
                 <span>{showDigitalPass ? 'Hide ID card' : 'ID card'}</span>
               </button>
+              )}
             </div>
           </div>
         </div>
@@ -737,13 +739,7 @@ export const AlumniProfileView: React.FC<AlumniProfileViewProps> = ({
                       <span>Connected</span>
                     </button>
 
-                    <button
-                      onClick={() => onNavigate('network')}
-                      className="text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold py-1.5 px-3 rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <Users className="w-3.5 h-3.5 text-blue-600" />
-                      <span>View in Network</span>
-                    </button>
+                    <button type="button" onClick={() => onNavigate('messages', liveConn.request ? { with: liveConn.request.id } : {})} className="btn btn-primary">Message</button>
 
                     <button
                       onClick={() => setDisconnectModalOpen(true)}

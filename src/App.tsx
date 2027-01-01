@@ -40,6 +40,7 @@ const InstitutionAdminDashboardView = lazyPage(() => import('./views/admin/Insti
 
 const ShelfView = lazyPage(() => import('./views/ShelfView').then((m) => m.ShelfView));
 const CommunityView = lazyPage(() => import('./views/CommunityView').then((m) => m.CommunityView));
+const MessagesView = lazyPage(() => import('./views/MessagesView').then((m) => m.MessagesView));
 const NearbyView = lazyPage(() => import('./views/NearbyView').then((m) => m.NearbyView));
 const MyBatchView = lazyPage(() => import('./views/MyBatchView').then((m) => m.MyBatchView));
 
@@ -50,6 +51,7 @@ const PAGE_CODE: Record<string, { ready: () => Promise<void> }> = {
   questions: ShelfView,
   memories: ShelfView,
   nearby: NearbyView,
+  messages: MessagesView,
   universities: UniversitiesView,
   universityDetail: UniversityDetailView,
   notableAlumni: NotableAlumniView,
@@ -93,6 +95,7 @@ const PAGE_PATHS: Record<string, string> = {
   questions: '/questions',
   memories: '/memories',
   nearby: '/nearby',
+  messages: '/messages',
   news: '/news',
   newsDetail: '/news/view',
   account: '/account',
@@ -217,6 +220,7 @@ export default function App() {
       case 'questions':
       case 'memories':
       case 'nearby':
+      case 'messages':
       case 'network':
         return { page: 'community', params: {} };
       case 'universities':
@@ -416,6 +420,7 @@ export default function App() {
 
               {currentPage === 'community' && <CommunityView onNavigate={handleNavigate} />}
               {(currentPage === 'events' || currentPage === 'jobs' || currentPage === 'questions' || currentPage === 'memories') && <ShelfView key={currentPage} kind={currentPage} onNavigate={handleNavigate} pageParams={pageParams} />}
+              {currentPage === 'messages' && <MessagesView onNavigate={handleNavigate} pageParams={pageParams} />}
               {currentPage === 'nearby' && <NearbyView onNavigate={handleNavigate} />}
               {currentPage === 'notableAlumni' && <NotableAlumniView onNavigate={handleNavigate} onBack={handleBack} />}
 

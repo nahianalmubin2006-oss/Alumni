@@ -3,6 +3,7 @@ import { CalendarPlus, Check, ExternalLink, Heart, MapPin, MessageCircle, Video 
 import { useAuth } from '../../context/AuthContext';
 import { setMine } from '../../community/store';
 import { calendarLink, daysUntil, isOver, whenText, type Entry } from '../../community/types';
+import { throwCaps } from '../../motion/throwCaps';
 import { webLink } from '../../utils/webLink';
 import { Face } from '../Face';
 import { Answers, By, Menu, ShareButton, shortName, useFaces, type Navigate } from './Pieces';
@@ -22,10 +23,12 @@ function useJoin({ entry, pass, onChange }: CardProps) {
   const { currentUser } = useAuth();
   const uid = currentUser?.uid || '';
   const on = entry.people.includes(uid);
-  const toggle = async () => {
+  const toggle = async (event?: React.MouseEvent) => {
+    const button = event?.currentTarget;
     if (!(await pass()) || !uid) return;
     const people = on ? entry.people.filter((one) => one !== uid) : [...entry.people, uid];
     onChange({ ...entry, people });
+    if (!on && entry.kind === 'events') throwCaps(button);
     setMine(entry, uid, !on).catch(() => onChange(entry));
   };
   return { on, toggle };

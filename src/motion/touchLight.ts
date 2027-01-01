@@ -1,6 +1,7 @@
 import { motionAllowed } from './motion';
 
 const PRESSABLE = '.btn, .phone-tabs button, .campus-card, .subject-tile, .subject-key-top, .phone-card, .news-actions > *, .segmented button';
+const LEANS = '.campus-card > button, .subject-tile, .kind-tile, .do-card, .grad-card > button';
 const LIT = '.campus-card, .subject-tile, .btn-join, .lit-edge';
 
 /** Light answers the finger: a soft ring where something is pressed, and a glow that follows the mouse. */
@@ -33,6 +34,27 @@ export function startTouchLight() {
     card.style.setProperty('--light-x', `${event.clientX - box.left}px`);
     card.style.setProperty('--light-y', `${event.clientY - box.top}px`);
   };
+  // Cards lean towards the finger or the mouse, as if they were held at the middle.
+  let held: HTMLElement | null = null;
+  const level = () => {
+    if (held) held.style.rotate = '';
+    held = null;
+  };
+  const lean = (event: PointerEvent) => {
+    const card = (event.target as Element).closest?.<HTMLElement>(LEANS) || null;
+    if (card !== held) level();
+    if (!card || !motionAllowed()) return;
+    held = card;
+    const box = card.getBoundingClientRect();
+    const x = (event.clientX - box.left) / box.width - 0.5;
+    const y = (event.clientY - box.top) / box.height - 0.5;
+    card.parentElement!.style.perspective = '700px';
+    card.style.rotate = `${(-y).toFixed(3)} ${x.toFixed(3)} 0 ${(Math.hypot(x, y) * (event.pointerType === 'mouse' ? 13 : 17)).toFixed(1)}deg`;
+  };
+  document.addEventListener('pointermove', (event) => event.pointerType === 'mouse' && lean(event), { passive: true });
+  document.addEventListener('pointerdown', (event) => event.pointerType !== 'mouse' && lean(event), { passive: true });
+  for (const end of ['pointerup', 'pointercancel']) document.addEventListener(end, (event) => (event as PointerEvent).pointerType !== 'mouse' && level(), { passive: true });
+  document.documentElement.addEventListener('pointerleave', level);
   document.addEventListener('pointerdown', press, { passive: true });
   document.addEventListener('pointermove', follow, { passive: true });
 }

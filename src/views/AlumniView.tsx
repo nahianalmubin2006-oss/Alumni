@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BadgeCheck, Handshake, LayoutGrid, List, Search, SlidersHorizontal, X } from 'lucide-react';
 import { AutoMore } from '../components/AutoMore';
 import { Odometer } from '../components/CountHero';
-import { Face } from '../components/Face';
+import { GradCard, gradYear } from '../components/GradCard';
 import { SearchSelect } from '../components/SearchSelect';
 import { YearWall } from '../components/YearWall';
 import { useAuth } from '../context/AuthContext';
@@ -43,11 +43,6 @@ const SORTS = {
 type Sort = keyof typeof SORTS;
 
 const same = (a?: string, b?: string) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase();
-
-const yearOf = (person: AlumniRecord): number | null => {
-  const found = /\b(19|20)\d\d\b/.exec(`${person.graduationYear || ''} ${person.batch || ''}`);
-  return found ? Number(found[0]) : null;
-};
 
 const TYPE_OF = new Map(ALL_DIRECTORY_UNIVERSITIES.map((u) => [u.name.toLowerCase(), String(u.type)]));
 const GROUP_OF = new Map(RAW_DEPARTMENT_CATALOG.flatMap((d) => [d.name, ...d.aliases].map((name) => [name.toLowerCase(), String(d.group)] as [string, string])));
@@ -139,7 +134,7 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate }) => {
       if (f.country && person.country !== f.country) return false;
       if (f.sector && person.sector !== f.sector) return false;
       if (!ignoreYear && (f.from || f.to)) {
-        const year = yearOf(person);
+        const year = gradYear(person);
         if (year === null || year < from || year > to) return false;
       }
       if (!query) return true;
@@ -160,8 +155,8 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate }) => {
         case 'name-desc': return -name;
         case 'university-asc': return by(a.university, b.university) || name;
         case 'dept-asc': return by(a.department, b.department) || name;
-        case 'year-newest': return (yearOf(b) || 0) - (yearOf(a) || 0) || name;
-        case 'year-oldest': return (yearOf(a) || 9999) - (yearOf(b) || 9999) || name;
+        case 'year-newest': return (gradYear(b) || 0) - (gradYear(a) || 0) || name;
+        case 'year-oldest': return (gradYear(a) || 9999) - (gradYear(b) || 9999) || name;
         default: return name;
       }
     });
@@ -171,7 +166,7 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate }) => {
   const yearCounts = useMemo(() => {
     const counts = new Map<number, number>();
     people.forEach((person) => {
-      const year = yearOf(person);
+      const year = gradYear(person);
       if (year && year >= 1950) counts.set(year, (counts.get(year) || 0) + (matches(person, true) ? 1 : 0));
     });
     return counts;
@@ -294,29 +289,8 @@ export const AlumniView: React.FC<AlumniViewProps> = ({ onNavigate }) => {
         ) : (
           <ul className={`mt-5 grid gap-3 ${asList ? 'people-list' : 'md:grid-cols-2 lg:grid-cols-3 sm:gap-4'}`}>
             {shown.map((person) => {
-              const year = yearOf(person);
               const isClassmate = Boolean(userProfile?.department && person.userId !== userProfile.uid && same(person.university, userProfile.university) && isDepartmentMatch(person.department || '', userProfile.department));
-              return (
-                <li key={person.id} className="card grad-card">
-                  <button type="button" onClick={() => onNavigate('alumniProfile', { id: person.id, name: person.name })}>
-                    <span className="grad-top">
-                      <Face name={person.name} photo={person.photoUrl} className="grad-face" />
-                      {year && <span className="grad-year display" aria-hidden="true">{year}</span>}
-                    </span>
-                    <span className="grad-words">
-                      <span className="block text-lg font-bold navy leading-snug">{person.name}{person.isVerified && <BadgeCheck role="img" aria-label="Checked" className="inline-block w-5 h-5 ml-1 -mt-0.5 text-blue-600" />}</span>
-                      <span className="block text-base text-slate-700 leading-snug mt-0.5 line-clamp-2">{[person.jobRole, person.company].filter(Boolean).join(', ')}</span>
-                      <span className="block text-[0.9375rem] text-slate-500 leading-snug mt-2">{[person.department, getUniversityInfo(person.university)?.short || person.university].filter(Boolean).join(', ')}</span>
-                      <span className="grad-tags">
-                        {person.country && <span>{person.country}</span>}
-                        {isClassmate && <span className="is-yours">Your department</span>}
-                        {isMentor(person) && <span className="is-mentor"><Handshake className="w-3.5 h-3.5" /> Mentor</span>}
-                      </span>
-                    </span>
-                    {year && <span className="sr-only">Class of {year}</span>}
-                  </button>
-                </li>
-              );
+              return <GradCard key={person.id} person={person} yours={isClassmate} onOpen={() => onNavigate('alumniProfile', { id: person.id, name: person.name })} />;
             })}
           </ul>
         )}

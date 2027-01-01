@@ -15,7 +15,7 @@ export const universityPath = (name?: string): string => {
 export const universityAt = (path: string): string | undefined => BY_SLUG.get(path.match(/^\/universities\/([^/]+)$/)?.[1] || '');
 
 /** People decide for themselves whether they are found here, not on all of the internet. These stay out of search engines. */
-const PRIVATE = new Set(['alumniProfile', 'account', 'my-batch', 'memories', 'search', 'departmentBatch', 'notFound', 'admin-login', 'admin-dashboard']);
+const PRIVATE = new Set(['alumniProfile', 'account', 'my-batch', 'messages', 'memories', 'search', 'departmentBatch', 'notFound', 'admin-login', 'admin-dashboard']);
 export const isListed = (page: string) => !PRIVATE.has(page);
 
 const DESCRIPTIONS: Record<string, string> = {

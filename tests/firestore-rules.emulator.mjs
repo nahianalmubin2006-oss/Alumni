@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test, { after, before, beforeEach } from 'node:test';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
 
 const OWNER = 'nahianalmubin2006@gmail.com';
 let env;
@@ -253,4 +253,30 @@ test('a report reaches only the owner of the site', async () => {
   await assertFails(setDoc(doc(as('a'), 'reports', 'e_b'), { ...note, byId: 'b' }));
   await assertFails(getDoc(doc(as('a'), 'reports', 'e_a')));
   await assertSucceeds(getDocs(collection(as('x', OWNER), 'reports')));
+});
+
+test('messages are for the two people of an accepted connection, not for anyone else', async () => {
+  await seed(async (db) => {
+    for (const uid of ['a', 'b', 'c']) await setDoc(doc(db, 'users', uid), user(uid));
+    await setDoc(doc(db, 'connectionRequests', 'yes'), connection({ status: 'ACCEPTED' }));
+    await setDoc(doc(db, 'connectionRequests', 'not-yet'), connection());
+  });
+  const say = (who, where, extra = {}) => addDoc(collection(as(who), 'connectionRequests', where, 'messages'), { senderId: who, text: 'Hello', createdAt: serverTimestamp(), ...extra });
+  await assertSucceeds(say('a', 'yes'));
+  await assertSucceeds(say('b', 'yes'));
+  await assertFails(say('c', 'yes'));
+  await assertFails(say('a', 'not-yet'));
+  await assertFails(say('a', 'yes', { senderId: 'b' }));
+  await assertFails(say('a', 'yes', { createdAt: 'yesterday' }));
+  await assertFails(say('a', 'yes', { text: 'x'.repeat(2001) }));
+  await assertSucceeds(getDocs(collection(as('b'), 'connectionRequests', 'yes', 'messages')));
+  await assertFails(getDocs(collection(as('c'), 'connectionRequests', 'yes', 'messages')));
+  await assertFails(getDocs(collection(as('x', OWNER), 'connectionRequests', 'yes', 'messages')));
+  const note = (who, change) => updateDoc(doc(as(who), 'connectionRequests', 'yes'), change);
+  await assertSucceeds(note('a', { lastAt: '2', lastBy: 'a' }));
+  await assertFails(note('a', { lastAt: '3', lastBy: 'b' }));
+  await assertSucceeds(note('b', { 'seenAt.b': '3' }));
+  await assertFails(note('b', { 'seenAt.a': '3' }));
+  await assertFails(note('c', { lastAt: '4', lastBy: 'c' }));
+  await assertFails(note('b', { message: 'changed' }));
 });

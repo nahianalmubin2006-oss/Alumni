@@ -82,10 +82,8 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
   const [viewState, setViewState] = useState<'default' | 'login' | 'choice' | 'form' | 'forgot'>('default');
   
   // High-level segmented authentication mode for logged-out interface
-  const [authMode, setAuthMode] = useState<'login' | 'signup' | 'wizard' | 'forgot'>('login');
+  const [authMode, setAuthMode] = useState<'login' | 'signup' | 'forgot'>('login');
   
-  // New Account Opening Process wizard stages (1: Identity, 2: Academic, 3: Career/Goals, 4: Persona, 5: Receipt)
-  const [wizardStep, setWizardStep] = useState<1 | 2 | 3 | 4 | 5>(1);
 
   // Password confirmation and toggle
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -122,7 +120,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
   useEffect(() => {
     if (pageParams?.mode) {
       const mode = pageParams.mode.toLowerCase();
-      if (mode === 'signup' || mode === 'wizard' || mode === 'login' || mode === 'forgot') {
+      if (mode === 'signup' || mode === 'login' || mode === 'forgot') {
         setAuthMode(mode as any);
       }
     }
@@ -140,12 +138,6 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
     }
     if (pageParams?.year) setGraduationYear(pageParams.year);
     if (pageParams?.by) rememberInviter(pageParams.by);
-    if (pageParams?.step) {
-      const stepNum = parseInt(pageParams.step, 10);
-      if (stepNum >= 1 && stepNum <= 5) {
-        setWizardStep(stepNum as any);
-      }
-    }
     if (pageParams?.tab) {
       const tab = pageParams.tab.toLowerCase();
       if (tab === 'network') {
@@ -563,7 +555,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
     }
   };
 
-  const executeAccountRegistration = async (isWizard = false) => {
+  const executeAccountRegistration = async () => {
     setErrorMsg('');
     setSuccessMsg('');
     const finalUniversity = (university === 'OTHER' ? customUniversity : university).trim();
@@ -625,11 +617,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
       setConfirmPassword('');
       setSuccessMsg('You are in. We also sent a link to your email, to confirm the address is yours.');
 
-      if (isWizard) {
-        setWizardStep(5); // Show digital receipt stage
-      } else {
-        setViewState('default');
-      }
+      setViewState('default');
     } catch (err: any) {
       if (err?.code === 'auth/email-already-in-use' || err?.message?.includes('already registered')) {
         setErrorMsg('This email address is already registered. Please log in or reset your password.');
@@ -645,7 +633,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    await executeAccountRegistration(false);
+    await executeAccountRegistration();
   };
 
   const handleQuickCompleteProfile = async (e: React.FormEvent) => {
@@ -1332,7 +1320,7 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
           <div className="max-w-md mx-auto"><InAppNotice /></div>
           <div className="flex justify-center">
             <div className="segmented" role="group" aria-label="Log in or join">
-              {([['login', 'Log in'], ['signup', 'Join'], ['wizard', 'Join step by step']] as const).map(([mode, label]) => (
+              {([['login', 'Log in'], ['signup', 'Join']] as const).map(([mode, label]) => (
                 <button
                   key={mode}
                   type="button"
@@ -1340,7 +1328,6 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                   onClick={() => {
                     setAuthMode(mode);
                     setTrouble(null);
-                    if (mode === 'wizard') setWizardStep(1);
                     setErrorMsg('');
                     setSuccessMsg('');
                   }}
@@ -1730,536 +1717,6 @@ export const AccountView: React.FC<AccountViewProps> = ({ onNavigate, onBack, pa
                     </button>
                   </div>
                 </form>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* ------------------------------------------------------------- */}
-          {/* TAB 3: GUIDED NEW ACCOUNT OPENING PROCESS (5-STAGE WIZARD)    */}
-          {/* ------------------------------------------------------------- */}
-          {authMode === 'wizard' && (
-            <div className="max-w-3xl mx-auto">
-              <div className="card p-6 sm:p-9 shadow-xl border-soft">
-                {/* Wizard Stage Progress Indicator */}
-                <div className="pb-6 border-b border-soft">
-                  <div className="flex items-center justify-between mb-3">
-                    <div>
-                      <span className="text-xs font-bold text-indigo-600 uppercase tracking-widest">
-                        Join step by step
-                      </span>
-                      <h2 className="text-2xl font-black navy mt-1">
-                        {wizardStep === 1 && 'Who you are'}
-                        {wizardStep === 2 && 'Where you studied'}
-                        {wizardStep === 3 && 'What you do'}
-                        {wizardStep === 4 && 'Your photo'}
-                        {wizardStep === 5 && 'You are in'}
-                      </h2>
-                    </div>
-                    <span className="text-xs font-bold px-3 py-1 bg-indigo-50 text-indigo-700 rounded-full border border-indigo-200">
-                      Step {wizardStep} of 5
-                    </span>
-                  </div>
-
-                  {/* Multi-step progress bar */}
-                  <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden flex">
-                    <div
-                      className="bg-indigo-600 h-full transition-all duration-300"
-                      style={{ width: `${(wizardStep / 5) * 100}%` }}
-                    />
-                  </div>
-                </div>
-
-                {/* --- WIZARD STEP 1: IDENTITY & CREDENTIALS --- */}
-                {wizardStep === 1 && (
-                  <div className="mt-6 space-y-5">
-                    {/* Role Choice Cards */}
-                    <div className="grid sm:grid-cols-2 gap-3">
-                      <button
-                        type="button"
-                        aria-pressed={profileType === 'Student'}
-                        onClick={() => setProfileType('Student')}
-                        className={`p-4 rounded-2xl border-2 text-left transition cursor-pointer ${
-                          profileType === 'Student'
-                            ? 'border-indigo-600 bg-indigo-50/50 shadow-sm'
-                            : 'border-slate-200 bg-white hover:border-slate-300'
-                        }`}
-                      >
-                        <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 font-black flex items-center justify-center text-sm mb-2">
-                          S
-                        </div>
-                        <h4 className="font-bold navy text-sm">I am studying</h4>
-                        <p className="text-xs text-slate-500 mt-1">
-                          Find seniors, ask a mentor, and see where your subject can lead.
-                        </p>
-                      </button>
-
-                      <button
-                        type="button"
-                        aria-pressed={profileType === 'Alumni'}
-                        onClick={() => setProfileType('Alumni')}
-                        className={`p-4 rounded-2xl border-2 text-left transition cursor-pointer ${
-                          profileType === 'Alumni'
-                            ? 'border-emerald-600 bg-emerald-50/50 shadow-sm'
-                            : 'border-slate-200 bg-white hover:border-slate-300'
-                        }`}
-                      >
-                        <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 font-black flex items-center justify-center text-sm mb-2">
-                          A
-                        </div>
-                        <h4 className="font-bold navy text-sm">I have graduated</h4>
-                        <p className="text-xs text-slate-500 mt-1">
-                          Find your batch again, and help someone a few years behind you.
-                        </p>
-                      </button>
-                    </div>
-
-                    <div>
-                      <label className="field-label block mb-1">Your Full Name *</label>
-                      <input
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        className="account-input"
-                        placeholder="e.g. Nahian Al Mubin"
-                      />
-                    </div>
-
-                    <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <label className="field-label">Email Address (Google or University Email) *</label>
-                      </div>
-                      <input
-                        type="email"
-                        value={email}
-                        onChange={(e) => {
-                          setEmail(e.target.value);
-                        }}
-                        className="account-input"
-                        placeholder="name@example.com"
-                      />
-                    </div>
-
-                    <div className="grid sm:grid-cols-2 gap-4">
-                      <div>
-                        <label className="field-label block mb-1">Password *</label>
-                        <div className="relative">
-                          <input
-                            type={showPassword ? 'text' : 'password'}
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            minLength={8}
-                            className="account-input pr-10"
-                            placeholder="At least 8 characters"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowPassword(!showPassword)}
-                            aria-label="Show or hide the password"
-                        className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-slate-500 hover:text-slate-700 cursor-pointer"
-                          >
-                            {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                          </button>
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="field-label block mb-1">Confirm Password *</label>
-                        <div className="relative">
-                          <input
-                            type={showConfirmPassword ? 'text' : 'password'}
-                            value={confirmPassword}
-                            onChange={(e) => setConfirmPassword(e.target.value)}
-                            minLength={8}
-                            className="account-input pr-10"
-                            placeholder="Re-enter password"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                            aria-label="Show or hide the password"
-                        className="absolute right-1 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center text-slate-500 hover:text-slate-700 cursor-pointer"
-                          >
-                            {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="pt-4 flex justify-end">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (!profileType) { setErrorMsg('Please say whether you are still studying or have graduated.'); return; }
-                          if (!name.trim()) { setErrorMsg('Please enter your full name.'); return; }
-                          if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setErrorMsg('Please enter a valid email address.'); return; }
-                          if (!password || password.length < 8) { setErrorMsg('Password must be at least 8 characters.'); return; }
-                          if (confirmPassword !== password) { setErrorMsg('Passwords do not match.'); return; }
-                          setErrorMsg('');
-                          setWizardStep(2);
-                        }}
-                        className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-6 py-3 rounded-xl transition flex items-center gap-2 cursor-pointer shadow-sm"
-                      >
-                        <span>Continue</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* --- WIZARD STEP 2: INSTITUTIONAL STANDING --- */}
-                {wizardStep === 2 && (
-                  <div className="mt-6 space-y-5">
-                    {/* Quick Pick Premier Universities */}
-                    <div>
-                      <span className="text-xs font-bold text-slate-600 block mb-2">Popular universities</span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {['University of Dhaka', 'Bangladesh University of Engineering & Technology', 'North South University', 'BRAC University', 'Shahjalal University of Science & Technology'].map((uniName) => (
-                          <button
-                            key={uniName}
-                            type="button"
-                            onClick={() => {
-                              setUniversity(uniName);
-                            }}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border ${
-                              university === uniName
-                                ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                                : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-white'
-                            }`}
-                          >
-                            {uniName.replace('Bangladesh University of Engineering & Technology', 'BUET').replace('Shahjalal University of Science & Technology', 'SUST')}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="field-label block mb-1">University *</label>
-                      <SearchSelect kind="university" label="University" value={university} options={UNIVERSITY_NAMES} onChange={setUniversity} onOther={(typed) => { setUniversity('OTHER'); setCustomUniversity(typed); }} />
-                      {university === 'OTHER' && (
-                        <input
-                          value={customUniversity}
-                          onChange={(e) => setCustomUniversity(e.target.value)}
-                          className="account-input mt-2"
-                          placeholder="Type your exact institution name"
-                        />
-                      )}
-                    </div>
-
-                    <div>
-                      <label className="field-label block mb-1">Academic Department *</label>
-                      <SearchSelect kind="department" label="Department" value={department} options={DEPARTMENT_NAMES} onChange={setDepartment} onOther={(typed) => { setDepartment('OTHER'); setCustomDepartment(typed); }} />
-                      {department === 'OTHER' && (
-                        <input
-                          value={customDepartment}
-                          onChange={(e) => setCustomDepartment(e.target.value)}
-                          className="account-input mt-2"
-                          placeholder="Type your exact department name"
-                        />
-                      )}
-                    </div>
-
-                    <div className="grid sm:grid-cols-2 gap-4">
-                      <div>
-                        <div className="flex items-center justify-between mb-1">
-                          <label className="field-label">Student ID / Roll</label>
-                        </div>
-                        <input
-                          value={studentId}
-                          onChange={(e) => {
-                            setStudentId(e.target.value);
-                          }}
-                          className="account-input"
-                          placeholder="e.g. 230204101"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="field-label block mb-1">Education Track *</label>
-                        <select
-                          value={educationLevel}
-                          onChange={(e) => setEducationLevel(e.target.value)}
-                          className="account-input bg-white cursor-pointer"
-                        >
-                          <option value="Undergraduate (Bachelor’s)">Undergraduate (Bachelor’s)</option>
-                          <option value="Postgraduate (Master’s)">Postgraduate (Master’s)</option>
-                          <option value="MPhil (Master of Philosophy)">MPhil (Master of Philosophy)</option>
-                          <option value="Doctoral (PhD / Postdoc)">Doctoral (PhD / Postdoc)</option>
-                          <option value="Diploma / Executive Track">Diploma / Executive Track</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div className="pt-4 flex items-center justify-between border-t border-soft">
-                      <button
-                        type="button"
-                        onClick={() => setWizardStep(1)}
-                        className="px-4 py-2 border border-slate-200 bg-white rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 transition cursor-pointer"
-                      >
-                        ← Back
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const finalUni = (university === 'OTHER' ? customUniversity : university).trim();
-                          const finalDept = (department === 'OTHER' ? customDepartment : department).trim();
-                          if (!finalUni) { setErrorMsg('Please select or specify your university.'); return; }
-                          if (!finalDept) { setErrorMsg('Please select or specify your department.'); return; }
-                          setErrorMsg('');
-                          setWizardStep(3);
-                        }}
-                        className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-6 py-3 rounded-xl transition flex items-center gap-2 cursor-pointer shadow-sm"
-                      >
-                        <span>Continue to Career & Ambition</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* --- WIZARD STEP 3: CAREER & GOALS --- */}
-                {wizardStep === 3 && (
-                  <div className="mt-6 space-y-5">
-                    {profileType === 'Student' ? (
-                      <>
-                        <div className="grid sm:grid-cols-2 gap-4">
-                          <div>
-                            <label className="field-label block mb-1">Current Academic Semester *</label>
-                            <input
-                              value={studentYear}
-                              onChange={(e) => setStudentYear(e.target.value)}
-                              className="account-input"
-                              placeholder="e.g. 2nd Year, 4th Semester"
-                            />
-                          </div>
-                          <div>
-                            <label className="field-label block mb-1">Expected Graduation Year *</label>
-                            <input
-                              value={expectedGraduation}
-                              onChange={(e) => setExpectedGraduation(e.target.value)}
-                              className="account-input"
-                              placeholder="e.g. 2028"
-                            />
-                          </div>
-                        </div>
-
-                        <div>
-                          <label className="field-label block mb-1">Career Goal / Research Ambition</label>
-                          <input
-                            value={jobRole}
-                            onChange={(e) => setJobRole(e.target.value)}
-                            className="account-input"
-                            placeholder="e.g. Aspiring AI Researcher, Full-Stack Engineer, Civil Consultant"
-                          />
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <div className="grid sm:grid-cols-2 gap-4">
-                          <div>
-                            <label className="field-label block mb-1">Graduation Batch Year *</label>
-                            <input
-                              value={graduationYear}
-                              onChange={(e) => setGraduationYear(e.target.value)}
-                              className="account-input"
-                              placeholder="e.g. 2024"
-                            />
-                          </div>
-                          <div>
-                            <label className="field-label block mb-1">Current Job Title / Designation</label>
-                            <input
-                              value={jobRole}
-                              onChange={(e) => setJobRole(e.target.value)}
-                              className="account-input"
-                              placeholder="e.g. Lead Engineer, Senior Auditor, Founder"
-                            />
-                          </div>
-                        </div>
-
-                        <div className="grid sm:grid-cols-2 gap-4">
-                          <div>
-                            <label className="field-label block mb-1">Current Organization / Firm</label>
-                            <input
-                              value={company}
-                              onChange={(e) => setCompany(e.target.value)}
-                              className="account-input"
-                              placeholder="e.g. Google, Brain Station 23, Walton"
-                            />
-                          </div>
-                          <div>
-                            <label className="field-label block mb-1">LinkedIn Profile Link</label>
-                            <input
-                              value={linkedin}
-                              onChange={(e) => setLinkedin(e.target.value)}
-                              className="account-input"
-                              placeholder="https://linkedin.com/in/..."
-                            />
-                          </div>
-                        </div>
-
-                        <div className="grid sm:grid-cols-2 gap-4">
-                          <div>
-                            <label className="field-label block mb-1">Country</label>
-                            <input
-                              value={country}
-                              onChange={(e) => setCountry(e.target.value)}
-                              className="account-input"
-                              placeholder="e.g. Bangladesh, Germany, USA"
-                            />
-                          </div>
-                          <div>
-                            <label className="field-label block mb-1">City</label>
-                            <input
-                              value={city}
-                              onChange={(e) => setCity(e.target.value)}
-                              className="account-input"
-                              placeholder="e.g. Dhaka, Munich, New York"
-                            />
-                          </div>
-                        </div>
-                      </>
-                    )}
-
-                    <div className="pt-4 flex items-center justify-between border-t border-soft">
-                      <button
-                        type="button"
-                        onClick={() => setWizardStep(2)}
-                        className="px-4 py-2 border border-slate-200 bg-white rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 transition cursor-pointer"
-                      >
-                        ← Back
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setErrorMsg('');
-                          setWizardStep(4);
-                        }}
-                        className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-6 py-3 rounded-xl transition flex items-center gap-2 cursor-pointer shadow-sm"
-                      >
-                        <span>Continue to Persona & Verification</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* --- WIZARD STEP 4: PERSONA, AVATAR & HONOR CODE --- */}
-                {wizardStep === 4 && (
-                  <div className="mt-6 space-y-5">
-                    {/* Preset Avatars Selection */}
-                    <div>
-                      <span className="text-xs font-bold text-slate-700 block mb-2">Choose an Instant Professional Avatar:</span>
-                      <div className="flex flex-wrap gap-2.5">
-                        {([
-                          { id: 'av-grad-cap', name: 'Academic Scholar', url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=256&h=256&fit=crop&crop=faces' },
-                          { id: 'av-tech-dev', name: 'Software Engineer', url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=256&h=256&fit=crop&crop=faces' },
-                          { id: 'av-researcher', name: 'Research Fellow', url: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=256&h=256&fit=crop&crop=faces' },
-                          { id: 'av-student-1', name: 'Campus Student', url: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=256&h=256&fit=crop&crop=faces' },
-                          { id: 'av-student-2', name: 'Graduate Scholar', url: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=256&h=256&fit=crop&crop=faces' },
-                        ]).map((av) => (
-                          <button
-                            key={av.id}
-                            type="button"
-                            onClick={() => setPhotoUrl(av.url)}
-                            className={`p-1 rounded-xl border-2 transition cursor-pointer ${
-                              photoUrl === av.url ? 'border-indigo-600 ring-2 ring-indigo-200' : 'border-slate-200 hover:border-slate-300'
-                            }`}
-                            title={av.name}
-                          >
-                            <img src={av.url} alt="" className="w-12 h-12 object-cover rounded-lg" />
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="field-label block mb-1">Short Profile Bio</label>
-                      <textarea
-                        value={bio}
-                        onChange={(e) => setBio(e.target.value)}
-                        rows={2}
-                        className="account-input"
-                        placeholder="Tell colleagues and students about your academic interests, focus, and career ambitions..."
-                      />
-                    </div>
-
-                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-start gap-3">
-                      <input
-                        type="checkbox"
-                        id="honorCodeCheck"
-                        checked={termsAccepted}
-                        onChange={(e) => setTermsAccepted(e.target.checked)}
-                        className="mt-0.5 rounded text-indigo-600 cursor-pointer"
-                      />
-                      <label htmlFor="honorCodeCheck" className="text-xs text-slate-600 leading-relaxed cursor-pointer">
-                        <b>Honor Code & Data Protection:</b> I confirm that the academic affiliations provided are true and accurate. I agree that my name, university, department and work are shown in the public directory. My email address and student ID are not.
-                      </label>
-                    </div>
-
-                    <div className="pt-4 flex items-center justify-between border-t border-soft">
-                      <button
-                        type="button"
-                        onClick={() => setWizardStep(3)}
-                        className="px-4 py-2 border border-slate-200 bg-white rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 transition cursor-pointer"
-                      >
-                        ← Back
-                      </button>
-                      <button
-                        type="button"
-                        disabled={loading || !termsAccepted}
-                        onClick={() => executeAccountRegistration(true)}
-                        className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-8 py-3 rounded-xl transition flex items-center gap-2 cursor-pointer shadow-md disabled:opacity-50"
-                      >
-                        {loading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
-                        <span>{loading ? 'Committing to Storage…' : 'Finalize & Open Account'}</span>
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* --- WIZARD STEP 5: DIGITAL MEMBER DOSSIER & RECEIPT --- */}
-                {wizardStep === 5 && (
-                  <div className="mt-6 space-y-6">
-                    <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-indigo-900 via-slate-900 to-blue-950 text-white shadow-2xl relative overflow-hidden">
-                      <div className="absolute top-0 right-0 -mr-10 -mt-10 w-40 h-40 bg-indigo-500/10 rounded-full blur-2xl"></div>
-                      <div className="flex items-center justify-between pb-4 border-b border-white/10">
-                        <div className="flex items-center gap-2">
-                          <BadgeCheck className="w-6 h-6 text-emerald-400" />
-                          <span className="font-mono text-xs uppercase tracking-widest text-indigo-300">
-                            Digital Member Identity Dossier
-                          </span>
-                        </div>
-                        <span className="text-[11px] font-bold px-3 py-1 bg-emerald-500/20 text-emerald-300 rounded-full border border-emerald-500/30">
-                          ACTIVE
-                        </span>
-                      </div>
-
-                      <div className="mt-6 flex flex-col sm:flex-row items-start sm:items-center gap-4">
-                        <div className="w-16 h-16 rounded-2xl bg-white/10 p-1 border border-white/20 overflow-hidden flex items-center justify-center font-black text-2xl text-indigo-200">
-                          {photoUrl ? <img src={photoUrl} alt="" className="w-full h-full object-cover rounded-xl" /> : name.charAt(0)}
-                        </div>
-                        <div>
-                          <h3 className="text-xl font-black">{name}</h3>
-                          <p className="text-xs text-indigo-200 mt-0.5">
-                            {profileType} · {department} · {university}
-                          </p>
-                        </div>
-                      </div>
-
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => onNavigate('alumni')}
-                          className="bg-navy hover:bg-slate-800 text-white font-bold text-xs px-5 py-2.5 rounded-xl transition shadow-xs cursor-pointer flex items-center gap-1.5"
-                        >
-                          <span>Explore Alumni Directory</span>
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
                 )}
               </div>
             </div>
