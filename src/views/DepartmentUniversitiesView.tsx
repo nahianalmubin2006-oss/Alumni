@@ -1,8 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Search } from 'lucide-react';
 import { isDepartmentMatch } from '../data/initialData';
 import { getUniversityInfo, matchesUniversitySearch } from '../data/universityInfo';
 import { UniversityLogo } from '../components/UniversityLogo';
+import logoColors from '../data/logoColors.json';
+import { useSpotlight } from '../motion/motion';
 import { useData } from '../context/DataContext';
 
 interface DepartmentUniversitiesViewProps {
@@ -12,11 +14,14 @@ interface DepartmentUniversitiesViewProps {
   onBack?: () => void;
 }
 
+const COLORS = logoColors as Record<string, string>;
 const key = (value?: string) => (value || '').trim().toLowerCase();
 
 export const DepartmentUniversitiesView: React.FC<DepartmentUniversitiesViewProps> = ({ departmentName, onNavigate, onBack }) => {
   const { departments, universities, alumni } = useData();
   const [search, setSearch] = useState('');
+  const grid = useRef<HTMLUListElement>(null);
+  useSpotlight(grid, 1300);
 
   const rows = useMemo(() => {
     const graduates = new Map<string, number>();
@@ -54,13 +59,13 @@ export const DepartmentUniversitiesView: React.FC<DepartmentUniversitiesViewProp
         </label>
       )}
 
-      <ul className="mt-8 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <ul ref={grid} data-lively className="mt-8 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {shown.map((u) => (
-          <li key={u.id}>
+          <li key={u.id} style={{ ['--campus' as string]: COLORS[u.name] }} className="card campus-card relative">
             <button
               type="button"
               onClick={() => onNavigate('departmentProfile', { dept: departmentName, uni: u.name })}
-              className="card group w-full h-full p-5 flex items-start gap-4 text-left hover:border-blue-400 transition-colors cursor-pointer"
+              className="group relative w-full h-full p-5 flex items-start gap-4 text-left cursor-pointer"
             >
               <UniversityLogo name={u.name} logoUrl={u.logoUrl} size="md" />
               <span className="min-w-0">

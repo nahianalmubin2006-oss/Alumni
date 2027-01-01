@@ -1562,3 +1562,171 @@ header.sticky {
     }
   }
 }
+
+/* ---------- Departments: picture tiles and raised buttons ---------- */
+.subject-blue { --tone: #1f45a8; --edge: #142d6e; --on: #ffffff; --accent: #ffc23d; }
+.subject-gold { --tone: #ffc23d; --edge: #d1901a; --on: #0f1a3a; --accent: #1f45a8; }
+.subject-navy { --tone: #0f1a3a; --edge: #2f3f74; --on: #ffffff; --accent: #ffc23d; }
+.subject-sky { --tone: #dbe5fb; --edge: #a9bfee; --on: #0f1a3a; --accent: #1f45a8; }
+
+/* Stands above the page on a darker edge, and goes down when pressed. */
+.push {
+  box-shadow: 0 6px 0 var(--edge);
+  cursor: pointer;
+}
+
+.push:active {
+  transform: translateY(6px) !important;
+  box-shadow: 0 0 0 var(--edge);
+}
+
+.subject-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 100%;
+  height: 12.25rem;
+  padding: 1rem;
+  overflow: hidden;
+  border-radius: 1.625rem;
+  background: var(--tone);
+  color: var(--on);
+  text-align: left;
+}
+
+.subject-art {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  width: 5.25rem;
+  height: 5.25rem;
+}
+
+.subject-art * {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.subject-art .line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.subject-art .accent { stroke: var(--accent); }
+.subject-art .ink { fill: currentColor; }
+.subject-art .solid { fill: var(--accent); }
+
+.subject-key {
+  --paper: #ffffff;
+  --rim: #dfe6f5;
+  border: 2px solid var(--rim);
+  border-radius: 1.5rem;
+  background: var(--paper);
+  color: #0f1a3a;
+  box-shadow: 0 6px 0 var(--rim);
+}
+
+.dark-mode .subject-key:not(.is-open) {
+  --paper: #131b33;
+  --rim: #263255;
+  color: #e5e7eb;
+}
+
+.subject-key.is-open {
+  border-color: var(--tone);
+  background: var(--tone);
+  color: var(--on);
+  box-shadow: 0 6px 0 var(--edge);
+}
+
+.subject-key:has(> .subject-key-top:active) {
+  transform: translateY(6px);
+  box-shadow: 0 0 0 var(--rim);
+}
+
+.subject-key-top {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  width: 100%;
+  padding: 0.875rem 1rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.subject-count {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 1rem;
+  background: var(--tone);
+  color: var(--on);
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.is-open .subject-count {
+  background: #ffffff;
+  color: #0f1a3a;
+}
+
+.is-open .subject-arrow {
+  transform: rotate(180deg);
+}
+
+.subject-go {
+  width: 100%;
+  background: #ffffff;
+  color: #0f1a3a;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .push,
+  .subject-key {
+    transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+  }
+
+  .subject-art,
+  .subject-count {
+    transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .subject-arrow {
+    transition: transform 0.3s ease;
+  }
+
+  .is-lit .subject-art { transform: scale(1.14); }
+  .subject-key.is-lit .subject-count { transform: rotate(-9deg) scale(1.14); }
+  .subject-logo { animation: logo-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
+
+  .is-lit .art-spin { animation: art-spin 1.7s ease-in-out; }
+  .is-lit .art-bob { animation: art-bob 0.85s ease-in-out 2; }
+  .is-lit .art-blink { animation: art-blink 0.5s 3; }
+  .is-lit .art-tip { animation: art-tip 1.5s ease-in-out; }
+  .is-lit .art-rise { animation: art-rise 0.8s 2; }
+  .is-lit .art-draw { stroke-dasharray: 150; animation: art-draw 1.5s ease-in-out; }
+  .is-lit .art-grow { transform-origin: bottom; animation: art-grow 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
+  .is-lit .art-second { animation-delay: 0.14s; }
+  .is-lit .art-third { animation-delay: 0.28s; }
+
+  @media (hover: hover) {
+    .subject-tile:hover { transform: translateY(-4px); box-shadow: 0 10px 0 var(--edge); }
+    .subject-tile:hover .subject-art { transform: scale(1.14) rotate(-4deg); }
+    .subject-key:not(.is-open):hover { border-color: var(--tone); }
+  }
+
+  @keyframes logo-pop { from { transform: scale(0) rotate(-40deg); } }
+  @keyframes art-spin { to { transform: rotate(360deg); } }
+  @keyframes art-bob { 50% { transform: translateY(-6px); } }
+  @keyframes art-blink { 50% { opacity: 0.15; } }
+  @keyframes art-tip { 25% { transform: rotate(-13deg); } 75% { transform: rotate(13deg); } }
+  @keyframes art-rise { from { transform: translateY(8px); opacity: 0; } 50% { opacity: 1; } to { transform: translateY(-12px); opacity: 0; } }
+  @keyframes art-draw { from { stroke-dashoffset: 150; } to { stroke-dashoffset: 0; } }
+  @keyframes art-grow { from { transform: scaleY(0.15); } }
+}
